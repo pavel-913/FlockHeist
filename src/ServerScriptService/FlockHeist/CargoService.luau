@@ -755,10 +755,36 @@ function CargoService.knockLooseTrophies(nest)
 end
 
 -- A trophy that appears on a nest without being carried there (TestStartTrophies).
-function CargoService.addTrophy(nest, lootId: string)
+function CargoService.addTrophy(nest, lootId: string, rarity: string?)
 	local def = Config.getLoot(lootId)
 	local slot, home = Nests.claimSlot(nest, def.Size)
-	createCargo({ Id = lootId, Home = home, Trophy = { Nest = nest, Slot = slot, Owner = nest.Owner } }, lootFolder)
+	createCargo({
+		Id = lootId,
+		Home = home,
+		Trophy = { Nest = nest, Slot = slot, Owner = nest.Owner },
+		Rarity = rarity,
+	}, lootFolder)
+end
+
+-- The trophies a player owns right now, for saving: { { Id, Rarity } }.
+-- One being carried by anyone else is not counted: a raider in the air has it.
+function CargoService.ownedTrophies(player: Player): { any }
+	local list = {}
+	for _, cargo in cargos do
+		local trophy = cargo.Trophy
+		if cargo.State == "Active" and trophy and trophy.Owner == player then
+			local takenByOther = false
+			for _, carrier in cargo.Carriers do
+				if carrier ~= player then
+					takenByOther = true
+				end
+			end
+			if not takenByOther and not cargo.Thief then
+				table.insert(list, { Id = cargo.Def.Id, Rarity = cargo.Rarity })
+			end
+		end
+	end
+	return list
 end
 
 function CargoService.carriesTrophyOf(player: Player, nest): boolean

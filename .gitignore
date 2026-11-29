@@ -15,3 +15,7 @@ docs/.obsidian/workspace-mobile.json
 # OS
 Thumbs.db
 .DS_Store
+
+# Rojo local tooling and crash logs
+.tools/
+*.log

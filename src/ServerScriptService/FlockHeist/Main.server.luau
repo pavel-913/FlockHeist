@@ -18,6 +18,7 @@ local SeagullService = require(script.Parent:WaitForChild("SeagullService"))
 local OrderService = require(script.Parent:WaitForChild("OrderService"))
 local NestService = require(script.Parent:WaitForChild("NestService"))
 local RareService = require(script.Parent:WaitForChild("RareService"))
+local DataService = require(script.Parent:WaitForChild("DataService"))
 
 -- Remotes ------------------------------------------------------------------
 
@@ -158,7 +159,6 @@ NestService.init({
 	RevengeMark = function(victim: Player, raider: Player, seconds: number)
 		revengeMarkRemote:FireClient(victim, raider, seconds)
 	end,
-	AddTrophy = CargoService.addTrophy,
 	ForceDrop = CargoService.forceDrop,
 	Knockback = function(player: Player, from: Vector3)
 		swattedRemote:FireClient(player, from)
@@ -183,6 +183,14 @@ RareService.init({
 	ArrowAll = function(position: Vector3)
 		rareSpawnRemote:FireAllClients(position)
 	end,
+})
+
+-- After NestService, so a joining player already has a nest when their saved trophies load.
+DataService.init({
+	NestOf = NestService.nestOf,
+	AddTrophy = CargoService.addTrophy,
+	OwnedTrophies = CargoService.ownedTrophies,
+	ReleaseNest = NestService.release,
 })
 
 SeagullService.init({
@@ -247,6 +255,7 @@ end)
 
 Players.PlayerRemoving:Connect(function(player)
 	lastSquawk[player] = nil
+	DataService.onLeave(player) -- saves, then releases their nest and trophies, then ends the session
 end)
 
 -- Lift upgrades at the nest ------------------------------------------------

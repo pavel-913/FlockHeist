@@ -7,6 +7,11 @@
         "$path": "src/ReplicatedStorage/FlockHeist"
       }
     },
+    "ServerStorage": {
+      "ProfileStore": {
+        "$path": "src/ServerStorage/ProfileStore.luau"
+      }
+    },
     "ServerScriptService": {
       "FlockHeist": {
         "$path": "src/ServerScriptService/FlockHeist"

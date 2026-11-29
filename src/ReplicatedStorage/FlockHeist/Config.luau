@@ -167,6 +167,14 @@ Config.Raid = {
 	TestStartTrophies = 3, -- testing aid: each new nest starts with this many fry trophies. Must be 0 before any public release
 }
 
+-- Saving (ProfileStore). Changing StoreName starts everyone from scratch: use it to wipe test data.
+Config.Data = {
+	StoreName = "FlockHeist_Test_v1",
+	SnapshotSeconds = 5, -- how often a player's live state is copied into their profile
+	KickMessage = "Your Flock Heist save could not be loaded, so nothing was changed. Please rejoin in a minute.",
+	SessionEndedMessage = "Your Flock Heist save was opened somewhere else. Please rejoin.",
+}
+
 -- Lock button (raid experiment): the owner seals their nest for a short time.
 Config.Lock = {
 	DurationSeconds = 30, -- the nest is locked this long

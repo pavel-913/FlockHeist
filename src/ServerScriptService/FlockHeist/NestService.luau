@@ -52,7 +52,6 @@ local api = {
 	MoveTrophies = function(_from, _to) end,
 	KnockLoose = function(_nest) end,
 	RevengeMark = function(_victim: Player, _raider: Player, _seconds: number) end,
-	AddTrophy = function(_nest, _lootId: string) end,
 }
 
 local function getRoot(player: Player): BasePart?
@@ -215,9 +214,7 @@ local function assign(player: Player)
 	local nest = free[math.random(#free)]
 	setOwner(nest, player)
 	nest.ProtectedUntil = os.clock() + Config.Raid.JoinProtectSeconds
-	for _ = 1, Config.Raid.TestStartTrophies do
-		api.AddTrophy(nest, "Fry")
-	end
+	-- Saved trophies (and TestStartTrophies for brand-new profiles) are added by DataService.
 end
 
 -- "Move nest here": the player's nest, trophies and shield move to this free spot.
@@ -249,6 +246,8 @@ function move(player: Player, nest)
 	api.Notify(player, string.format("Your nest moved to the %s (x%.3g income).", nest.Name, nest.Multiplier))
 end
 
+-- The player left: their nest and the trophies on it leave with them.
+-- Called by DataService after it has saved, so the trophies are in the save first.
 local function release(player: Player)
 	local nest = byPlayer[player]
 	byPlayer[player] = nil
@@ -265,6 +264,8 @@ local function release(player: Player)
 end
 
 -- Public API ---------------------------------------------------------------
+
+NestService.release = release
 
 function NestService.nestOf(player: Player)
 	return byPlayer[player]
@@ -479,7 +480,6 @@ function NestService.init(options)
 	for _, player in Players:GetPlayers() do
 		assign(player)
 	end
-	Players.PlayerRemoving:Connect(release)
 
 	-- Income and signs.
 	local tuning = Config.Raid
