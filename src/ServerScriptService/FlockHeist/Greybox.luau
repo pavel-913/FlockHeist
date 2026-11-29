@@ -93,9 +93,6 @@ function Greybox.build()
 	sign("BIG TREE", platform, 9)
 	local nestTop = platform.Position + Vector3.new(0, platform.Size.Y / 2, 0)
 
-	local perch = block("UpgradePerch", Vector3.new(4, 3, 4), nestTop + Vector3.new(13, 0, 0), Color3.fromRGB(240, 200, 80), map)
-	sign("Upgrade Lift", perch, 4)
-
 	-- Raid mode: 8 nest spots on landmarks across the park. High, far spots are safer and earn less;
 	-- low spots near food are exposed and earn more (multipliers in Config.NestSpots).
 	-- Each landmark is grey-box: whatever it is, its top surface is where the nest sits.
@@ -232,7 +229,6 @@ function Greybox.build()
 		HumanFolder = humanFolder,
 		NestPosition = nestTop + Vector3.new(0, 4, 0),
 		NestSpots = nestSpots, -- { Id, Name, Top } for each player nest spot
-		UpgradePerch = perch,
 		LootSpawns = lootSpawns,
 		HumanPosts = humanPosts,
 		GroundY = GROUND_Y,

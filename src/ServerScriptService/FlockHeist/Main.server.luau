@@ -19,6 +19,7 @@ local OrderService = require(script.Parent:WaitForChild("OrderService"))
 local NestService = require(script.Parent:WaitForChild("NestService"))
 local RareService = require(script.Parent:WaitForChild("RareService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local StatService = require(script.Parent:WaitForChild("StatService"))
 
 -- Remotes ------------------------------------------------------------------
 
@@ -69,6 +70,10 @@ rareSpawnRemote.Parent = remotes
 local revengeMarkRemote = Instance.new("RemoteEvent")
 revengeMarkRemote.Name = "RevengeMark" -- server -> victim only: mark this raider for this many seconds
 revengeMarkRemote.Parent = remotes
+
+local buyStatRemote = Instance.new("RemoteEvent")
+buyStatRemote.Name = "BuyStat" -- client -> server: buy one level of this stat (Upgrades panel)
+buyStatRemote.Parent = remotes
 
 remotes.Parent = sharedFolder
 
@@ -143,6 +148,7 @@ CargoService.init({
 		SeagullService.onRecovered(cargo)
 	end,
 	PayoutMultiplier = OrderService.claim,
+	GripHolds = StatService.gripHolds,
 	Jolt = function(player: Player, push: Vector3)
 		joltRemote:FireClient(player, push)
 	end,
@@ -191,7 +197,17 @@ DataService.init({
 	AddTrophy = CargoService.addTrophy,
 	OwnedTrophies = CargoService.ownedTrophies,
 	ReleaseNest = NestService.release,
+	GetStatLevels = StatService.getLevels,
+	SetStatLevels = StatService.setLevels,
 })
+
+StatService.init({
+	Notify = notify,
+})
+
+buyStatRemote.OnServerEvent:Connect(function(player, stat)
+	StatService.buy(player, stat)
+end)
 
 SeagullService.init({
 	Layout = layout,
@@ -210,7 +226,13 @@ HumanService.init({
 		swattedRemote:FireClient(player, human.Body.Position)
 		local character = player.Character
 		Sfx.play("Dizzy", character and character:FindFirstChild("HumanoidRootPart"))
-		notify(player, if dropped then "Swatted! You dropped your loot." else "Swatted! You are dizzy.")
+		notify(
+			player,
+			if dropped
+				then "Swatted! You dropped your loot."
+				elseif CargoService.isCarrying(player) then "Swatted! Your Grip held on to the loot."
+				else "Swatted! You are dizzy."
+		)
 	end,
 })
 
@@ -256,41 +278,6 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	lastSquawk[player] = nil
 	DataService.onLeave(player) -- saves, then releases their nest and trophies, then ends the session
-end)
-
--- Lift upgrades at the nest ------------------------------------------------
-
-local upgradePrompt = Instance.new("ProximityPrompt")
-upgradePrompt.ActionText = "Upgrade Lift"
-upgradePrompt.ObjectText = string.format("Costs %d Crumbs x your Lift", Config.Lift.UpgradeBaseCost)
-upgradePrompt.HoldDuration = 0.3
-upgradePrompt.MaxActivationDistance = 14
-upgradePrompt.RequiresLineOfSight = false
-upgradePrompt.Parent = layout.UpgradePerch
-
-upgradePrompt.Triggered:Connect(function(player)
-	local stats = player:FindFirstChild("leaderstats")
-	local crumbs = stats and stats:FindFirstChild("Crumbs")
-	if not crumbs then
-		return
-	end
-
-	local lift = player:GetAttribute("Lift") or Config.Lift.Base
-	if lift >= Config.Lift.Max then
-		notify(player, "Lift is maxed out.")
-		return
-	end
-
-	local cost = Config.Lift.UpgradeBaseCost * lift
-	if crumbs.Value < cost then
-		notify(player, string.format("Lift %d costs %d Crumbs. You have %d.", lift + 1, cost, crumbs.Value))
-		return
-	end
-
-	crumbs.Value -= cost
-	player:SetAttribute("Lift", lift + 1)
-	Sfx.play("Upgrade", layout.UpgradePerch)
-	notify(player, string.format("Lift is now %d!", lift + 1))
 end)
 
 print("[FlockHeist] Prototype server ready")

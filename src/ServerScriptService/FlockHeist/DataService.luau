@@ -21,7 +21,7 @@ local DataService = {}
 
 local TEMPLATE = {
 	Crumbs = 0,
-	Stats = { Lift = 1 }, -- stat levels; level 1 is the starting value
+	Stats = { Lift = 1, Speed = 1, Stamina = 1, Grip = 1 }, -- stat levels; level 1 is the starting value
 	Trophies = {}, -- { { Id = "Fry", Rarity = nil or "Golden" }, ... }
 	Initialized = false, -- false until the first join has been set up (TestStartTrophies)
 }
@@ -39,12 +39,10 @@ local api = {
 		return {}
 	end,
 	ReleaseNest = function(_player: Player) end,
-	GetStatLevels = function(player: Player): { [string]: number }
-		return { Lift = (player:GetAttribute("Lift") or Config.Lift.Base) - Config.Lift.Base + 1 }
+	GetStatLevels = function(_player: Player): { [string]: number }
+		return {}
 	end,
-	SetStatLevels = function(player: Player, levels: { [string]: number })
-		player:SetAttribute("Lift", Config.Lift.Base + (levels.Lift or 1) - 1)
-	end,
+	SetStatLevels = function(_player: Player, _levels: { [string]: number }) end,
 }
 
 local function getCrumbs(player: Player): IntValue?

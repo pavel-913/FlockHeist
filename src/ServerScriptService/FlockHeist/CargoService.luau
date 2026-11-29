@@ -32,6 +32,9 @@ local onRecovered = function(_cargo) end
 local payoutMultiplier = function(_lootId: string, _carriers: { Player }): number
 	return 1
 end
+local gripHolds = function(_player: Player): boolean
+	return false
+end
 
 local COLOR_IDLE = Color3.new(1, 1, 1)
 local COLOR_READY = Color3.fromRGB(120, 235, 130)
@@ -614,9 +617,13 @@ end
 
 -- Public API ---------------------------------------------------------------
 
--- Makes `player` let go of whatever they hold. Returns true if they held something.
+-- Makes `player` let go of whatever they hold. Returns true if they let go of something.
+-- A swat (any call with dizzySeconds) fails to knock loot loose if the player's Grip holds.
 function CargoService.forceDrop(player: Player, dizzySeconds: number?): boolean
 	local cargo = carrying[player]
+	if cargo and dizzySeconds and gripHolds(player) then
+		cargo = nil
+	end
 	if cargo then
 		removeCarrier(cargo, player)
 	end
@@ -807,6 +814,7 @@ function CargoService.init(options)
 	onBanked = options.OnBanked or onBanked
 	onRecovered = options.OnRecovered or onRecovered
 	payoutMultiplier = options.PayoutMultiplier or payoutMultiplier
+	gripHolds = options.GripHolds or gripHolds
 	CargoQuirks.init({ Jolt = options.Jolt })
 
 	for _, entry in layout.LootSpawns do

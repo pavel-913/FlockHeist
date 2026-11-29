@@ -1,0 +1,91 @@
+--!nonstrict
+-- StatService: the stat ladder (Lift, Speed, Stamina, Grip).
+--
+-- Levels live on the player as attributes ("LiftLevel", "SpeedLevel", ...), so the client can show
+-- them and apply Speed and Stamina to flight. Lift is also kept as the effective "Lift" attribute,
+-- which cargo reads. Grip is rolled here when a swat would knock loot loose.
+-- All costs, caps and effects come from Config.Stats.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
+local Config = require(sharedFolder:WaitForChild("Config"))
+local Sfx = require(sharedFolder:WaitForChild("Sfx"))
+
+local Stats = Config.Stats
+
+local StatService = {}
+
+local notify = function(_player: Player, _text: string) end
+
+local function levelOf(player: Player, stat: string): number
+	return player:GetAttribute(stat .. "Level") or 1
+end
+
+local function setLevel(player: Player, stat: string, level: number)
+	player:SetAttribute(stat .. "Level", level)
+	if stat == "Lift" then
+		player:SetAttribute("Lift", Config.Lift.Base + (level - 1) * Stats.Lift.PerLevel)
+	end
+end
+
+-- For saving: { Lift = 3, Speed = 1, ... }.
+function StatService.getLevels(player: Player): { [string]: number }
+	local levels = {}
+	for _, stat in Stats.Order do
+		levels[stat] = levelOf(player, stat)
+	end
+	return levels
+end
+
+-- For loading. Clamped, so a saved level above a lowered cap comes back at the cap.
+function StatService.setLevels(player: Player, levels: { [string]: number })
+	for _, stat in Stats.Order do
+		local level = tonumber(levels[stat]) or 1
+		setLevel(player, stat, math.clamp(math.floor(level), 1, Stats[stat].MaxLevel))
+	end
+end
+
+-- True if this player's Grip holds on through a swat.
+function StatService.gripHolds(player: Player): boolean
+	return math.random() < (levelOf(player, "Grip") - 1) * Stats.Grip.PerLevel
+end
+
+-- Client asked to buy one level of `stat`. Everything is checked here; the client only asks.
+function StatService.buy(player: Player, stat: any)
+	if type(stat) ~= "string" or not table.find(Stats.Order, stat) then
+		return
+	end
+	if not player:GetAttribute("DataLoaded") then
+		return -- a purchase before the save loads would be overwritten by it
+	end
+	local leaderstats = player:FindFirstChild("leaderstats")
+	local crumbs = leaderstats and leaderstats:FindFirstChild("Crumbs")
+	if not crumbs then
+		return
+	end
+
+	local def = Stats[stat]
+	local level = levelOf(player, stat)
+	if level >= def.MaxLevel then
+		notify(player, string.format("%s is maxed out.", def.Label))
+		return
+	end
+	local cost = Config.statCost(stat, level)
+	if crumbs.Value < cost then
+		notify(player, string.format("%s %d costs %d Crumbs. You have %d.", def.Label, level + 1, cost, crumbs.Value))
+		return
+	end
+
+	crumbs.Value -= cost
+	setLevel(player, stat, level + 1)
+	local character = player.Character
+	Sfx.play("Upgrade", character and character:FindFirstChild("HumanoidRootPart"))
+	notify(player, string.format("%s is now level %d!", def.Label, level + 1))
+end
+
+function StatService.init(options)
+	notify = options.Notify or notify
+end
+
+return StatService

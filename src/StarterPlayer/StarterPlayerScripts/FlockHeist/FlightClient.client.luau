@@ -8,6 +8,7 @@
 --   E                     grab or let go (the on-screen prompt)
 --   F                     drop cargo
 --   Q                     squawk (distracts humans)
+--   U                     Upgrades panel (also a HUD button)
 --
 -- Model: once airborne the bird always glides (slow fall). Flaps add height and cost
 -- stamina; diving trades height for speed. The server only sees the resulting motion,
@@ -73,6 +74,19 @@ local function carrySpeed(): number
 	return player:GetAttribute("CarrySpeed") or 1
 end
 
+-- Stat ladder levels, set by the server's StatService.
+local function statLevel(stat: string): number
+	return player:GetAttribute(stat .. "Level") or 1
+end
+
+local function staminaMax(): number
+	return F.StaminaMax + (statLevel("Stamina") - 1) * Config.Stats.Stamina.PerLevel
+end
+
+local function speedBonus(): number
+	return 1 + (statLevel("Speed") - 1) * Config.Stats.Speed.PerLevel
+end
+
 -- HUD ----------------------------------------------------------------------
 
 local gui = Instance.new("ScreenGui")
@@ -112,8 +126,8 @@ local orderLabel = makeLabel("Order", UDim2.new(0, 420, 0, 30), UDim2.new(0.5, 0
 orderLabel.TextColor3 = Color3.fromRGB(255, 220, 90)
 orderLabel.Visible = false
 toastLabel.Visible = false
-local helpLabel = makeLabel("Help", UDim2.new(0, 620, 0, 30), UDim2.new(0.5, 0, 1, -44), Vector2.new(0.5, 1))
-helpLabel.Text = "Space: flap   Ctrl/C: dive   E: grab   F: drop   Q: squawk   R: swat raiders   L: lock nest"
+local helpLabel = makeLabel("Help", UDim2.new(0, 700, 0, 30), UDim2.new(0.5, 0, 1, -44), Vector2.new(0.5, 1))
+helpLabel.Text = "Space: flap   Ctrl/C: dive   E: grab   F: drop   Q: squawk   R: swat raiders   L: lock nest   U: upgrades"
 
 -- HUD arrows that point at a place in the world for a while:
 -- red at your nest while it is raided, gold at a rare spawn.
@@ -154,6 +168,102 @@ lockCorner.Parent = lockButton
 lockButton.Activated:Connect(function()
 	remotes:WaitForChild("LockNest"):FireServer()
 end)
+
+-- Upgrades: a button above Lock (or U) opens a panel to buy stat levels anywhere.
+-- Costs and caps come from Config.Stats; the server checks every purchase again.
+local function makeButton(name: string, text: string, size: UDim2, position: UDim2, anchor: Vector2, parent: Instance): TextButton
+	local button = Instance.new("TextButton")
+	button.Name = name
+	button.Size = size
+	button.Position = position
+	button.AnchorPoint = anchor
+	button.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
+	button.BackgroundTransparency = 0.2
+	button.Font = Enum.Font.GothamBold
+	button.TextScaled = true
+	button.TextColor3 = Color3.new(1, 1, 1)
+	button.Text = text
+	button.Parent = parent
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = button
+	return button
+end
+
+local upgradesButton =
+	makeButton("UpgradesButton", "UPGRADES [U]", UDim2.fromOffset(170, 44), UDim2.new(1, -16, 1, -162), Vector2.new(1, 1), gui)
+
+local upgradePanel = Instance.new("Frame")
+upgradePanel.Name = "UpgradePanel"
+upgradePanel.Size = UDim2.fromOffset(460, 52 + 56 * #Config.Stats.Order)
+upgradePanel.Position = UDim2.fromScale(0.5, 0.5)
+upgradePanel.AnchorPoint = Vector2.new(0.5, 0.5)
+upgradePanel.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
+upgradePanel.BackgroundTransparency = 0.1
+upgradePanel.Visible = false
+upgradePanel.Parent = gui
+local panelCorner = Instance.new("UICorner")
+panelCorner.CornerRadius = UDim.new(0, 10)
+panelCorner.Parent = upgradePanel
+
+local panelTitle = Instance.new("TextLabel")
+panelTitle.Size = UDim2.new(1, -60, 0, 36)
+panelTitle.Position = UDim2.fromOffset(14, 8)
+panelTitle.BackgroundTransparency = 1
+panelTitle.Font = Enum.Font.GothamBlack
+panelTitle.TextScaled = true
+panelTitle.TextXAlignment = Enum.TextXAlignment.Left
+panelTitle.TextColor3 = Color3.fromRGB(255, 220, 90)
+panelTitle.Text = "Upgrades"
+panelTitle.Parent = upgradePanel
+
+local closeButton = makeButton("Close", "X", UDim2.fromOffset(36, 36), UDim2.new(1, -8, 0, 8), Vector2.new(1, 0), upgradePanel)
+closeButton.Activated:Connect(function()
+	upgradePanel.Visible = false
+end)
+
+local upgradeRows = {}
+for index, stat in Config.Stats.Order do
+	local def = Config.Stats[stat]
+	local y = 52 + 56 * (index - 1)
+	local info = Instance.new("TextLabel")
+	info.Size = UDim2.new(1, -170, 0, 46)
+	info.Position = UDim2.fromOffset(14, y)
+	info.BackgroundTransparency = 1
+	info.Font = Enum.Font.GothamBold
+	info.TextScaled = true
+	info.TextXAlignment = Enum.TextXAlignment.Left
+	info.TextColor3 = Color3.new(1, 1, 1)
+	info.Parent = upgradePanel
+	local buy = makeButton("Buy" .. stat, "", UDim2.fromOffset(140, 42), UDim2.new(1, -14, 0, y + 2), Vector2.new(1, 0), upgradePanel)
+	buy.BackgroundColor3 = Color3.fromRGB(60, 130, 70)
+	buy.Activated:Connect(function()
+		remotes:WaitForChild("BuyStat"):FireServer(stat)
+	end)
+	upgradeRows[stat] = { Info = info, Buy = buy, Def = def }
+end
+
+local function refreshUpgrades()
+	for stat, row in upgradeRows do
+		local level = statLevel(stat)
+		row.Info.Text = string.format("%s  Lv %d/%d\n%s per level", row.Def.Label, level, row.Def.MaxLevel, row.Def.Effect)
+		if level >= row.Def.MaxLevel then
+			row.Buy.Text = "MAX"
+			row.Buy.AutoButtonColor = false
+		else
+			row.Buy.Text = string.format("Buy %d", Config.statCost(stat, level))
+			row.Buy.AutoButtonColor = true
+		end
+	end
+end
+
+local function toggleUpgrades()
+	upgradePanel.Visible = not upgradePanel.Visible
+	if upgradePanel.Visible then
+		refreshUpgrades()
+	end
+end
+upgradesButton.Activated:Connect(toggleUpgrades)
 
 local staminaBack = Instance.new("Frame")
 staminaBack.Name = "Stamina"
@@ -199,7 +309,10 @@ local function updateHud()
 		player:GetAttribute("Lift") or Config.Lift.Base,
 		if carried then "Carrying " .. tostring(carried) else "Empty beak"
 	)
-	staminaFill.Size = UDim2.fromScale(math.clamp(bird.Stamina / F.StaminaMax, 0, 1), 1)
+	staminaFill.Size = UDim2.fromScale(math.clamp(bird.Stamina / staminaMax(), 0, 1), 1)
+	if upgradePanel.Visible then
+		refreshUpgrades()
+	end
 	staminaFill.BackgroundColor3 = if isDizzy() then Color3.fromRGB(255, 120, 110) else Color3.fromRGB(120, 220, 255)
 
 	-- Order Up: the live order with a countdown, or who just filled it.
@@ -299,7 +412,7 @@ local function step(dt: number)
 	end
 
 	if not bird.Flying then
-		bird.Stamina = math.min(F.StaminaMax, bird.Stamina + F.StaminaRegenGround * dt)
+		bird.Stamina = math.min(staminaMax(), bird.Stamina + F.StaminaRegenGround * dt)
 		return
 	end
 
@@ -328,7 +441,7 @@ local function step(dt: number)
 		wish = wish.Unit
 	end
 
-	local topSpeed = (if diving then F.DiveSpeed else F.CruiseSpeed) * carrySpeed()
+	local topSpeed = (if diving then F.DiveSpeed else F.CruiseSpeed) * carrySpeed() * speedBonus()
 	local horizontal = Vector3.new(bird.Velocity.X, 0, bird.Velocity.Z)
 	horizontal = horizontal:Lerp(wish * topSpeed, 1 - math.exp(-F.Acceleration * dt))
 
@@ -348,7 +461,7 @@ local function step(dt: number)
 	aligner.CFrame = CFrame.lookAt(Vector3.zero, bird.Facing) * CFrame.Angles(-lean, 0, 0)
 	aligner.Enabled = os.clock() >= bird.SpinUntil -- free to tumble right after a swat
 
-	bird.Stamina = math.min(F.StaminaMax, bird.Stamina + F.StaminaRegenGlide * dt)
+	bird.Stamina = math.min(staminaMax(), bird.Stamina + F.StaminaRegenGlide * dt)
 
 	-- Land when sinking onto something solid.
 	if vertical <= 0 and os.clock() - bird.LastFlap > 0.25 then
@@ -364,7 +477,7 @@ end
 local function onCharacter(character: Model)
 	bird.Flying = false
 	bird.Velocity = Vector3.zero
-	bird.Stamina = F.StaminaMax
+	bird.Stamina = staminaMax()
 	bird.Character = character
 
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
@@ -467,6 +580,13 @@ ContextActionService:BindAction("FlockLockNest", function(_name, inputState)
 	end
 	return Enum.ContextActionResult.Pass
 end, false, Enum.KeyCode.L) -- phones use the on-screen Lock button instead
+
+ContextActionService:BindAction("FlockUpgrades", function(_name, inputState)
+	if inputState == Enum.UserInputState.Begin then
+		toggleUpgrades()
+	end
+	return Enum.ContextActionResult.Pass
+end, false, Enum.KeyCode.U) -- phones use the on-screen Upgrades button
 
 -- Swat knockback: thrown away from the human and upward, tumbling for a moment.
 remotes:WaitForChild("Swatted").OnClientEvent:Connect(function(fromPosition: Vector3)

@@ -26,9 +26,24 @@ Config.Flight = {
 
 Config.Lift = {
 	Base = 2, -- Lift every bird starts with: a fry (Weight 1) flies at full speed, a hot dog (3) needs an upgrade
-	UpgradeBaseCost = 20, -- next point of Lift costs UpgradeBaseCost * current Lift
-	Max = 60,
 }
+
+-- Stat ladder. Every stat starts at level 1; the next level costs BaseCost * CostGrowth^(level - 1).
+-- Bought from the Upgrades panel (HUD button or U). Never sold for Robux: no pay-to-win.
+Config.Stats = {
+	CostGrowth = 1.35,
+	Order = { "Lift", "Speed", "Stamina", "Grip" }, -- panel order, and the only stat names the server accepts
+	Lift = { BaseCost = 40, MaxLevel = 25, PerLevel = 1, Label = "Lift", Effect = "+1 Lift" },
+	Speed = { BaseCost = 30, MaxLevel = 15, PerLevel = 0.03, Label = "Speed", Effect = "+3% flight speed" },
+	Stamina = { BaseCost = 30, MaxLevel = 15, PerLevel = 8, Label = "Stamina", Effect = "+8 max stamina" },
+	Grip = { BaseCost = 60, MaxLevel = 10, PerLevel = 0.05, Label = "Grip", Effect = "+5% chance to keep loot when swatted" },
+}
+
+-- Crumbs to go from `level` to `level + 1`, rounded to a whole Crumb.
+function Config.statCost(stat: string, level: number): number
+	local def = Config.Stats[stat]
+	return math.floor(def.BaseCost * Config.Stats.CostGrowth ^ (level - 1) + 0.5)
+end
 
 Config.Cargo = {
 	GrabDistance = 12, -- how close you must be to grab
