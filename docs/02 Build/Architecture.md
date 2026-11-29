@@ -20,6 +20,7 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | CargoQuirks | ServerScriptService.FlockHeist.CargoQuirks | ModuleScript | Cargo personality: pizza slices, cake quality, soda fizz. Label text, payout, tilt |
 | SeagullService | ServerScriptService.FlockHeist.SeagullService | ModuleScript | The seagull bandit: circle, approach, telegraph, swoop, flee with stolen cargo |
 | OrderService | ServerScriptService.FlockHeist.OrderService | ModuleScript | Order Up: a new ordered loot type every 60 s, pays x3 once |
+| NestService | ServerScriptService.FlockHeist.NestService | ModuleScript | Raid experiment: player nests, signs, trophy income, shields, raid alerts, owner swat |
 | HumanService | ServerScriptService.FlockHeist.HumanService | ModuleScript | Vendor, Chef, Guard and Snackers: chase, swat, distraction, shouts |
 | FlightClient | StarterPlayer.StarterPlayerScripts.FlockHeist.FlightClient | LocalScript | Flight, input, on-screen status, swat knockback, dive FOV, wind |
 
@@ -41,6 +42,7 @@ flowchart LR
     CQ[CargoQuirks]
     SG[SeagullService]
     OS[OrderService]
+    NS[NestService]
   end
   SFX[(Sfx)]
   CFG[(Config)]
@@ -51,6 +53,10 @@ flowchart LR
   CS -- "payout multiplier" --> OS
   SG -- "airborne carriers, steal, release" --> CS
   CS -- "recovered" --> SG
+  CS -- "find nest, slots, can raid, raided" --> NS
+  NS -- "trophy weight, remove trophies, force drop" --> CS
+  FC -- "NestSwat (RemoteEvent)" --> M
+  M -- "RaidAlert (RemoteEvent)" --> FC
   CS -- "Lift, CarrySpeed, DizzyUntil, Carrying (player attributes)" --> FC
   M --> CS
   M --> HS
@@ -76,6 +82,8 @@ flowchart LR
 | RemoteEvent | Notify | Server to client | Short message for the screen (also sent to everyone for big steals) |
 | RemoteEvent | Swatted | Server to client | You were swatted from this position: apply knockback |
 | RemoteEvent | Jolt | Server to client | Fizzing soda: add this sideways push to the bird |
+| RemoteEvent | NestSwat | Client to server | Raid experiment: swat the nearest intruder near my nest |
+| RemoteEvent | RaidAlert | Server to client | Raid experiment: your nest at this position is being raided |
 | Folder attribute | OrderLootId, OrderLoot, OrderEndsAt | Server sets | The live order and when it ends (server time) |
 | Folder attribute | OrderFilledBy, OrderFilledAt | Server sets | Who filled the last order, for the HUD |
 | Player attribute | Lift | Server sets | This bird's Lift |
@@ -102,6 +110,10 @@ flowchart LR
 ## How humans work
 
 Anchored blocks slid along the ground by the server. States: Idle, Chase, Distracted, Return, plus Walk and Shocked for Snackers. A human who spots a theft is startled for 0.8 s, then chases whoever holds loot they guard. In range, a swat winds up for 0.4 s and lands only if the bird is still in range. They give up after nine seconds (four for Snackers) or 95 studs. A squawk within 45 studs distracts for four seconds, never the human you are robbing, and distracted humans never swat. Every human shouts a random line from Config.Shouts when they spot a theft, swat, miss, give up or are robbed. Snackers walk a loop around the picnic lawn; robbed, they flail for two seconds, then chase. Humans cannot fly, so height is safety.
+
+## How raids work (experiment/raid branch)
+
+Every player gets one of 8 nests (4 on the Big Tree crown, 2 on each of two rooftops). Loot banks only in a nest belonging to one of its carriers. Fresh loot from the park pays every carrier as before, then a trophy copy is left on the nest and the park copy respawns. Trophies earn their owner Config.Raid.IncomePerWeightPerSecond per Weight, while resting on the nest. Any other bird can lift a trophy with the normal Lift rules; carried into the raider's nest it becomes theirs, with no instant payout (that would let friends farm by passing trophies back and forth). A nest is shielded for 60 s after its owner joins and 20 s after each successful raid. The owner can press R to swat the nearest intruder within 8 studs (0.4 s wind-up, knock loose, 2 s dizzy) and gets a toast plus an on-screen arrow when a trophy is lifted. When an owner leaves, the trophies resting on their nest are removed.
 
 ## How the seagull works
 

@@ -45,11 +45,15 @@ function Celebration.init(options)
 	emitter = particles
 end
 
--- `def` is the loot definition, `carriers` everyone who carried it in, `value` what each was paid.
-function Celebration.celebrate(def, carriers: { Player }, value: number)
+-- `def` is the loot definition, `carriers` everyone who carried it in, `value` what each was paid,
+-- `position` the nest it was banked in.
+function Celebration.celebrate(def, carriers: { Player }, value: number, position: Vector3?)
 	local part, particles = anchor, emitter
 	if not part or not particles then
 		return
+	end
+	if position then
+		part.Position = position
 	end
 	local tuning = Config.Bank
 	local big = def.Weight >= tuning.BigWeight

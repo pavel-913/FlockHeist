@@ -42,10 +42,6 @@ Config.Cargo = {
 	RespawnSeconds = 6, -- banked cargo reappears after this long
 }
 
-Config.Nest = {
-	Radius = 16, -- cargo inside this distance of the nest is banked
-}
-
 Config.Human = {
 	NoticeRadius = 26, -- a bird this close makes a human suspicious
 	ChaseSpeed = 17, -- studs/s on the ground
@@ -148,6 +144,25 @@ Config.Quirks = {
 		WarnSeconds = 1, -- the label shakes this long before a fizz
 		ShowSeconds = 0.6, -- "FIZZ!" stays on the label this long
 	},
+}
+
+-- Raid mode (experiment): every player has a nest, banked loot stays as a trophy that earns,
+-- and other birds can steal trophies.
+Config.Raid = {
+	IncomePerWeightPerSecond = 0.2, -- Crumbs per second for each point of Weight on display
+	IncomeTickSeconds = 1, -- how often income is paid
+	NestRadius = 10, -- loot inside this distance of your nest's centre is banked there
+	TrophyRingRadius = 3, -- trophies sit in a ring this wide on the nest
+	TrophiesPerRing = 6, -- after this many, the next ring stacks higher
+	JoinProtectSeconds = 60, -- a nest is safe this long after its owner joins
+	RaidProtectSeconds = 20, -- and this long after each successful raid on it
+	SwatRange = 8, -- the owner can swat an intruder this close
+	SwatWindupSeconds = 0.4, -- same tell as the humans: miss if the intruder gets out of range
+	SwatCooldown = 1.5,
+	DizzySeconds = 2, -- a swatted intruder cannot flap this long
+	GuardRadius = 25, -- an "intruder" is a non-owner this close to the nest, or carrying its trophy
+	AlertSeconds = 5, -- how long the raid arrow points at your nest
+	AlertCooldown = 8, -- at most one raid alert per nest this often
 }
 
 -- Order Up: a server-wide order for one loot type, paying extra.

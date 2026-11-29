@@ -90,11 +90,25 @@ function Greybox.build()
 	block("BranchHigh", Vector3.new(8, 1, 8), treeBase + Vector3.new(-9, 34, 0), wood, map) -- top at y=35, west side
 	local platform =
 		block("NestPlatform", Vector3.new(38, 2, 38), treeBase + Vector3.new(0, 50, 0), Color3.fromRGB(96, 150, 84), map)
-	sign("NEST: bring loot here", platform, 9)
+	sign("NESTS: bring loot to yours", platform, 9)
 	local nestTop = platform.Position + Vector3.new(0, platform.Size.Y / 2, 0)
 
 	local perch = block("UpgradePerch", Vector3.new(4, 3, 4), nestTop + Vector3.new(13, 0, 0), Color3.fromRGB(240, 200, 80), map)
 	sign("Upgrade Lift", perch, 4)
+
+	-- Raid mode: up to 8 player nests. Four on the Big Tree's crown, two on each of two rooftops nearby.
+	local nestSlots = {}
+	for _, corner in { Vector3.new(-12, 0, -12), Vector3.new(-12, 0, 12), Vector3.new(12, 0, -12), Vector3.new(12, 0, 12) } do
+		table.insert(nestSlots, nestTop + corner)
+	end
+	local buildingColor = Color3.fromRGB(150, 140, 160)
+	for _, x in { -75, 75 } do
+		local roofBase = Vector3.new(x, GROUND_Y, -120)
+		local building = block("Rooftop", Vector3.new(30, 40, 30), roofBase, buildingColor, map)
+		local roofTop = roofBase + Vector3.new(0, building.Size.Y, 0)
+		table.insert(nestSlots, roofTop + Vector3.new(0, 0, -7))
+		table.insert(nestSlots, roofTop + Vector3.new(0, 0, 7))
+	end
 
 	local lootSpawns = {}
 	local function addLoot(id: string, surface: Vector3, guard: string?)
@@ -175,6 +189,7 @@ function Greybox.build()
 		LootFolder = lootFolder,
 		HumanFolder = humanFolder,
 		NestPosition = nestTop + Vector3.new(0, 4, 0),
+		NestSlots = nestSlots, -- top-surface centres for player nests
 		UpgradePerch = perch,
 		LootSpawns = lootSpawns,
 		HumanPosts = humanPosts,

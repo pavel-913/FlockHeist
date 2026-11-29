@@ -7,6 +7,12 @@ updated: 2026-11-29
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-11-29: Experiment: player raids
+
+**Decision:** On the `experiment/raid` branch, every player gets a nest, and banked loot stays there as a trophy that earns Crumbs per second. Other birds can steal trophies with the normal Lift rules. Nests are shielded for 60 s after the owner joins and 20 s after each raid, and the owner can swat intruders. `main` is untouched.
+**Why:** Pavel's hand tests found the solo loop repetitive. Raids add a reason to come back (income), something to protect, and stories between friends, using systems that already exist: carrying, Lift, swats and alerts.
+**Trade-off:** This reverses "Humans are the victims, not other players" for the experiment, which risks griefing. Shields, swats and the rule that re-banking a trophy pays nothing are the safety valves. Merge only if the friend test prefers it to `main`. The cloud place holds the experiment from version 19 on; version 17 is the last pre-raid save.
+
 ## 2026-11-29: Friend test decides keep or pivot
 
 **Decision:** If friends laugh and want more in the friend test, keep building Flock Heist. If they are bored too, stop and move to Creature Movers, keeping the flight controller, carrying and human AI.

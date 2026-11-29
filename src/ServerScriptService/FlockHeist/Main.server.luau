@@ -16,6 +16,7 @@ local HumanService = require(script.Parent:WaitForChild("HumanService"))
 local Celebration = require(script.Parent:WaitForChild("Celebration"))
 local SeagullService = require(script.Parent:WaitForChild("SeagullService"))
 local OrderService = require(script.Parent:WaitForChild("OrderService"))
+local NestService = require(script.Parent:WaitForChild("NestService"))
 
 -- Remotes ------------------------------------------------------------------
 
@@ -46,6 +47,14 @@ swattedRemote.Parent = remotes
 local joltRemote = Instance.new("RemoteEvent")
 joltRemote.Name = "Jolt" -- server -> client: a sideways push from fizzing soda
 joltRemote.Parent = remotes
+
+local nestSwatRemote = Instance.new("RemoteEvent")
+nestSwatRemote.Name = "NestSwat" -- client -> server: swat an intruder near my nest
+nestSwatRemote.Parent = remotes
+
+local raidAlertRemote = Instance.new("RemoteEvent")
+raidAlertRemote.Name = "RaidAlert" -- server -> client: your nest at this position is being raided
+raidAlertRemote.Parent = remotes
 
 remotes.Parent = sharedFolder
 
@@ -111,6 +120,7 @@ OrderService.init({
 CargoService.init({
 	Layout = layout,
 	Notify = notify,
+	Nests = NestService,
 	OnBanked = Celebration.celebrate,
 	OnRobbed = function(guardId: string, player: Player)
 		HumanService.onRobbed(guardId, player)
@@ -123,6 +133,25 @@ CargoService.init({
 		joltRemote:FireClient(player, push)
 	end,
 })
+
+NestService.init({
+	Layout = layout,
+	Notify = notify,
+	TrophyWeight = CargoService.trophyWeight,
+	RemoveTrophies = CargoService.removeTrophies,
+	CarriesTrophyOf = CargoService.carriesTrophyOf,
+	ForceDrop = CargoService.forceDrop,
+	Knockback = function(player: Player, from: Vector3)
+		swattedRemote:FireClient(player, from)
+	end,
+	RaidAlert = function(player: Player, nestPosition: Vector3)
+		raidAlertRemote:FireClient(player, nestPosition)
+	end,
+})
+
+nestSwatRemote.OnServerEvent:Connect(function(player)
+	NestService.requestSwat(player)
+end)
 
 SeagullService.init({
 	Layout = layout,

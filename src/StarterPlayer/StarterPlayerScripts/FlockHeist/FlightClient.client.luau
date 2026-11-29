@@ -113,7 +113,23 @@ orderLabel.TextColor3 = Color3.fromRGB(255, 220, 90)
 orderLabel.Visible = false
 toastLabel.Visible = false
 local helpLabel = makeLabel("Help", UDim2.new(0, 620, 0, 30), UDim2.new(0.5, 0, 1, -44), Vector2.new(0.5, 1))
-helpLabel.Text = "Space: flap   Ctrl/C: dive   E: grab   F: drop   Q: squawk"
+helpLabel.Text = "Space: flap   Ctrl/C: dive   E: grab   F: drop   Q: squawk   R: swat raiders"
+
+-- Raid alert: an arrow pointing at your nest while it is being raided.
+local raidArrow = Instance.new("TextLabel")
+raidArrow.Name = "RaidArrow"
+raidArrow.Size = UDim2.fromOffset(60, 60)
+raidArrow.AnchorPoint = Vector2.new(0.5, 0.5)
+raidArrow.BackgroundTransparency = 1
+raidArrow.Font = Enum.Font.GothamBlack
+raidArrow.TextScaled = true
+raidArrow.Text = ">"
+raidArrow.TextColor3 = Color3.fromRGB(255, 90, 80)
+raidArrow.TextStrokeTransparency = 0
+raidArrow.Visible = false
+raidArrow.Parent = gui
+local raidTarget: Vector3? = nil
+local raidUntil = 0
 
 local staminaBack = Instance.new("Frame")
 staminaBack.Name = "Stamina"
@@ -399,6 +415,14 @@ ContextActionService:BindAction("FlockSquawk", function(_name, inputState)
 end, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonY)
 ContextActionService:SetTitle("FlockSquawk", "Squawk")
 
+ContextActionService:BindAction("FlockNestSwat", function(_name, inputState)
+	if inputState == Enum.UserInputState.Begin then
+		remotes:WaitForChild("NestSwat"):FireServer()
+	end
+	return Enum.ContextActionResult.Pass
+end, true, Enum.KeyCode.R, Enum.KeyCode.ButtonR1)
+ContextActionService:SetTitle("FlockNestSwat", "Swat")
+
 -- Swat knockback: thrown away from the human and upward, tumbling for a moment.
 remotes:WaitForChild("Swatted").OnClientEvent:Connect(function(fromPosition: Vector3)
 	local root = bird.Root
@@ -419,6 +443,39 @@ remotes:WaitForChild("Swatted").OnClientEvent:Connect(function(fromPosition: Vec
 	end
 	root.AssemblyAngularVelocity = Vector3.new(0, K.SpinSpeed, 0)
 end)
+
+remotes:WaitForChild("RaidAlert").OnClientEvent:Connect(function(nestPosition: Vector3)
+	raidTarget = nestPosition
+	raidUntil = os.clock() + Config.Raid.AlertSeconds
+end)
+
+-- Points the raid arrow at the nest: over it when on screen, at the screen edge when not.
+local function updateRaidArrow()
+	local camera = Workspace.CurrentCamera
+	if not raidTarget or os.clock() > raidUntil or not camera then
+		raidArrow.Visible = false
+		return
+	end
+	local viewport = camera.ViewportSize
+	local point, onScreen = camera:WorldToViewportPoint(raidTarget)
+	if onScreen then
+		raidArrow.Position = UDim2.fromOffset(point.X, point.Y - 50)
+		raidArrow.Rotation = 90 -- pointing down at the nest
+	else
+		local centre = viewport / 2
+		local direction = Vector2.new(point.X, point.Y) - centre
+		if point.Z < 0 then
+			direction = -direction -- behind the camera: flip so the arrow points the right way
+		end
+		if direction.Magnitude < 1 then
+			direction = Vector2.new(0, 1)
+		end
+		local edge = centre + direction.Unit * (math.min(viewport.X, viewport.Y) / 2 - 50)
+		raidArrow.Position = UDim2.fromOffset(edge.X, edge.Y)
+		raidArrow.Rotation = math.deg(math.atan2(direction.Y, direction.X))
+	end
+	raidArrow.Visible = true
+end
 
 -- Fizzing soda: a sideways shove while flying.
 remotes:WaitForChild("Jolt").OnClientEvent:Connect(function(push: Vector3)
@@ -450,6 +507,7 @@ RunService.PreSimulation:Connect(step)
 RunService.RenderStepped:Connect(function()
 	updateHud()
 	updateFeel()
+	updateRaidArrow()
 end)
 
 task.delay(25, function()

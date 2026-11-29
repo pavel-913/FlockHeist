@@ -22,12 +22,12 @@ local CargoService = {}
 
 local cargos = {} -- every cargo record
 local carrying = {} -- [Player] = cargo record they hold
-local nestPosition = Vector3.zero
+local Nests = nil -- NestService (raid experiment): where loot banks and who may raid
 local groundY = 0
 local lootFolder: Instance? = nil
 local notify = function(_player: Player, _text: string) end
 local onRobbed = function(_guardId: string, _player: Player) end
-local onBanked = function(_def, _carriers: { Player }, _value: number) end
+local onBanked = function(_def, _carriers: { Player }, _value: number, _position: Vector3) end
 local onRecovered = function(_cargo) end
 local payoutMultiplier = function(_lootId: string, _carriers: { Player }): number
 	return 1
@@ -64,8 +64,23 @@ end
 local function updateLabel(cargo)
 	local def = cargo.Def
 	local title = CargoQuirks.title(cargo)
+	local trophy = cargo.Trophy
 	if cargo.Thief then
 		cargo.Label.Text = title .. " - grab it back!"
+		cargo.Label.TextColor3 = COLOR_HEAVY
+	elseif trophy and #cargo.Carriers == 0 then
+		cargo.Label.Text = string.format("%s - %s's trophy", title, trophy.Owner.DisplayName)
+		cargo.Label.TextColor3 = COLOR_IDLE
+	elseif trophy and cargo.Carriers[1] ~= trophy.Owner then
+		-- In the air with a raider: everyone can see who is stealing it.
+		local lift = totalLift(cargo)
+		cargo.Label.Text = string.format(
+			"%s - stolen by %s! Lift %d / %d",
+			title,
+			cargo.Carriers[1].DisplayName,
+			lift,
+			def.Weight
+		)
 		cargo.Label.TextColor3 = COLOR_HEAVY
 	elseif #cargo.Carriers == 0 then
 		cargo.Label.Text = string.format("%s - Weight %d", title, def.Weight)
@@ -144,12 +159,28 @@ local function removeCarrier(cargo, player: Player)
 	end
 end
 
+-- Takes a cargo out of the game for good (a trophy whose owner left).
+local function removeCargo(cargo)
+	for _, player in table.clone(cargo.Carriers) do
+		removeCarrier(cargo, player)
+	end
+	cargo.State = "Removed" -- dropped from the list on the next step
+	cargo.Part:Destroy()
+end
+
 local function resetHome(cargo)
+	local trophy = cargo.Trophy
+	if trophy and trophy.Nest.Owner ~= trophy.Owner then
+		removeCargo(cargo) -- its owner left; the nest is empty or someone else's now
+		return
+	end
 	for _, player in table.clone(cargo.Carriers) do
 		removeCarrier(cargo, player)
 	end
 	cargo.Thief = nil
-	CargoQuirks.reset(cargo)
+	if not trophy then
+		CargoQuirks.reset(cargo) -- a trophy keeps its slices and quality wherever it goes
+	end
 	local part = cargo.Part
 	part.Anchored = true
 	part.AssemblyLinearVelocity = Vector3.zero
@@ -173,7 +204,29 @@ local function resetHome(cargo)
 	updateLabel(cargo)
 end
 
-local function bank(cargo)
+local createCargo -- defined below; banking makes a trophy copy with it
+
+-- A trophy carried into a nest moves there. Into someone else's nest, that is a successful raid.
+local function moveTrophy(cargo, nest)
+	local trophy = cargo.Trophy
+	local oldNest = trophy.Nest
+	local carriers = table.clone(cargo.Carriers)
+	Nests.freeSlot(oldNest, trophy.Slot)
+	local slot, home = Nests.claimSlot(nest, cargo.Part.Size)
+	cargo.Trophy = { Nest = nest, Slot = slot, Owner = nest.Owner }
+	cargo.Home = home
+	resetHome(cargo) -- drops the carriers and sets it down on its new nest
+	if oldNest ~= nest then
+		Nests.onRaided(oldNest, carriers)
+		Sfx.play("Bank", cargo.Part)
+		for _, player in carriers do
+			notify(player, string.format("Raided a %s! It earns for %s now.", cargo.Def.Name, nest.Owner.DisplayName))
+		end
+	end
+end
+
+-- Fresh loot banked in a nest: pay every carrier, then leave a trophy on the nest.
+local function bank(cargo, nest)
 	cargo.State = "Banked"
 	local def = cargo.Def
 	local carriers = table.clone(cargo.Carriers)
@@ -192,7 +245,13 @@ local function bank(cargo)
 		removeCarrier(cargo, player)
 	end
 	-- After the personal "Banked" toasts, so a server-wide message is not overwritten by them.
-	onBanked(def, carriers, value)
+	onBanked(def, carriers, value, nest.Top)
+
+	-- The loot stays on display. The park's own copy respawns as before.
+	local slot, home = Nests.claimSlot(nest, cargo.Part.Size)
+	local copy = createCargo({ Id = def.Id, Home = home, Trophy = { Nest = nest, Slot = slot, Owner = nest.Owner } }, lootFolder)
+	copy.Quirk = table.clone(cargo.Quirk) -- the trophy keeps its slices and quality
+	updateLabel(copy)
 
 	local part = cargo.Part
 	part.Anchored = true
@@ -233,6 +292,19 @@ local function tryGrab(cargo, player: Player)
 	if (root.Position - cargo.Part.Position).Magnitude > reach then
 		return
 	end
+	-- A trophy resting on its nest can only be lifted when the nest is not shielded.
+	local trophy = cargo.Trophy
+	local resting = trophy and #cargo.Carriers == 0 and not cargo.DroppedAt and not cargo.Thief
+	if resting then
+		local ok, shieldLeft = Nests.canRaid(player, trophy.Nest)
+		if not ok then
+			notify(player, string.format("%s's nest is shielded for %ds.", trophy.Owner.DisplayName, math.ceil(shieldLeft)))
+			return
+		end
+		if player ~= trophy.Owner then
+			Nests.onRaidStarted(trophy.Nest, player)
+		end
+	end
 
 	table.insert(cargo.Carriers, player)
 	carrying[player] = cargo
@@ -269,11 +341,13 @@ local function tryGrab(cargo, player: Player)
 end
 
 -- entry: { Id, Guard, Surface } for loot that sits somewhere,
--- or { Id, Guard, Holder, HoldOffset } for loot carried around in a human's hand.
-local function createCargo(entry, folder: Instance)
+-- { Id, Guard, Holder, HoldOffset } for loot carried around in a human's hand,
+-- or { Id, Home, Trophy } for a trophy on a player's nest.
+function createCargo(entry, folder: Instance)
 	local def = Config.getLoot(entry.Id)
-	local home = if entry.Holder
-		then entry.Holder.CFrame * entry.HoldOffset
+	local home = if entry.Home
+		then entry.Home
+		elseif entry.Holder then entry.Holder.CFrame * entry.HoldOffset
 		else CFrame.new(entry.Surface + Vector3.new(0, def.Size.Y / 2, 0))
 	local reach = math.max(def.Size.X, def.Size.Y, def.Size.Z) / 2
 
@@ -333,6 +407,7 @@ local function createCargo(entry, folder: Instance)
 		RegrowAt = nil,
 		Thief = nil, -- the seagull part, while the seagull has it
 		ThiefOffset = nil,
+		Trophy = entry.Trophy, -- { Nest, Slot, Owner } while it is a trophy
 		Reach = reach,
 		RopePoint = ropePoint,
 		Billboard = billboard,
@@ -352,6 +427,7 @@ local function createCargo(entry, folder: Instance)
 	CargoQuirks.reset(cargo)
 	updateLabel(cargo)
 	table.insert(cargos, cargo)
+	return cargo
 end
 
 local function stepCargo(cargo, dt: number, now: number)
@@ -453,8 +529,16 @@ local function stepCargo(cargo, dt: number, now: number)
 	end
 	updateLabel(cargo)
 
-	if (position - nestPosition).Magnitude <= Config.Nest.Radius then
-		bank(cargo)
+	-- Banks only in a nest belonging to one of the carriers.
+	local nest = Nests.findBankNest(position, cargo.Carriers)
+	if nest then
+		if cargo.Trophy then
+			if cargo.Trophy.Nest ~= nest or cargo.Carriers[1] ~= cargo.Trophy.Owner then
+				moveTrophy(cargo, nest)
+			end
+		else
+			bank(cargo, nest)
+		end
 	end
 end
 
@@ -526,6 +610,41 @@ function CargoService.release(cargo)
 	end
 end
 
+local function restingOn(cargo, nest): boolean
+	return cargo.State == "Active"
+		and cargo.Trophy ~= nil
+		and cargo.Trophy.Nest == nest
+		and #cargo.Carriers == 0
+		and not cargo.DroppedAt
+		and not cargo.Thief
+end
+
+-- Total Weight of the trophies sitting on a nest: what its income is paid on.
+function CargoService.trophyWeight(nest): number
+	local weight = 0
+	for _, cargo in cargos do
+		if restingOn(cargo, nest) then
+			weight += cargo.Def.Weight
+		end
+	end
+	return weight
+end
+
+-- The nest's owner left: the trophies sitting on it go with them.
+-- Trophies already in the air keep going; if they are dropped they disappear (see resetHome).
+function CargoService.removeTrophies(nest)
+	for _, cargo in cargos do
+		if restingOn(cargo, nest) then
+			removeCargo(cargo)
+		end
+	end
+end
+
+function CargoService.carriesTrophyOf(player: Player, nest): boolean
+	local cargo = carrying[player]
+	return cargo ~= nil and cargo.Trophy ~= nil and cargo.Trophy.Nest == nest
+end
+
 -- Loot that a human carries around (a snacker's lunch). Called by HumanService.
 function CargoService.addHeldCargo(entry)
 	createCargo(entry, lootFolder)
@@ -533,7 +652,7 @@ end
 
 function CargoService.init(options)
 	local layout = options.Layout
-	nestPosition = layout.NestPosition
+	Nests = options.Nests
 	groundY = layout.GroundY
 	lootFolder = layout.LootFolder
 	notify = options.Notify or notify
@@ -554,9 +673,13 @@ function CargoService.init(options)
 
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
-		for _, cargo in cargos do
+		for index = #cargos, 1, -1 do
+			local cargo = cargos[index]
 			if cargo.State == "Active" then
 				stepCargo(cargo, dt, now)
+			end
+			if cargo.State == "Removed" then
+				table.remove(cargos, index)
 			end
 		end
 	end)
