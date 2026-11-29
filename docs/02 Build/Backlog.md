@@ -7,6 +7,8 @@ updated: 2026-11-29
 
 Ordered. Take from the top. Nothing below the line starts before Gate 1 passes.
 
+[[Progression Plan]] (draft): see the Build order section.
+
 ## Now (Prototype 0)
 
 1. Friend test: 1 to 2 friends, 15 minutes, no instructions, Playtest Report each.

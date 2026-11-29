@@ -15,6 +15,7 @@ Be a bird. Form a flock. Steal everything that is not nailed down, then steal th
 - [[Vision and Pillars]]
 - [[Core Loop and Mechanics]]
 - [[Progression and Currencies]]
+- [[Progression Plan]] (draft)
 - [[Multiplayer and Social]]
 - [[Maps and Events]]
 - [[Raid Mode]] (experiment on the `experiment/raid` branch)
