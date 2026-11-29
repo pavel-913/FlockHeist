@@ -91,6 +91,8 @@ When adding a script, add its row to the table above and to `docs/02 Build/Archi
 
 ## Current status
 
+- **Studio runs the raid experiment.** The cloud place (version 19 on) matches Git branch `experiment/raid`, not `main`. Work on that branch when pushing to Studio. Version 17 is the last save matching `main`.
+
 - The six prototype scripts are installed in Studio and run without errors. In scripted playtests these all work: flight, landing, banking, Lift upgrade, the Vendor's chase and swat, squawk distraction, and abandoned loot returning home.
 - Steering reads `Humanoid.MoveDirection`. This place uses the new PlayerModule in `StarterPlayer`, which has no `GetControls`.
 - While flying, the Humanoid is held in the `Physics` state with Jumping disabled. Both are restored on landing. Hold-to-flap reads `Humanoid.Jump` in `step()`, because `JumpRequest` stops repeating in Physics.
