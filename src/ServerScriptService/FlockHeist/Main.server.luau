@@ -17,6 +17,7 @@ local Celebration = require(script.Parent:WaitForChild("Celebration"))
 local SeagullService = require(script.Parent:WaitForChild("SeagullService"))
 local OrderService = require(script.Parent:WaitForChild("OrderService"))
 local NestService = require(script.Parent:WaitForChild("NestService"))
+local RareService = require(script.Parent:WaitForChild("RareService"))
 
 -- Remotes ------------------------------------------------------------------
 
@@ -59,6 +60,10 @@ raidAlertRemote.Parent = remotes
 local lockNestRemote = Instance.new("RemoteEvent")
 lockNestRemote.Name = "LockNest" -- client -> server: lock my nest (Lock button or L)
 lockNestRemote.Parent = remotes
+
+local rareSpawnRemote = Instance.new("RemoteEvent")
+rareSpawnRemote.Name = "RareSpawn" -- server -> every client: a rare appeared here, point at it
+rareSpawnRemote.Parent = remotes
 
 remotes.Parent = sharedFolder
 
@@ -163,6 +168,15 @@ end)
 lockNestRemote.OnServerEvent:Connect(function(player)
 	NestService.lock(player)
 end)
+
+RareService.init({
+	Layout = layout,
+	SpawnRare = CargoService.spawnRare,
+	NotifyAll = notifyAll,
+	ArrowAll = function(position: Vector3)
+		rareSpawnRemote:FireAllClients(position)
+	end,
+})
 
 SeagullService.init({
 	Layout = layout,

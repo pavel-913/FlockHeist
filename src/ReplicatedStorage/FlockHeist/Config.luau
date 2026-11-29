@@ -174,6 +174,28 @@ Config.Lock = {
 	BubbleRadius = 10, -- size of the visible shield bubble around a locked nest (studs)
 }
 
+-- Announced rare spawns (raid experiment): one-off Golden or Rainbow loot at a random food spot.
+Config.Rare = {
+	MinIntervalSeconds = 120, -- a rare spawns every 120 to 180 seconds
+	MaxIntervalSeconds = 180,
+	GoldenChance = 0.8, -- the rest are Rainbow
+	ArrowSeconds = 15, -- everyone's HUD points at a new rare this long
+	BeamHeight = 60, -- the light beam above a rare item (studs)
+	SpawnOffset = Vector3.new(3, 0, 0), -- placed beside the normal item at that food spot
+	Kinds = {
+		Golden = {
+			Label = "GOLDEN",
+			Multiplier = 3, -- x3 Value when banked and x3 income as a trophy
+			Color = Color3.fromRGB(255, 200, 40),
+		},
+		Rainbow = {
+			Label = "RAINBOW",
+			Multiplier = 6,
+			Color = Color3.fromRGB(255, 120, 220),
+		},
+	},
+}
+
 -- Income multiplier per nest spot. High or far spots are safer and earn less;
 -- low spots near food are exposed and earn more. Ids match Greybox's nest spots.
 Config.NestSpots = {

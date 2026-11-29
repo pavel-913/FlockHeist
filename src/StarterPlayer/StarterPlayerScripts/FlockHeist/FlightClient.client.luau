@@ -115,21 +115,25 @@ toastLabel.Visible = false
 local helpLabel = makeLabel("Help", UDim2.new(0, 620, 0, 30), UDim2.new(0.5, 0, 1, -44), Vector2.new(0.5, 1))
 helpLabel.Text = "Space: flap   Ctrl/C: dive   E: grab   F: drop   Q: squawk   R: swat raiders   L: lock nest"
 
--- Raid alert: an arrow pointing at your nest while it is being raided.
-local raidArrow = Instance.new("TextLabel")
-raidArrow.Name = "RaidArrow"
-raidArrow.Size = UDim2.fromOffset(60, 60)
-raidArrow.AnchorPoint = Vector2.new(0.5, 0.5)
-raidArrow.BackgroundTransparency = 1
-raidArrow.Font = Enum.Font.GothamBlack
-raidArrow.TextScaled = true
-raidArrow.Text = ">"
-raidArrow.TextColor3 = Color3.fromRGB(255, 90, 80)
-raidArrow.TextStrokeTransparency = 0
-raidArrow.Visible = false
-raidArrow.Parent = gui
-local raidTarget: Vector3? = nil
-local raidUntil = 0
+-- HUD arrows that point at a place in the world for a while:
+-- red at your nest while it is raided, gold at a rare spawn.
+local function makeArrow(name: string, color: Color3)
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.Size = UDim2.fromOffset(60, 60)
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBlack
+	label.TextScaled = true
+	label.Text = ">"
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0
+	label.Visible = false
+	label.Parent = gui
+	return { Label = label, Target = nil :: Vector3?, Until = 0 }
+end
+local raidArrow = makeArrow("RaidArrow", Color3.fromRGB(255, 90, 80))
+local rareArrow = makeArrow("RareArrow", Color3.fromRGB(255, 210, 60))
 
 -- Lock button: seals your nest for a while, then recharges. Shows the time left either way.
 local lockButton = Instance.new("TextButton")
@@ -486,22 +490,28 @@ remotes:WaitForChild("Swatted").OnClientEvent:Connect(function(fromPosition: Vec
 end)
 
 remotes:WaitForChild("RaidAlert").OnClientEvent:Connect(function(nestPosition: Vector3)
-	raidTarget = nestPosition
-	raidUntil = os.clock() + Config.Raid.AlertSeconds
+	raidArrow.Target = nestPosition
+	raidArrow.Until = os.clock() + Config.Raid.AlertSeconds
 end)
 
--- Points the raid arrow at the nest: over it when on screen, at the screen edge when not.
-local function updateRaidArrow()
+remotes:WaitForChild("RareSpawn").OnClientEvent:Connect(function(position: Vector3)
+	rareArrow.Target = position
+	rareArrow.Until = os.clock() + Config.Rare.ArrowSeconds
+end)
+
+-- Points an arrow at its target: over it when on screen, at the screen edge when not.
+local function updateArrow(arrow)
+	local label = arrow.Label
 	local camera = Workspace.CurrentCamera
-	if not raidTarget or os.clock() > raidUntil or not camera then
-		raidArrow.Visible = false
+	if not arrow.Target or os.clock() > arrow.Until or not camera then
+		label.Visible = false
 		return
 	end
 	local viewport = camera.ViewportSize
-	local point, onScreen = camera:WorldToViewportPoint(raidTarget)
+	local point, onScreen = camera:WorldToViewportPoint(arrow.Target)
 	if onScreen then
-		raidArrow.Position = UDim2.fromOffset(point.X, point.Y - 50)
-		raidArrow.Rotation = 90 -- pointing down at the nest
+		label.Position = UDim2.fromOffset(point.X, point.Y - 50)
+		label.Rotation = 90 -- pointing down at it
 	else
 		local centre = viewport / 2
 		local direction = Vector2.new(point.X, point.Y) - centre
@@ -512,10 +522,10 @@ local function updateRaidArrow()
 			direction = Vector2.new(0, 1)
 		end
 		local edge = centre + direction.Unit * (math.min(viewport.X, viewport.Y) / 2 - 50)
-		raidArrow.Position = UDim2.fromOffset(edge.X, edge.Y)
-		raidArrow.Rotation = math.deg(math.atan2(direction.Y, direction.X))
+		label.Position = UDim2.fromOffset(edge.X, edge.Y)
+		label.Rotation = math.deg(math.atan2(direction.Y, direction.X))
 	end
-	raidArrow.Visible = true
+	label.Visible = true
 end
 
 -- Fizzing soda: a sideways shove while flying.
@@ -548,7 +558,8 @@ RunService.PreSimulation:Connect(step)
 RunService.RenderStepped:Connect(function()
 	updateHud()
 	updateFeel()
-	updateRaidArrow()
+	updateArrow(raidArrow)
+	updateArrow(rareArrow)
 end)
 
 task.delay(25, function()

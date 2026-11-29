@@ -37,6 +37,45 @@ local COLOR_IDLE = Color3.new(1, 1, 1)
 local COLOR_READY = Color3.fromRGB(120, 235, 130)
 local COLOR_HEAVY = Color3.fromRGB(255, 120, 110)
 
+-- x1 for normal loot; Golden and Rainbow multiply the payout and the trophy income.
+local function rarityMultiplier(cargo): number
+	return if cargo.Rarity then Config.Rare.Kinds[cargo.Rarity].Multiplier else 1
+end
+
+-- The rare look: its colour, a glow and a tall beam of light straight up.
+local function dressRare(part: BasePart, rarity: string)
+	local kind = Config.Rare.Kinds[rarity]
+	part.Color = kind.Color
+	part.Material = Enum.Material.Neon
+	local light = Instance.new("PointLight")
+	light.Color = kind.Color
+	light.Range = 16
+	light.Brightness = 2
+	light.Parent = part
+	local bottom = Instance.new("Attachment")
+	bottom.Parent = part
+	local top = Instance.new("Attachment")
+	top.Position = Vector3.new(0, Config.Rare.BeamHeight, 0)
+	top.Parent = part
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = bottom
+	beam.Attachment1 = top
+	beam.Width0 = 2
+	beam.Width1 = 0.5
+	beam.FaceCamera = true
+	beam.LightEmission = 1
+	beam.Transparency = NumberSequence.new(0.2, 0.9)
+	beam.Color = if rarity == "Rainbow"
+		then ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 80, 80)),
+			ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 230, 80)),
+			ColorSequenceKeypoint.new(0.66, Color3.fromRGB(80, 220, 120)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(100, 140, 255)),
+		})
+		else ColorSequence.new(kind.Color)
+	beam.Parent = part
+end
+
 local function getRoot(player: Player): BasePart?
 	local character = player.Character
 	if not character then
@@ -64,6 +103,9 @@ end
 local function updateLabel(cargo)
 	local def = cargo.Def
 	local title = CargoQuirks.title(cargo)
+	if cargo.Rarity then
+		title = Config.Rare.Kinds[cargo.Rarity].Label .. " " .. title
+	end
 	local trophy = cargo.Trophy
 	if cargo.Thief then
 		cargo.Label.Text = title .. " - grab it back!"
@@ -232,7 +274,7 @@ local function bank(cargo, nest)
 	local carriers = table.clone(cargo.Carriers)
 	-- Quirks can lower the payout (fallen slices, a squashed cake); an order can multiply it.
 	local multiplier = payoutMultiplier(def.Id, carriers)
-	local value = CargoQuirks.payout(cargo) * multiplier
+	local value = CargoQuirks.payout(cargo) * multiplier * rarityMultiplier(cargo)
 	local bonus = if multiplier > 1 then string.format(" (Order Up x%d!)", multiplier) else ""
 	for _, player in carriers do
 		local stats = player:FindFirstChild("leaderstats")
@@ -249,9 +291,19 @@ local function bank(cargo, nest)
 
 	-- The loot stays on display. The park's own copy respawns as before.
 	local slot, home = Nests.claimSlot(nest, cargo.Part.Size)
-	local copy = createCargo({ Id = def.Id, Home = home, Trophy = { Nest = nest, Slot = slot, Owner = nest.Owner } }, lootFolder)
+	local copy = createCargo({
+		Id = def.Id,
+		Home = home,
+		Trophy = { Nest = nest, Slot = slot, Owner = nest.Owner },
+		Rarity = cargo.Rarity, -- a golden pizza stays golden on the nest
+	}, lootFolder)
 	copy.Quirk = table.clone(cargo.Quirk) -- the trophy keeps its slices and quality
 	updateLabel(copy)
+
+	if cargo.OneOff then
+		removeCargo(cargo) -- a rare spawn does not come back; the trophy is all that is left of it
+		return
+	end
 
 	local part = cargo.Part
 	part.Anchored = true
@@ -343,6 +395,7 @@ end
 -- entry: { Id, Guard, Surface } for loot that sits somewhere,
 -- { Id, Guard, Holder, HoldOffset } for loot carried around in a human's hand,
 -- or { Id, Home, Trophy } for a trophy on a player's nest.
+-- Any of them may add Rarity ("Golden"/"Rainbow"); a rare spawn also sets OneOff.
 function createCargo(entry, folder: Instance)
 	local def = Config.getLoot(entry.Id)
 	local home = if entry.Home
@@ -359,6 +412,9 @@ function createCargo(entry, folder: Instance)
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Anchored = true
+	if entry.Rarity then
+		dressRare(part, entry.Rarity)
+	end
 	part.CanCollide = entry.Holder == nil -- birds must not bump into food held overhead
 	part.CFrame = home
 	part:SetAttribute("Weight", def.Weight)
@@ -408,6 +464,8 @@ function createCargo(entry, folder: Instance)
 		Thief = nil, -- the seagull part, while the seagull has it
 		ThiefOffset = nil,
 		Trophy = entry.Trophy, -- { Nest, Slot, Owner } while it is a trophy
+		Rarity = entry.Rarity, -- "Golden" or "Rainbow" for announced rare spawns
+		OneOff = entry.OneOff, -- a rare spawn: removed once banked instead of respawning
 		Reach = reach,
 		RopePoint = ropePoint,
 		Billboard = billboard,
@@ -624,10 +682,22 @@ function CargoService.trophyWeight(nest): number
 	local weight = 0
 	for _, cargo in cargos do
 		if restingOn(cargo, nest) then
-			weight += cargo.Def.Weight
+			weight += cargo.Def.Weight * rarityMultiplier(cargo) -- a golden trophy earns like three
 		end
 	end
 	return weight
+end
+
+-- A one-off rare copy of a food spot's loot, placed beside the normal one. Returns where it is.
+function CargoService.spawnRare(entry, rarity: string): Vector3
+	local cargo = createCargo({
+		Id = entry.Id,
+		Surface = entry.Surface + Config.Rare.SpawnOffset,
+		Guard = entry.Guard,
+		Rarity = rarity,
+		OneOff = true,
+	}, lootFolder)
+	return cargo.Part.Position
 end
 
 -- The nest's owner left: the trophies sitting on it go with them.

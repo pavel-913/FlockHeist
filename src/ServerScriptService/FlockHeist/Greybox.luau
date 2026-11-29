@@ -153,8 +153,8 @@ function Greybox.build()
 	end
 
 	local lootSpawns = {}
-	local function addLoot(id: string, surface: Vector3, guard: string?)
-		table.insert(lootSpawns, { Id = id, Surface = surface, Guard = guard })
+	local function addLoot(id: string, surface: Vector3, guard: string?, place: string)
+		table.insert(lootSpawns, { Id = id, Surface = surface, Guard = guard, Place = place })
 	end
 
 	-- Picnic lawn: unguarded fries. This is the tutorial area next to spawn.
@@ -168,8 +168,8 @@ function Greybox.build()
 	for index, spot in blanketSpots do
 		local blanket = block("Blanket" .. index, Vector3.new(12, 0.2, 12), spot, cloth, map)
 		local top = spot + Vector3.new(0, blanket.Size.Y, 0)
-		addLoot("Fry", top + Vector3.new(-2.5, 0, 1.5), nil)
-		addLoot("Fry", top + Vector3.new(2.5, 0, -2), nil)
+		addLoot("Fry", top + Vector3.new(-2.5, 0, 1.5), nil, "the picnic blankets")
+		addLoot("Fry", top + Vector3.new(2.5, 0, -2), nil, "the picnic blankets")
 	end
 
 	-- Hot dog stand, guarded by the Vendor.
@@ -178,7 +178,7 @@ function Greybox.build()
 	sign("HOT DOGS", cart, 5)
 	local cartTop = cartBase + Vector3.new(0, cart.Size.Y, 0)
 	for offset = -3, 3, 2 do
-		addLoot("HotDog", cartTop + Vector3.new(offset, 0, 0), "Vendor")
+		addLoot("HotDog", cartTop + Vector3.new(offset, 0, 0), "Vendor", "the hot dog cart")
 	end
 
 	-- Cafe terrace: two pizzas, guarded by the Chef.
@@ -186,15 +186,15 @@ function Greybox.build()
 	for index, spot in tableSpots do
 		block("CafeLeg" .. index, Vector3.new(2, 3.2, 2), spot, stone, map)
 		local top = block("CafeTable" .. index, Vector3.new(9, 0.6, 9), spot + Vector3.new(0, 3.2, 0), wood, map)
-		addLoot("Pizza", top.Position + Vector3.new(0, top.Size.Y / 2, 0), "Chef")
-		addLoot("Soda", top.Position + Vector3.new(3, top.Size.Y / 2, 3), "Chef") -- six-pack beside the pizza
+		addLoot("Pizza", top.Position + Vector3.new(0, top.Size.Y / 2, 0), "Chef", "the cafe")
+		addLoot("Soda", top.Position + Vector3.new(3, top.Size.Y / 2, 3), "Chef", "the cafe") -- six-pack beside the pizza
 	end
 
 	-- Bandstand: the wedding cake, guarded by the Guard.
 	local standBase = Vector3.new(0, GROUND_Y, 160)
 	local stand = block("Bandstand", Vector3.new(32, 2, 32), standBase, stone, map)
 	sign("WEDDING", stand, 16)
-	addLoot("Cake", standBase + Vector3.new(0, stand.Size.Y, 0), "Guard")
+	addLoot("Cake", standBase + Vector3.new(0, stand.Size.Y, 0), "Guard", "the bandstand")
 
 	local humanPosts = {
 		{ Id = "Vendor", Name = "Vendor", Position = cartBase + Vector3.new(0, 0, 9), Color = Color3.fromRGB(90, 130, 220) },
