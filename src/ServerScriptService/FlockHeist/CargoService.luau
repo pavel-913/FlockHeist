@@ -357,6 +357,9 @@ local function tryGrab(cargo, player: Player)
 		if resting and player ~= trophy.Owner then
 			Nests.onRaidStarted(trophy.Nest, player)
 		end
+		if resting then
+			cargo.AwayFromNest = false -- lifted off its nest; it only counts as returned once it has left
+		end
 	end
 
 	table.insert(cargo.Carriers, player)
@@ -588,15 +591,23 @@ local function stepCargo(cargo, dt: number, now: number)
 	end
 	updateLabel(cargo)
 
+	-- A trophy carried away from its own nest can be brought back later (see below).
+	local trophy = cargo.Trophy
+	if trophy and (position - trophy.Nest.Top).Magnitude > Config.Raid.NestRadius then
+		cargo.AwayFromNest = true
+	end
+
 	-- Banks only in a nest belonging to one of the carriers.
 	local nest = Nests.findBankNest(position, cargo.Carriers)
 	if nest then
-		if cargo.Trophy then
-			if cargo.Trophy.Nest ~= nest or cargo.Carriers[1] ~= cargo.Trophy.Owner then
-				moveTrophy(cargo, nest)
-			end
-		else
+		if not trophy then
 			bank(cargo, nest)
+		elseif trophy.Nest ~= nest then
+			moveTrophy(cargo, nest) -- into someone else's nest: a raid
+		elseif cargo.AwayFromNest then
+			-- The owner (or a flock with them) flew it back home: it goes back in a free slot.
+			-- No payout, no shield, no revenge: moveTrophy skips all that for the same nest.
+			moveTrophy(cargo, nest)
 		end
 	end
 end
