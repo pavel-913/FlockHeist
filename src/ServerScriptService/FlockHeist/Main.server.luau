@@ -1,0 +1,226 @@
+--!nonstrict
+-- Flock Heist prototype: server entry point.
+-- Builds the grey-box park, then wires players, loot, humans and the nest together.
+
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
+local Config = require(sharedFolder:WaitForChild("Config"))
+local Sfx = require(sharedFolder:WaitForChild("Sfx"))
+
+local Greybox = require(script.Parent:WaitForChild("Greybox"))
+local CargoService = require(script.Parent:WaitForChild("CargoService"))
+local HumanService = require(script.Parent:WaitForChild("HumanService"))
+local Celebration = require(script.Parent:WaitForChild("Celebration"))
+local SeagullService = require(script.Parent:WaitForChild("SeagullService"))
+local OrderService = require(script.Parent:WaitForChild("OrderService"))
+
+-- Remotes ------------------------------------------------------------------
+
+local oldRemotes = sharedFolder:FindFirstChild("Remotes")
+if oldRemotes then
+	oldRemotes:Destroy()
+end
+
+local remotes = Instance.new("Folder")
+remotes.Name = "Remotes"
+
+local notifyRemote = Instance.new("RemoteEvent")
+notifyRemote.Name = "Notify" -- server -> client: short message for the HUD
+notifyRemote.Parent = remotes
+
+local dropRemote = Instance.new("RemoteEvent")
+dropRemote.Name = "Drop" -- client -> server: let go of my cargo
+dropRemote.Parent = remotes
+
+local squawkRemote = Instance.new("RemoteEvent")
+squawkRemote.Name = "Squawk" -- client -> server: distract nearby humans
+squawkRemote.Parent = remotes
+
+local swattedRemote = Instance.new("RemoteEvent")
+swattedRemote.Name = "Swatted" -- server -> client: you were swatted from this position (knockback)
+swattedRemote.Parent = remotes
+
+local joltRemote = Instance.new("RemoteEvent")
+joltRemote.Name = "Jolt" -- server -> client: a sideways push from fizzing soda
+joltRemote.Parent = remotes
+
+remotes.Parent = sharedFolder
+
+local function notify(player: Player, text: string)
+	if player.Parent then
+		notifyRemote:FireClient(player, text)
+	end
+end
+
+-- Players ------------------------------------------------------------------
+
+local function onPlayerAdded(player: Player)
+	if player:FindFirstChild("leaderstats") then
+		return
+	end
+
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+
+	local crumbs = Instance.new("IntValue")
+	crumbs.Name = "Crumbs"
+	crumbs.Parent = stats
+
+	local lift = Instance.new("IntValue")
+	lift.Name = "Lift"
+	lift.Value = Config.Lift.Base
+	lift.Parent = stats
+
+	player:SetAttribute("Lift", Config.Lift.Base)
+	player:SetAttribute("CarrySpeed", 1)
+	player:SetAttribute("DizzyUntil", 0)
+
+	-- Keep the leaderboard number in step if Lift is changed from anywhere (tests included).
+	player:GetAttributeChangedSignal("Lift"):Connect(function()
+		lift.Value = player:GetAttribute("Lift") or Config.Lift.Base
+	end)
+
+	stats.Parent = player
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in Players:GetPlayers() do
+	onPlayerAdded(player)
+end
+
+-- World --------------------------------------------------------------------
+
+local layout = Greybox.build()
+
+local function notifyAll(text: string)
+	notifyRemote:FireAllClients(text)
+end
+
+Celebration.init({
+	Layout = layout,
+	NotifyAll = notifyAll,
+})
+
+OrderService.init({
+	NotifyAll = notifyAll,
+})
+
+CargoService.init({
+	Layout = layout,
+	Notify = notify,
+	OnBanked = Celebration.celebrate,
+	OnRobbed = function(guardId: string, player: Player)
+		HumanService.onRobbed(guardId, player)
+	end,
+	OnRecovered = function(cargo)
+		SeagullService.onRecovered(cargo)
+	end,
+	PayoutMultiplier = OrderService.claim,
+	Jolt = function(player: Player, push: Vector3)
+		joltRemote:FireClient(player, push)
+	end,
+})
+
+SeagullService.init({
+	Layout = layout,
+	GetAirborneCarriers = CargoService.getAirborneCarriers,
+	Steal = CargoService.steal,
+	Release = CargoService.release,
+	Notify = notify,
+})
+
+HumanService.init({
+	Layout = layout,
+	GetGuardedCarriers = CargoService.getGuardedCarriers,
+	AddHeldLoot = CargoService.addHeldCargo,
+	Swat = function(player: Player, human)
+		local dropped = CargoService.forceDrop(player, Config.Human.DizzySeconds)
+		swattedRemote:FireClient(player, human.Body.Position)
+		local character = player.Character
+		Sfx.play("Dizzy", character and character:FindFirstChild("HumanoidRootPart"))
+		notify(player, if dropped then "Swatted! You dropped your loot." else "Swatted! You are dizzy.")
+	end,
+})
+
+-- Drop and squawk ----------------------------------------------------------
+
+dropRemote.OnServerEvent:Connect(function(player)
+	CargoService.forceDrop(player)
+end)
+
+local lastSquawk: { [Player]: number } = {}
+
+squawkRemote.OnServerEvent:Connect(function(player)
+	local now = os.clock()
+	if now - (lastSquawk[player] or 0) < Config.Human.SquawkCooldown then
+		return
+	end
+	lastSquawk[player] = now
+
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	if head then
+		local bubble = Instance.new("BillboardGui")
+		bubble.Size = UDim2.fromOffset(160, 40)
+		bubble.StudsOffset = Vector3.new(0, 3, 0)
+		bubble.AlwaysOnTop = true
+		local text = Instance.new("TextLabel")
+		text.Size = UDim2.fromScale(1, 1)
+		text.BackgroundTransparency = 1
+		text.TextScaled = true
+		text.Font = Enum.Font.GothamBlack
+		text.TextColor3 = Color3.fromRGB(255, 240, 120)
+		text.TextStrokeTransparency = 0.2
+		text.Text = "SQUAWK!"
+		text.Parent = bubble
+		bubble.Parent = head
+		Debris:AddItem(bubble, 1)
+	end
+	Sfx.play("Squawk", head)
+
+	HumanService.onSquawk(player)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	lastSquawk[player] = nil
+end)
+
+-- Lift upgrades at the nest ------------------------------------------------
+
+local upgradePrompt = Instance.new("ProximityPrompt")
+upgradePrompt.ActionText = "Upgrade Lift"
+upgradePrompt.ObjectText = string.format("Costs %d Crumbs x your Lift", Config.Lift.UpgradeBaseCost)
+upgradePrompt.HoldDuration = 0.3
+upgradePrompt.MaxActivationDistance = 14
+upgradePrompt.RequiresLineOfSight = false
+upgradePrompt.Parent = layout.UpgradePerch
+
+upgradePrompt.Triggered:Connect(function(player)
+	local stats = player:FindFirstChild("leaderstats")
+	local crumbs = stats and stats:FindFirstChild("Crumbs")
+	if not crumbs then
+		return
+	end
+
+	local lift = player:GetAttribute("Lift") or Config.Lift.Base
+	if lift >= Config.Lift.Max then
+		notify(player, "Lift is maxed out.")
+		return
+	end
+
+	local cost = Config.Lift.UpgradeBaseCost * lift
+	if crumbs.Value < cost then
+		notify(player, string.format("Lift %d costs %d Crumbs. You have %d.", lift + 1, cost, crumbs.Value))
+		return
+	end
+
+	crumbs.Value -= cost
+	player:SetAttribute("Lift", lift + 1)
+	Sfx.play("Upgrade", layout.UpgradePerch)
+	notify(player, string.format("Lift is now %d!", lift + 1))
+end)
+
+print("[FlockHeist] Prototype server ready")

@@ -1,0 +1,57 @@
+---
+tags: [build, tuning]
+updated: 2026-11-29
+---
+
+# Tuning Log
+
+Every Config change that came from playing goes here, newest first. Change one value at a time.
+
+| Date | Setting | From | To | Why |
+| --- | --- | --- | --- | --- |
+| 2026-11-29 | Seagull.CooldownSeconds | 20 | 35 | Before the friend test: at 20 it went after nearly every carry |
+| 2026-11-29 | Seagull.AttackChance | (new) | 0.6 | Each carry is rolled once when the seagull is off cooldown. Tested: one carry was attacked, a later one was left alone |
+| 2026-11-29 | Seagull.MinWeight | (new) | 2 | Fries are never targeted. Tested: a fry held in the air for 20 s past grace, seagull off cooldown, no attack |
+| 2026-11-29 | Seagull.GraceSeconds | (new) | 90 | New players are left alone for 90 s. Tested: a six-pack held in the air from 24 to 44 s after joining, no attack |
+| 2026-11-29 | Seagull.* | (new) | CircleRadius 110, CircleHeight 75, CircleSpeed 25, ApproachSpeed 50, ApproachTimeout 12, TelegraphSeconds 1, TelegraphDistance 28, TelegraphHeight 10, SwoopOvershoot 20, FleeSpeed 18, FleeSeconds 8, MinFleeHeight 30, CooldownSeconds 20 | Fun pass 2: the seagull bandit |
+| 2026-11-29 | Seagull.SwoopSpeed | 75 | 55 | At 75 the swoop lasted about 0.33 s, and the server's lagged view of the bird ate the dodge: a sidestep that kept 8.7 studs away on the client was still a hit. At 55: a hard turn keeps 12.5 studs away, a dive 9.7, holding still 3.2 (stolen) |
+| 2026-11-29 | Seagull.HitRadius | 5 | 4 | Same reason as SwoopSpeed |
+| 2026-11-29 | Quirks.Slices.* | (new) | Count 8, LossPerSlice 10, TiltLimit 30, TiltPerTurnRate 0.25, TiltFollow 4, MinTurnSpeed 10, SliceGrace 0.6, FallenSliceSeconds 4 | Fun pass 2: pizza. Three left/right swerves cost one slice in testing |
+| 2026-11-29 | Quirks.Quality.* | (new) | DiveSpeed 30, DiveLossPerSecond 15, BumpDeltaV 25, BumpLoss 8, BumpGrace 0.5, BumpWindow 0.15 | Fun pass 2: cake. A 2.5 s dive plus a hard landing took it from 100% to 79% |
+| 2026-11-29 | Quirks.Fizz.* | (new) | MinSeconds 3, MaxSeconds 5, JetSpeed 40, WarnSeconds 1, ShowSeconds 0.6 | Fun pass 2: soda |
+| 2026-11-29 | Loot.Soda | (new) | Weight 2, Value 15, on both cafe tables | Fun pass 2 |
+| 2026-11-29 | Order.* | (new) | IntervalSeconds 60, Multiplier 3, Pool Fry/HotDog/Pizza/Soda, FilledShowSeconds 4 | Fun pass 2: Order Up. No cake in the pool: it is too rare to be a fair order |
+| 2026-11-29 | Sounds.Screech, Sounds.Fizz | (new) | 346066990 "Gull Call", 9125805579 ProSoundEffects hiss | Fun pass 2 |
+| 2026-11-29 | Snacker.* | (new) | WalkSpeed 6, FlailSeconds 2, FlailDegrees 18, FlailRate 18, GiveUpSeconds 4, RegrowSeconds 10 | Fun pass 1: Snackers. A robbed snacker chases for 4 s and gets a new snack 10 s after the theft |
+| 2026-11-29 | Human.ShoutSeconds | (new) | 1.5 | Speech bubble time |
+| 2026-11-29 | Shouts.* | (new) | 5 lines each for Spot, Swat, Miss, GiveUp, Robbed | Fun pass 1 |
+| 2026-11-29 | Sounds.* | (new) | 8 sounds, volume 0.15 to 0.45 | Fun pass 1. The flap is quietest because it plays most |
+| 2026-11-29 | Knockback.* | (new) | Speed 45, Up 32, SpinSpeed 18, SpinSeconds 0.6 | Fun pass 1. Measured: a 6.6-stud lift and an 8.8-stud push, landing after about 0.7 s |
+| 2026-11-29 | Bank.* | (new) | Burst 30, BigBurst 90, BigWeight 6, FloatSeconds 1.2, FloatRise 6 | Fun pass 1. The pizza (Weight 6) is the first big loot |
+| 2026-11-29 | Feel.* | (new) | DiveFovBoost 10, FovTweenSeconds 0.3, WindSpeed 40 | Fun pass 1. Measured FOV 70 → 80 in about 0.3 s |
+| 2026-11-29 | Loot.Pizza.Weight | 8 | 6 | Two birds at Lift 3 can lift it together; neither alone. Value stays 70 |
+| 2026-11-29 | Flight.FlapCost | 9 | 4 | Make climbing to the nest affordable. Result: a vertical climb from the ground to above the nest (y 6 → 85) uses about 42% stamina |
+| 2026-11-29 | Lift.Base | 1 | 2 | A fry now flies at full speed (carry 1.0). A hot dog still needs one upgrade. See [[Decisions]] |
+| 2026-11-29 | Human.CalmSeconds | (hardcoded 6) | 6 | Moved into Config. No behaviour change |
+| 2026-11-29 | Human.StartleSeconds | (new) | 0.8 | The Vendor swatted a thief at the cart within 0.02 s. This gives a head start |
+| 2026-11-29 | Human.SwatWindupSeconds | (new) | 0.4 | A visible tell so careful birds can dodge. Grab and hover is now swatted at 1.22 s |
+| 2026-11-29 | Human.WindupTiltDegrees | (new) | 25 | How far he leans back during the wind-up, as the tell |
+| 2026-11-29 | Human.MissMarkSeconds | (new) | 0.8 | Keeps "huh?" readable after a missed swat |
+| 2026-11-29 | (starting values) | | | First draft, not yet played |
+
+## Starting values and what to watch
+
+| Setting | Starts at | Raise it if | Lower it if |
+| --- | --- | --- | --- |
+| Flight.FlapImpulse | 38 studs/s | Climbing feels like work | Birds rocket upward |
+| Flight.GlideSinkSpeed | 9 studs/s | Staying airborne takes no effort | You lose height before reaching loot |
+| Flight.CruiseSpeed | 46 studs/s | The park feels slow to cross | Steering between cafe tables is impossible |
+| Flight.FlapCost | 4 of 100 stamina (was 9) | Nobody ever needs to land | Reaching the nest takes two rests |
+| Cargo.MinCarrySpeed | 0.35 | Barely-lifted cargo is a boring crawl | Heavy loot escapes humans too easily |
+| Human.ChaseSpeed | 17 studs/s | Nobody gets swatted | Nobody escapes |
+| Human.SwatRange | 7.5 studs | Low-flying thieves are always safe | Birds get swatted from the sky |
+| Human.StartleSeconds | 0.8 s | Theft at the cart is free | Nobody escapes from a standing grab |
+| Human.SwatWindupSeconds | 0.4 s | Dodging the swat is trivial | The tell is too short to react to |
+| Lift.UpgradeBaseCost | 20 Crumbs | Players out-level the park in minutes | The first hot dog takes too long |
+
+Related: [[Prototype 0 Plan]], [[Playtest Checklist]]

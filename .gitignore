@@ -1,0 +1,17 @@
+# Roblox Studio
+*.rbxl.lock
+*.rbxlx.lock
+
+# Downloaded archives
+*.zip
+
+# Third-party reference library (read-only, not ours)
+Skills/
+
+# Obsidian per-machine state
+docs/.obsidian/workspace.json
+docs/.obsidian/workspace-mobile.json
+
+# OS
+Thumbs.db
+.DS_Store

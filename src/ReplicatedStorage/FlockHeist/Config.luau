@@ -1,0 +1,241 @@
+--!nonstrict
+-- Flock Heist: every tuning number lives here.
+-- Change a value, press Play, feel the difference. Nothing else needs editing to retune.
+
+local Config = {}
+
+Config.Flight = {
+	FlapImpulse = 38, -- upward speed a flap gives you (studs/s)
+	FlapCooldown = 0.18, -- seconds between flaps
+	FlapCost = 4, -- stamina per flap
+	Gravity = 70, -- pull while airborne (studs/s^2). Roblox default is 196, so birds feel floaty
+	GlideSinkSpeed = 9, -- fastest you fall while gliding (the default airborne state)
+	DiveSinkSpeed = 60, -- fastest you fall while holding Dive
+	DizzySinkSpeed = 25, -- fall speed after being swatted
+	CruiseSpeed = 46, -- level flight speed (studs/s)
+	DiveSpeed = 80, -- horizontal speed while diving
+	Acceleration = 5, -- how quickly horizontal speed reaches the target (higher = snappier)
+	TurnResponsiveness = 25, -- how quickly the body turns to face travel direction
+	LeanDegrees = 40, -- forward lean at full speed
+	StaminaMax = 100,
+	StaminaRegenGround = 45, -- per second while standing
+	StaminaRegenGlide = 6, -- per second while gliding
+	LandCheckDistance = 3.4, -- ground distance below the root that counts as landing
+	MaxAltitude = 260,
+}
+
+Config.Lift = {
+	Base = 2, -- Lift every bird starts with: a fry (Weight 1) flies at full speed, a hot dog (3) needs an upgrade
+	UpgradeBaseCost = 20, -- next point of Lift costs UpgradeBaseCost * current Lift
+	Max = 60,
+}
+
+Config.Cargo = {
+	GrabDistance = 12, -- how close you must be to grab
+	HoldLeash = 16, -- holding cargo you cannot lift yet: let go beyond this distance
+	DropLeash = 34, -- carrying: fly further than this from the cargo and you lose your grip
+	HangOffset = 5, -- how far below the flock the cargo hangs
+	FollowRate = 6, -- how tightly cargo follows the flock (higher = stiffer)
+	MinCarrySpeed = 0.35, -- speed multiplier when Lift exactly equals Weight
+	FullSpeedSurplus = 1.0, -- extra Lift, as a fraction of Weight, needed for full speed
+	AbandonSeconds = 20, -- dropped cargo returns home after this long
+	RespawnSeconds = 6, -- banked cargo reappears after this long
+}
+
+Config.Nest = {
+	Radius = 16, -- cargo inside this distance of the nest is banked
+}
+
+Config.Human = {
+	NoticeRadius = 26, -- a bird this close makes a human suspicious
+	ChaseSpeed = 17, -- studs/s on the ground
+	ReturnSpeed = 10,
+	SwatRange = 7.5, -- distance from the human's head that a swat connects
+	SwatCooldown = 1.5,
+	DizzySeconds = 2, -- how long a swatted bird cannot flap
+	GiveUpSeconds = 9,
+	GiveUpDistance = 95,
+	SquawkRadius = 45, -- humans this close to a squawk get distracted
+	DistractSeconds = 4,
+	SquawkCooldown = 2,
+	StartleSeconds = 0.8, -- a human who spots a theft freezes this long before chasing
+	SwatWindupSeconds = 0.4, -- visible tell before a swat lands; leave SwatRange to dodge
+	WindupTiltDegrees = 25, -- how far the body leans back during the wind-up
+	MissMarkSeconds = 0.8, -- how long "huh?" stays up after a missed swat
+	CalmSeconds = 6, -- after giving up a chase, a human ignores theft this long
+	ShoutSeconds = 1.5, -- how long a speech bubble stays up
+}
+
+-- Snackers: park visitors who stroll around the picnic lawn holding food you can snatch.
+Config.Snacker = {
+	WalkSpeed = 6, -- studs/s along their loop
+	FlailSeconds = 2, -- frozen and flailing after being robbed, before the chase
+	FlailDegrees = 18, -- how far they rock side to side while flailing
+	FlailRate = 18, -- how fast they rock (radians/s)
+	GiveUpSeconds = 4, -- snackers only chase briefly
+	RegrowSeconds = 10, -- a robbed snacker has a new snack this long after the theft
+}
+
+-- Speech bubbles. Kid-friendly, short. One line is picked at random.
+Config.Shouts = {
+	Spot = { "Hey! Put that back!", "Bird thief!", "Shoo! Shoo!", "I saw that!", "Come back here!" },
+	Swat = { "Gotcha!", "Drop it!", "Not today, bird!", "Shoo, you rascal!", "Ha! Too slow!" },
+	Miss = { "Huh?", "Where'd it go?", "Slippery bird!", "Whoa, fast!", "Missed!" },
+	GiveUp = { "Fine, keep it...", "Ugh, birds!", "Next time, bird!", "I need a nap.", "Too fast for me!" },
+	Robbed = { "MY LUNCH!", "HEY!", "NOT AGAIN!", "That was mine!", "Rude!" },
+}
+
+-- Free Creator Store sounds. Volume is kept low; these play a lot.
+Config.Sounds = {
+	Flap = { Id = "rbxassetid://127183292018512", Volume = 0.15 }, -- "whoosh!" by LEV10_LEV20
+	Squawk = { Id = "rbxassetid://9118066964", Volume = 0.4 }, -- "Raven 11 (SFX)" by ProSoundEffects
+	SwatHit = { Id = "rbxassetid://89277202507201", Volume = 0.4 }, -- "boing-dizzy" by pedque5347
+	SwatMiss = { Id = "rbxassetid://138890894929151", Volume = 0.35 }, -- "Whoosh2" by Droid_Xr
+	Grab = { Id = "rbxassetid://140323850218372", Volume = 0.35 }, -- "Pop Sound Effect" by Siegegeddon
+	Bank = { Id = "rbxassetid://135483737426662", Volume = 0.45 }, -- "Coin Collect" by G00byBBQSauce
+	Dizzy = { Id = "rbxassetid://109389910214427", Volume = 0.3 }, -- "Cartoon Dizzy" by Jaoofy
+	Upgrade = { Id = "rbxassetid://84872960927850", Volume = 0.4 }, -- "PowerUp.mp3" by Teriyaki's Games
+	Screech = { Id = "rbxassetid://346066990", Volume = 0.5 }, -- "Gull Call" by LudicrousCunningFox
+	Fizz = { Id = "rbxassetid://9125805579", Volume = 0.35 }, -- "Rising Whoosh Hissing Build Up" by ProSoundEffects
+}
+
+-- The seagull bandit: circles the park and swoops on birds carrying loot.
+Config.Seagull = {
+	CircleRadius = 110, -- orbit around the park centre (studs)
+	CircleHeight = 75,
+	CircleSpeed = 25, -- studs/s while circling
+	ApproachSpeed = 50, -- studs/s while closing in on a target
+	ApproachTimeout = 12, -- gives up a chase it cannot close after this long
+	TelegraphSeconds = 1, -- screech and glow before the swoop
+	TelegraphDistance = 28, -- hovers this far behind the target during the tell
+	TelegraphHeight = 10, -- and this far above
+	SwoopSpeed = 55, -- studs/s, a straight line aimed where the target is heading
+	SwoopOvershoot = 20, -- keeps flying this far past the aim point
+	HitRadius = 4, -- a swoop passing this close steals the cargo
+	FleeSpeed = 18, -- flies off with stolen cargo this slowly, so it can be caught
+	FleeSeconds = 8, -- then it escapes and the loot goes back home
+	MinFleeHeight = 30,
+	CooldownSeconds = 35, -- between attacks, counted from the start of a swoop
+	AttackChance = 0.6, -- off cooldown, each carry is rolled once; a failed roll leaves that carry alone
+	MinWeight = 2, -- never targets loot lighter than this (fries are safe)
+	GraceSeconds = 90, -- never targets a player in their first 90 seconds after joining
+}
+
+-- Cargo with personality. Each loot entry names its quirk.
+Config.Quirks = {
+	Slices = { -- pizza
+		Count = 8,
+		LossPerSlice = 10, -- payout lost per fallen slice (never below 0)
+		TiltLimit = 30, -- degrees; past this a slice falls off
+		TiltPerTurnRate = 0.25, -- degrees of tilt per degree/s of turning
+		TiltFollow = 4, -- how fast the tilt follows the turning (higher = twitchier)
+		MinTurnSpeed = 10, -- slower than this (studs/s), turning does not count
+		SliceGrace = 0.6, -- seconds after a slice falls before another can
+		FallenSliceSeconds = 4, -- how long a dropped slice lies around before it disappears
+	},
+	Quality = { -- wedding cake
+		DiveSpeed = 30, -- sinking faster than this (studs/s) damages it
+		DiveLossPerSecond = 15, -- quality points lost per second of steep diving
+		BumpDeltaV = 25, -- a sudden slow-down this big (studs/s) is a bump: a crash or hard landing
+		BumpWindow = 0.15, -- seconds the speed is averaged over, so network smoothing cannot hide a bump
+		BumpLoss = 8, -- quality points lost per bump
+		BumpGrace = 0.5, -- seconds between counted bumps
+	},
+	Fizz = { -- soda six-pack
+		MinSeconds = 3, -- random time between fizzes
+		MaxSeconds = 5,
+		JetSpeed = 40, -- sideways push on every carrier (studs/s)
+		WarnSeconds = 1, -- the label shakes this long before a fizz
+		ShowSeconds = 0.6, -- "FIZZ!" stays on the label this long
+	},
+}
+
+-- Order Up: a server-wide order for one loot type, paying extra.
+Config.Order = {
+	IntervalSeconds = 60, -- a new order every minute; it lasts until the next
+	Multiplier = 3, -- the next matching loot banked pays this many times its payout
+	Pool = { "Fry", "HotDog", "Pizza", "Soda" }, -- loot that can be ordered (no cake: too rare)
+	FilledShowSeconds = 4, -- "Order filled by ..." stays on the HUD this long
+}
+
+-- A landed swat throws the bird away from the human, up, with a spin.
+Config.Knockback = {
+	Speed = 45, -- horizontal push (studs/s), fades as the bird slows
+	Up = 32, -- upward push (studs/s)
+	SpinSpeed = 18, -- spin rate (radians/s)
+	SpinSeconds = 0.6,
+}
+
+-- Banking celebration at the nest.
+Config.Bank = {
+	Burst = 30, -- particles for normal loot
+	BigBurst = 90, -- particles for big loot
+	BigWeight = 6, -- loot this heavy or more gets the big burst and a server-wide message
+	FloatSeconds = 1.2, -- how long the "+70" floats before it fades out
+	FloatRise = 6, -- how far it rises (studs)
+}
+
+-- Speed feel on the client.
+Config.Feel = {
+	DiveFovBoost = 10, -- camera field of view added while diving
+	FovTweenSeconds = 0.3,
+	WindSpeed = 40, -- wind streaks appear above this speed (studs/s)
+}
+
+-- Loot table. Value is paid IN FULL to every carrier, never split.
+Config.Loot = {
+	{
+		Id = "Fry",
+		Name = "French fry",
+		Weight = 1,
+		Value = 5,
+		Size = Vector3.new(0.7, 0.7, 2.4),
+		Color = Color3.fromRGB(245, 205, 70),
+	},
+	{
+		Id = "HotDog",
+		Name = "Hot dog",
+		Weight = 3,
+		Value = 20,
+		Size = Vector3.new(1.2, 1.2, 3.6),
+		Color = Color3.fromRGB(205, 110, 70),
+	},
+	{
+		Id = "Pizza",
+		Name = "Whole pizza",
+		Weight = 6,
+		Value = 70,
+		Size = Vector3.new(6, 0.6, 6),
+		Color = Color3.fromRGB(235, 150, 60),
+		Quirk = "Slices",
+	},
+	{
+		Id = "Soda",
+		Name = "Soda six-pack",
+		Weight = 2,
+		Value = 15,
+		Size = Vector3.new(2.4, 1.6, 1.6),
+		Color = Color3.fromRGB(70, 160, 230),
+		Quirk = "Fizz",
+	},
+	{
+		Id = "Cake",
+		Name = "Wedding cake",
+		Weight = 40,
+		Value = 600,
+		Size = Vector3.new(7, 9, 7),
+		Color = Color3.fromRGB(250, 240, 245),
+		Quirk = "Quality",
+	},
+}
+
+function Config.getLoot(id: string)
+	for _, def in Config.Loot do
+		if def.Id == id then
+			return def
+		end
+	end
+	error("Unknown loot id: " .. tostring(id))
+end
+
+return Config

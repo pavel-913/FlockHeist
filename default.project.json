@@ -1,0 +1,23 @@
+{
+  "name": "FlockHeist",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "FlockHeist": {
+        "$path": "src/ReplicatedStorage/FlockHeist"
+      }
+    },
+    "ServerScriptService": {
+      "FlockHeist": {
+        "$path": "src/ServerScriptService/FlockHeist"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "FlockHeist": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/FlockHeist"
+        }
+      }
+    }
+  }
+}
