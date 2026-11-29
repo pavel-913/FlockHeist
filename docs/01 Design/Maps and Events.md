@@ -26,6 +26,21 @@ About 40 seconds of flight from edge to edge. Zones open as Lift grows, with no 
 - **Bandstand:** the wedding and its cake.
 - **The Big Tree:** 16 nests, flock banners, the Swap Meet.
 
+## Raid mode nest spots (experiment)
+
+In [[Raid Mode]] each player's nest sits on one of eight landmarks spread across Pigeon Park, at least 80 studs apart and 20 to 70 studs up. High, far spots earn less and are safer; low spots near food earn more and are exposed.
+
+| Spot | Where (x, z) | Height | Income | Near |
+| --- | --- | --- | --- | --- |
+| Church steeple | -160, -110 | 70 | x0.8 | West edge |
+| Water tower | 160, -110 | 60 | x0.8 | East edge |
+| Big Tree | 0, -150 | 53 | x0.85 | North, far from food |
+| Ferris tower | -10, -60 | 65 | x0.9 | Picnic lawn |
+| Billboard | 150, 40 | 35 | x1.2 | Hot dog cart |
+| Chimney | -150, 30 | 30 | x1.2 | Cafe |
+| Fountain statue | -40, 90 | 22 | x1.25 | Cafe and bandstand |
+| Lamppost | 60, 90 | 20 | x1.3 | Hot dog cart and bandstand |
+
 ## Random events (one every seven to ten minutes)
 
 | Event | What happens |

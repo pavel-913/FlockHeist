@@ -20,7 +20,8 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | CargoQuirks | ServerScriptService.FlockHeist.CargoQuirks | ModuleScript | Cargo personality: pizza slices, cake quality, soda fizz. Label text, payout, tilt |
 | SeagullService | ServerScriptService.FlockHeist.SeagullService | ModuleScript | The seagull bandit: circle, approach, telegraph, swoop, flee with stolen cargo |
 | OrderService | ServerScriptService.FlockHeist.OrderService | ModuleScript | Order Up: a new ordered loot type every 60 s, pays x3 once |
-| NestService | ServerScriptService.FlockHeist.NestService | ModuleScript | Raid experiment: player nests, signs, trophy income, shields, raid alerts, owner swat |
+| NestService | ServerScriptService.FlockHeist.NestService | ModuleScript | Raid experiment: 8 nest spots, move prompt, signs, trophy income with spot multipliers, shields, Lock, raid alerts, owner swat, revenge marks |
+| RareService | ServerScriptService.FlockHeist.RareService | ModuleScript | Raid experiment: times and announces Golden and Rainbow rare spawns |
 | HumanService | ServerScriptService.FlockHeist.HumanService | ModuleScript | Vendor, Chef, Guard and Snackers: chase, swat, distraction, shouts |
 | FlightClient | StarterPlayer.StarterPlayerScripts.FlockHeist.FlightClient | LocalScript | Flight, input, on-screen status, swat knockback, dive FOV, wind |
 
@@ -43,6 +44,7 @@ flowchart LR
     SG[SeagullService]
     OS[OrderService]
     NS[NestService]
+    RS[RareService]
   end
   SFX[(Sfx)]
   CFG[(Config)]
@@ -56,7 +58,10 @@ flowchart LR
   CS -- "find nest, slots, can raid, raided" --> NS
   NS -- "trophy weight, remove trophies, force drop" --> CS
   FC -- "NestSwat (RemoteEvent)" --> M
-  M -- "RaidAlert (RemoteEvent)" --> FC
+  M -- "RaidAlert, RareSpawn, RevengeMark (RemoteEvents)" --> FC
+  FC -- "LockNest (RemoteEvent)" --> M
+  RS -- "spawn rare" --> CS
+  NS -- "knock loose, move trophies, add trophy" --> CS
   CS -- "Lift, CarrySpeed, DizzyUntil, Carrying (player attributes)" --> FC
   M --> CS
   M --> HS
@@ -84,6 +89,10 @@ flowchart LR
 | RemoteEvent | Jolt | Server to client | Fizzing soda: add this sideways push to the bird |
 | RemoteEvent | NestSwat | Client to server | Raid experiment: swat the nearest intruder near my nest |
 | RemoteEvent | RaidAlert | Server to client | Raid experiment: your nest at this position is being raided |
+| RemoteEvent | LockNest | Client to server | Raid experiment: lock my nest (HUD button or L) |
+| RemoteEvent | RareSpawn | Server to every client | Raid experiment: a rare appeared at this position; point the gold arrow at it |
+| RemoteEvent | RevengeMark | Server to the victim only | Raid experiment: mark this raider for this many seconds |
+| Player attribute | LockedUntil, LockReadyAt | Server sets | Raid experiment: server time the lock ends and the button is ready again |
 | Folder attribute | OrderLootId, OrderLoot, OrderEndsAt | Server sets | The live order and when it ends (server time) |
 | Folder attribute | OrderFilledBy, OrderFilledAt | Server sets | Who filled the last order, for the HUD |
 | Player attribute | Lift | Server sets | This bird's Lift |
@@ -113,7 +122,15 @@ Anchored blocks slid along the ground by the server. States: Idle, Chase, Distra
 
 ## How raids work (experiment/raid branch)
 
-Every player gets one of 8 nests (4 on the Big Tree crown, 2 on each of two rooftops). Loot banks only in a nest belonging to one of its carriers. Fresh loot from the park pays every carrier as before, then a trophy copy is left on the nest and the park copy respawns. Trophies earn their owner Config.Raid.IncomePerWeightPerSecond per Weight, while resting on the nest. Any other bird can lift a trophy with the normal Lift rules; carried into the raider's nest it becomes theirs, with no instant payout (that would let friends farm by passing trophies back and forth). A nest is shielded for 60 s after its owner joins and 20 s after each successful raid. The owner can press R to swat the nearest intruder within 8 studs (0.4 s wind-up, knock loose, 2 s dizzy) and gets a toast plus an on-screen arrow when a trophy is lifted. When an owner leaves, the trophies resting on their nest are removed.
+Every player gets a random free one of 8 nest spots on landmarks across the park (see [[Raid Mode]]); a "Move nest here" prompt on free spots moves the nest, its trophies, shields and lock, with a 60 s cooldown. Income is multiplied by the spot's Config.NestSpots value. Loot banks only in a nest belonging to one of its carriers. Fresh loot from the park pays every carrier as before, then a trophy copy is left on the nest and the park copy respawns. Trophies earn their owner Config.Raid.IncomePerWeightPerSecond per Weight, while resting on the nest. Any other bird can lift a trophy with the normal Lift rules; carried into the raider's nest it becomes theirs, with no instant payout (that would let friends farm by passing trophies back and forth). A nest is shielded for 60 s after its owner joins and 20 s after each successful raid. The owner can press R to swat the nearest intruder within 8 studs (0.4 s wind-up, knock loose, 2 s dizzy) and gets a toast plus an on-screen arrow when a trophy is lifted. When an owner leaves, the trophies resting on their nest are removed.
+
+Round 2 additions:
+
+- **Lock:** NestService.lock sets nest.LockedUntil and the player's LockedUntil/LockReadyAt attributes for the HUD. canRaid refuses every non-owner grab of the nest's trophies while locked, loose ones included, and CargoService.knockLooseTrophies drops any raider carrying one.
+- **Shields:** two timers. ProtectedUntil is the join shield; RaidShieldUntil is the post-raid shield. Only resting trophies are shielded.
+- **Rarity:** cargo.Rarity (Golden/Rainbow) multiplies the bank payout and the trophy's income weight, adds the label prefix, neon colour, light and beam, and is copied onto the trophy. A rare spawn is OneOff: removed after banking instead of respawning.
+- **Revenge:** NestService.onRaided pays avengers 2x the trophy Value, then marks the thieves for the victim for 60 s (RevengeMark, drawn client-side so only the victim sees it). An avenger ignores the raider's RaidShieldUntil, not their join shield or lock.
+- **Toast order:** a raider's "Raided" toast is sent before onRaided, so a revenge bonus toast is the last one they see.
 
 ## How the seagull works
 

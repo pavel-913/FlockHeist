@@ -7,6 +7,18 @@ updated: 2026-11-29
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-11-29: Paid items may never affect raiding or defending
+
+**Decision:** Nothing sold for Robux may change raiding or defending: no extra locks, longer shields, stronger swats, faster nest moves, more income per trophy, revenge bonuses or protection from raids.
+**Why:** Raids are player against player. Anything bought that tilts them is pay-to-win against another person, which is worse than the existing "no pay-to-win" rule for solo stats, and it would kill trust in the raid loop.
+**Trade-off:** Raid mode can only be monetised with cosmetics (nest decorations, trophy stands, raid emotes) or convenience that does not touch the contest. Applies to any future species, items or passes.
+
+## 2026-11-29: Raid mode: nests spread across the map with risk and reward spots
+
+**Decision:** Player nests sit on 8 landmark spots across the park instead of around the Big Tree. High, far spots earn x0.8 to x0.9 income; low spots near food earn x1.2 to x1.3. Players start on a random free spot and can move to any free one (60 s cooldown), taking their trophies with them.
+**Why:** Nests bunched on one tree made raids trivial and the map flat. Spread-out spots turn the park into the board: every bird chooses between safe-and-slow and exposed-and-rich, and raiders have routes to plan.
+**Trade-off:** More flying between nests, and the layout is fixed in Greybox code. A bad spot can feel unfair; the move prompt and the multipliers are the levers.
+
 ## 2026-11-29: Experiment: player raids
 
 **Decision:** On the `experiment/raid` branch, every player gets a nest, and banked loot stays there as a trophy that earns Crumbs per second. Other birds can steal trophies with the normal Lift rules. Nests are shielded for 60 s after the owner joins and 20 s after each raid, and the owner can swat intruders. `main` is untouched.

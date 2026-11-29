@@ -9,6 +9,12 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-11-29 | NestSpots.* | (new) | BigTree 0.85, ChurchSteeple 0.8, WaterTower 0.8, FerrisTower 0.9, Lamppost 1.3, FountainStatue 1.25, Billboard 1.2, Chimney 1.2 | Raid round 2: high or far spots earn less, low spots near food more. Tested: Fountain 1 Weight = 0.25/s, Lamppost sign +0.3/s |
+| 2026-11-29 | Raid.MoveCooldown | (new) | 60 | Raid round 2: seconds between "Move nest here" uses. Tested: second move refused with 51 s left |
+| 2026-11-29 | Raid.TestStartTrophies | (new) | 0 | Testing aid: fry trophies each new nest starts with. Keep 0 for real play |
+| 2026-11-29 | Lock.* | (new) | DurationSeconds 30, RechargeSeconds 90, BubbleRadius 10 | Raid round 2: Lock button. Tested: blocks grabs, knocks a raider loose mid-grab, recharge refused |
+| 2026-11-29 | Rare.* | (new) | Interval 120 to 180 s, GoldenChance 0.8, Golden x3, Rainbow x6, ArrowSeconds 15, BeamHeight 60, SpawnOffset (3, 0, 0) | Raid round 2: announced rare spawns. Tested: Rainbow hot dog paid 120 and earned 2.9/s at x0.8 |
+| 2026-11-29 | Revenge.* | (new) | Seconds 60, BonusMultiplier 2 | Raid round 2: revenge mark. Tested: +10 bonus per fry stolen back, twice, the second through the raid shield |
 | 2026-11-29 | Seagull.CooldownSeconds | 20 | 35 | Before the friend test: at 20 it went after nearly every carry |
 | 2026-11-29 | Seagull.AttackChance | (new) | 0.6 | Each carry is rolled once when the seagull is off cooldown. Tested: one carry was attacked, a later one was left alone |
 | 2026-11-29 | Seagull.MinWeight | (new) | 2 | Fries are never targeted. Tested: a fry held in the air for 20 s past grace, seagull off cooldown, no attack |

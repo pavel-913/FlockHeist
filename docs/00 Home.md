@@ -17,6 +17,7 @@ Be a bird. Form a flock. Steal everything that is not nailed down, then steal th
 - [[Progression and Currencies]]
 - [[Multiplayer and Social]]
 - [[Maps and Events]]
+- [[Raid Mode]] (experiment on the `experiment/raid` branch)
 - [[Monetization]]
 - [[Retention and Live Ops]]
 - [[Market Notes]]

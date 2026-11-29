@@ -34,6 +34,20 @@ Ordered. Take from the top. Nothing below the line starts before Gate 1 passes.
 7. Snack fusion at the nest for Snackdex discoveries.
 8. Daily park disasters: sprinkler day, marathon day, food festival.
 
+## Raid ideas (for [[Raid Mode]], not commitments)
+
+- Traps: sticky gum, a decoy trophy, an alarm.
+- Guard crow and scarecrow for your nest.
+- Nest walls.
+- Team raids on heavy trophies.
+- Raid tools: smoke puff, dash, fake alarm.
+- Species raid roles.
+- Trophy fusion.
+- Bounty board.
+- Nest Wars event.
+- Never lose your last trophy.
+- Offline nests are safe.
+
 ## Parking lot (ideas, not commitments)
 
 - The bird wears the player's avatar hat, so identity carries over.
