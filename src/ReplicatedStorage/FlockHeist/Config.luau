@@ -164,7 +164,7 @@ Config.Raid = {
 	AlertSeconds = 5, -- how long the raid arrow points at your nest
 	AlertCooldown = 8, -- at most one raid alert per nest this often
 	MoveCooldown = 60, -- seconds between "Move nest here" uses (the first move is free)
-	TestStartTrophies = 0, -- testing aid: each new nest starts with this many fry trophies. Keep 0 for real play
+	TestStartTrophies = 3, -- testing aid: each new nest starts with this many fry trophies. Must be 0 before any public release
 }
 
 -- Lock button (raid experiment): the owner seals their nest for a short time.
