@@ -167,6 +167,13 @@ Config.Raid = {
 	TestStartTrophies = 0, -- testing aid: each new nest starts with this many fry trophies. Keep 0 for real play
 }
 
+-- Lock button (raid experiment): the owner seals their nest for a short time.
+Config.Lock = {
+	DurationSeconds = 30, -- the nest is locked this long
+	RechargeSeconds = 90, -- then the button recharges this long before it can be used again
+	BubbleRadius = 10, -- size of the visible shield bubble around a locked nest (studs)
+}
+
 -- Income multiplier per nest spot. High or far spots are safer and earn less;
 -- low spots near food are exposed and earn more. Ids match Greybox's nest spots.
 Config.NestSpots = {

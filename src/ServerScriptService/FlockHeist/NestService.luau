@@ -6,6 +6,7 @@
 --   Income    every resting trophy earns its owner Crumbs per second, by Weight, times the spot's
 --             multiplier (safe high spots earn less, exposed spots near food earn more).
 --   Protect   a nest is safe for a while after its owner joins and after each successful raid.
+--   Lock      the owner's Lock button seals the nest (Config.Lock), even loose trophies, then recharges.
 --   Alert     the owner gets a toast and an arrow when someone lifts a trophy off their nest.
 --   Defend    the owner can swat an intruder near them: wind-up, then knock loose and dizzy.
 --
@@ -15,6 +16,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
@@ -30,6 +32,7 @@ local nests = {}
 local byPlayer: { [Player]: any } = {}
 local lastSwat: { [Player]: number } = {}
 local lastMove: { [Player]: number } = {}
+local lockReadyAt: { [Player]: number } = {}
 
 local api = {
 	Notify = function(_player: Player, _text: string) end,
@@ -44,6 +47,7 @@ local api = {
 		return false
 	end,
 	MoveTrophies = function(_from, _to) end,
+	KnockLoose = function(_nest) end,
 	AddTrophy = function(_nest, _lootId: string) end,
 }
 
@@ -76,11 +80,18 @@ local function updateSign(nest, now: number)
 		nest.Multiplier
 	)
 	local shield = protectedFor(nest, now)
-	if shield > 0 then
+	local locked = math.max(0, nest.LockedUntil - now)
+	if locked > 0 then
+		text ..= string.format("\nLOCKED %ds", math.ceil(locked))
+	elseif shield > 0 then
 		text ..= string.format("\nSHIELD %ds", math.ceil(shield))
 	end
 	nest.Sign.Text = text
-	nest.Sign.TextColor3 = if shield > 0 then Color3.fromRGB(140, 210, 255) else Color3.new(1, 1, 1)
+	nest.Sign.TextColor3 = if locked > 0
+		then Color3.fromRGB(255, 200, 90)
+		elseif shield > 0 then Color3.fromRGB(140, 210, 255)
+		else Color3.new(1, 1, 1)
+	nest.Bubble.Transparency = if locked > 0 then 0.7 else 1
 end
 
 local function setOwner(nest, player: Player?)
@@ -125,6 +136,21 @@ local function createNest(spot, index: number, folder: Instance)
 	label.TextStrokeTransparency = 0.3
 	label.Parent = gui
 
+	-- The lock's shield bubble: invisible until the nest is locked.
+	local bubble = Instance.new("Part")
+	bubble.Name = "LockBubble"
+	bubble.Shape = Enum.PartType.Ball
+	bubble.Size = Vector3.one * Config.Lock.BubbleRadius * 2
+	bubble.Position = top
+	bubble.Anchored = true
+	bubble.CanCollide = false
+	bubble.CanQuery = false
+	bubble.CanTouch = false
+	bubble.Material = Enum.Material.ForceField
+	bubble.Color = Color3.fromRGB(255, 200, 90)
+	bubble.Transparency = 1
+	bubble.Parent = part
+
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Move nest here"
 	prompt.ObjectText = spot.Name
@@ -141,9 +167,11 @@ local function createNest(spot, index: number, folder: Instance)
 		Part = part,
 		Sign = label,
 		MovePrompt = prompt,
+		Bubble = bubble,
 		Top = top + Vector3.new(0, NEST_SIZE.Y, 0),
 		Owner = nil :: Player?,
 		ProtectedUntil = 0,
+		LockedUntil = 0, -- the owner's Lock button; moves with the owner
 		Slots = {}, -- [slot index] = true while a trophy sits there
 		LastAlert = -math.huge,
 		IncomeCarry = 0, -- fractional Crumbs not yet paid
@@ -196,6 +224,8 @@ function move(player: Player, nest)
 	if old then
 		api.MoveTrophies(old, nest)
 		nest.ProtectedUntil = old.ProtectedUntil -- moving never resets or extends a shield
+		nest.LockedUntil = old.LockedUntil -- nor a lock
+		old.LockedUntil = 0
 		old.Slots = {}
 		setOwner(old, nil)
 	else
@@ -210,6 +240,7 @@ local function release(player: Player)
 	byPlayer[player] = nil
 	lastSwat[player] = nil
 	lastMove[player] = nil
+	lockReadyAt[player] = nil
 	if not nest then
 		return
 	end
@@ -259,12 +290,48 @@ function NestService.freeSlot(nest, index: number)
 end
 
 -- Can `player` lift a resting trophy off this nest? Returns ok and the shield seconds left.
-function NestService.canRaid(player: Player, nest): (boolean, number)
+-- Can `player` grab a trophy of this nest that nobody is carrying?
+-- A lock covers every such trophy; a shield only covers the ones resting on the nest.
+-- Returns ok, seconds left and the reason ("locked" or "shielded").
+function NestService.canRaid(player: Player, nest, resting: boolean): (boolean, number, string?)
 	if nest.Owner == player then
-		return true, 0
+		return true, 0, nil
 	end
-	local left = protectedFor(nest, os.clock())
-	return left <= 0, left
+	local now = os.clock()
+	local locked = nest.LockedUntil - now
+	if locked > 0 then
+		return false, locked, "locked"
+	end
+	local shield = protectedFor(nest, now)
+	if resting and shield > 0 then
+		return false, shield, "shielded"
+	end
+	return true, 0, nil
+end
+
+-- The owner pressed Lock: seal the nest for DurationSeconds, then recharge for RechargeSeconds.
+-- Anyone carrying one of its trophies right now is knocked loose.
+function NestService.lock(player: Player)
+	local nest = byPlayer[player]
+	if not nest then
+		return
+	end
+	local tuning = Config.Lock
+	local now = os.clock()
+	local wait = (lockReadyAt[player] or -math.huge) - now
+	if wait > 0 then
+		api.Notify(player, string.format("Lock recharging: %ds.", math.ceil(wait)))
+		return
+	end
+	nest.LockedUntil = now + tuning.DurationSeconds
+	lockReadyAt[player] = nest.LockedUntil + tuning.RechargeSeconds
+	-- The HUD counts down in server time.
+	local serverNow = Workspace:GetServerTimeNow()
+	player:SetAttribute("LockedUntil", serverNow + tuning.DurationSeconds)
+	player:SetAttribute("LockReadyAt", serverNow + tuning.DurationSeconds + tuning.RechargeSeconds)
+	api.KnockLoose(nest)
+	Sfx.play("Upgrade", nest.Part)
+	updateSign(nest, now)
 end
 
 -- Someone lifted a trophy off this nest: tell the owner, at most once per AlertCooldown.

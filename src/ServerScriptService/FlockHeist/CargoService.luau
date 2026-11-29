@@ -292,16 +292,16 @@ local function tryGrab(cargo, player: Player)
 	if (root.Position - cargo.Part.Position).Magnitude > reach then
 		return
 	end
-	-- A trophy resting on its nest can only be lifted when the nest is not shielded.
+	-- A trophy nobody is carrying: a locked nest keeps all of its trophies, a shield the resting ones.
 	local trophy = cargo.Trophy
-	local resting = trophy and #cargo.Carriers == 0 and not cargo.DroppedAt and not cargo.Thief
-	if resting then
-		local ok, shieldLeft = Nests.canRaid(player, trophy.Nest)
+	if trophy and #cargo.Carriers == 0 and not cargo.Thief then
+		local resting = not cargo.DroppedAt
+		local ok, left, reason = Nests.canRaid(player, trophy.Nest, resting)
 		if not ok then
-			notify(player, string.format("%s's nest is shielded for %ds.", trophy.Owner.DisplayName, math.ceil(shieldLeft)))
+			notify(player, string.format("%s's nest is %s for %ds.", trophy.Owner.DisplayName, reason, math.ceil(left)))
 			return
 		end
-		if player ~= trophy.Owner then
+		if resting and player ~= trophy.Owner then
 			Nests.onRaidStarted(trophy.Nest, player)
 		end
 	end
@@ -652,6 +652,21 @@ function CargoService.moveNestTrophies(fromNest, toNest)
 			cargo.Home = home
 			if resting then
 				cargo.Part.CFrame = home
+			end
+		end
+	end
+end
+
+-- The owner locked their nest: anyone else carrying one of its trophies loses their grip.
+function CargoService.knockLooseTrophies(nest)
+	for _, cargo in cargos do
+		local trophy = cargo.Trophy
+		if cargo.State == "Active" and trophy and trophy.Nest == nest then
+			for _, player in table.clone(cargo.Carriers) do
+				if player ~= trophy.Owner then
+					removeCarrier(cargo, player)
+					notify(player, string.format("%s locked their nest! You lost your grip.", trophy.Owner.DisplayName))
+				end
 			end
 		end
 	end

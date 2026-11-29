@@ -113,7 +113,7 @@ orderLabel.TextColor3 = Color3.fromRGB(255, 220, 90)
 orderLabel.Visible = false
 toastLabel.Visible = false
 local helpLabel = makeLabel("Help", UDim2.new(0, 620, 0, 30), UDim2.new(0.5, 0, 1, -44), Vector2.new(0.5, 1))
-helpLabel.Text = "Space: flap   Ctrl/C: dive   E: grab   F: drop   Q: squawk   R: swat raiders"
+helpLabel.Text = "Space: flap   Ctrl/C: dive   E: grab   F: drop   Q: squawk   R: swat raiders   L: lock nest"
 
 -- Raid alert: an arrow pointing at your nest while it is being raided.
 local raidArrow = Instance.new("TextLabel")
@@ -130,6 +130,26 @@ raidArrow.Visible = false
 raidArrow.Parent = gui
 local raidTarget: Vector3? = nil
 local raidUntil = 0
+
+-- Lock button: seals your nest for a while, then recharges. Shows the time left either way.
+local lockButton = Instance.new("TextButton")
+lockButton.Name = "LockButton"
+lockButton.Size = UDim2.fromOffset(170, 44)
+lockButton.Position = UDim2.new(1, -16, 1, -110)
+lockButton.AnchorPoint = Vector2.new(1, 1)
+lockButton.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
+lockButton.BackgroundTransparency = 0.2
+lockButton.Font = Enum.Font.GothamBold
+lockButton.TextScaled = true
+lockButton.TextColor3 = Color3.new(1, 1, 1)
+lockButton.Text = "LOCK NEST [L]"
+lockButton.Parent = gui
+local lockCorner = Instance.new("UICorner")
+lockCorner.CornerRadius = UDim.new(0, 8)
+lockCorner.Parent = lockButton
+lockButton.Activated:Connect(function()
+	remotes:WaitForChild("LockNest"):FireServer()
+end)
 
 local staminaBack = Instance.new("Frame")
 staminaBack.Name = "Stamina"
@@ -180,6 +200,20 @@ local function updateHud()
 
 	-- Order Up: the live order with a countdown, or who just filled it.
 	local now = Workspace:GetServerTimeNow()
+
+	-- Lock button state.
+	local lockedFor = (player:GetAttribute("LockedUntil") or 0) - now
+	local readyIn = (player:GetAttribute("LockReadyAt") or 0) - now
+	if lockedFor > 0 then
+		lockButton.Text = string.format("LOCKED %ds", math.ceil(lockedFor))
+		lockButton.TextColor3 = Color3.fromRGB(255, 200, 90)
+	elseif readyIn > 0 then
+		lockButton.Text = string.format("Recharging %ds", math.ceil(readyIn))
+		lockButton.TextColor3 = Color3.fromRGB(150, 150, 150)
+	else
+		lockButton.Text = "LOCK NEST [L]"
+		lockButton.TextColor3 = Color3.new(1, 1, 1)
+	end
 	local orderName = sharedFolder:GetAttribute("OrderLoot")
 	local endsAt = sharedFolder:GetAttribute("OrderEndsAt")
 	local filledAt = sharedFolder:GetAttribute("OrderFilledAt")
@@ -422,6 +456,13 @@ ContextActionService:BindAction("FlockNestSwat", function(_name, inputState)
 	return Enum.ContextActionResult.Pass
 end, true, Enum.KeyCode.R, Enum.KeyCode.ButtonR1)
 ContextActionService:SetTitle("FlockNestSwat", "Swat")
+
+ContextActionService:BindAction("FlockLockNest", function(_name, inputState)
+	if inputState == Enum.UserInputState.Begin then
+		remotes:WaitForChild("LockNest"):FireServer()
+	end
+	return Enum.ContextActionResult.Pass
+end, false, Enum.KeyCode.L) -- phones use the on-screen Lock button instead
 
 -- Swat knockback: thrown away from the human and upward, tumbling for a moment.
 remotes:WaitForChild("Swatted").OnClientEvent:Connect(function(fromPosition: Vector3)

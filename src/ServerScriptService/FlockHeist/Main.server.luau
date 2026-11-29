@@ -56,6 +56,10 @@ local raidAlertRemote = Instance.new("RemoteEvent")
 raidAlertRemote.Name = "RaidAlert" -- server -> client: your nest at this position is being raided
 raidAlertRemote.Parent = remotes
 
+local lockNestRemote = Instance.new("RemoteEvent")
+lockNestRemote.Name = "LockNest" -- client -> server: lock my nest (Lock button or L)
+lockNestRemote.Parent = remotes
+
 remotes.Parent = sharedFolder
 
 local function notify(player: Player, text: string)
@@ -141,6 +145,7 @@ NestService.init({
 	RemoveTrophies = CargoService.removeTrophies,
 	CarriesTrophyOf = CargoService.carriesTrophyOf,
 	MoveTrophies = CargoService.moveNestTrophies,
+	KnockLoose = CargoService.knockLooseTrophies,
 	AddTrophy = CargoService.addTrophy,
 	ForceDrop = CargoService.forceDrop,
 	Knockback = function(player: Player, from: Vector3)
@@ -153,6 +158,10 @@ NestService.init({
 
 nestSwatRemote.OnServerEvent:Connect(function(player)
 	NestService.requestSwat(player)
+end)
+
+lockNestRemote.OnServerEvent:Connect(function(player)
+	NestService.lock(player)
 end)
 
 SeagullService.init({
