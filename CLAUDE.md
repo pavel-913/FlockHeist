@@ -48,6 +48,9 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 | `ServerScriptService/FlockHeist/OrderService.luau` | `ServerScriptService.FlockHeist.OrderService` | ModuleScript |
 | `ServerScriptService/FlockHeist/NestService.luau` | `ServerScriptService.FlockHeist.NestService` | ModuleScript (experiment/raid branch) |
 | `ServerScriptService/FlockHeist/RareService.luau` | `ServerScriptService.FlockHeist.RareService` | ModuleScript (experiment/raid branch) |
+| `ServerScriptService/FlockHeist/DataService.luau` | `ServerScriptService.FlockHeist.DataService` | ModuleScript (experiment/raid branch) |
+| `ServerScriptService/FlockHeist/StatService.luau` | `ServerScriptService.FlockHeist.StatService` | ModuleScript (experiment/raid branch) |
+| `ServerStorage/ProfileStore.luau` | `ServerStorage.ProfileStore` | ModuleScript, third-party, do not edit (experiment/raid branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/FlightClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.FlightClient` | LocalScript |
 
 `FlockHeist` in each service is a Folder.
@@ -57,7 +60,7 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 Studio is reached through the `Roblox_Studio` MCP server. Studio must be open with the cloud place loaded: **Flock Heist**, a Team Create place (placeId 126384356912527). The cloud place is the source for Studio. Saving writes a new cloud version. The local `FlockHeist.rbxl` is outdated.
 
 1. Edit the file in `src/` first. It is the source of truth.
-2. Push the same content to the matching Studio path.
+2. Push the same content to the matching Studio path. Rojo is connected (`default.project.json`, `rokit.toml`), so saving the file syncs it; check Studio matches by content hash, not size.
 3. Start a playtest, read the console output, and fix every error and warning that comes from our scripts.
 4. Stop the playtest. Save the place.
 5. Never leave `src/` and Studio out of step. If they differ, `src/` wins unless Pavel says otherwise.
@@ -95,6 +98,8 @@ When adding a script, add its row to the table above and to `docs/02 Build/Archi
 - TestStartTrophies must be 0 before any public release.
 
 - **Studio runs the raid experiment.** The cloud place (version 19 on) matches Git branch `experiment/raid`, not `main`. Work on that branch when pushing to Studio. Version 17 is the last save matching `main`.
+
+- **Saving and the stat ladder exist on `experiment/raid` only** (Progression Plan steps 1 and 2). Saves go to the test store `Config.Data.StoreName` = "FlockHeist_Test_v1"; the Lift upgrade perch is replaced by the Upgrades panel (U).
 
 - The six prototype scripts are installed in Studio and run without errors. In scripted playtests these all work: flight, landing, banking, Lift upgrade, the Vendor's chase and swat, squawk distraction, and abandoned loot returning home.
 - Steering reads `Humanoid.MoveDirection`. This place uses the new PlayerModule in `StarterPlayer`, which has no `GetControls`.

@@ -209,8 +209,8 @@ If players hit these much faster, raise costs. If much slower, raise income. Mea
 
 Nothing in this plan matters until progress is saved. Then build from the fastest clock outward, so every playtest has one more layer.
 
-1. **Data saving** with a proven library (ProfileStore). The grind means nothing if it disappears on leave.
-2. **Stat ladder** with exponential costs and Lift unlocking loot tiers.
+1. **Data saving** with a proven library (ProfileStore). The grind means nothing if it disappears on leave. **Done 2026-11-29** (session 12, branch `experiment/raid`).
+2. **Stat ladder** with exponential costs and Lift unlocking loot tiers. **Done 2026-11-29** (session 12): Lift, Speed, Stamina and Grip with an Upgrades panel. Loot tiers come with step 4.
 3. **Nest levels and slots**, including the vault slot.
 4. **Two more loot tiers** in the current park: Uncommon and Epic, plus one Epic heist.
 5. **Daily quests** and the login calendar.

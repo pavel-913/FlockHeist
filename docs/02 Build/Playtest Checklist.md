@@ -15,7 +15,7 @@ Tick an item only after seeing it work in a playtest.
 - [x] Run out of stamina in the air and recover by gliding
 - [x] Dive, then pull out of the dive
 - [x] Bank a fry and see Crumbs go up
-- [x] Buy a Lift upgrade at the yellow perch
+- [x] Buy a Lift upgrade at the yellow perch (perch removed in session 12; replaced by the Upgrades panel below)
 - [x] Grab a hot dog at starting Lift and see the "Too heavy" message (seen at Lift 2: "Too heavy! Lift 2 of 3.")
 - [x] Carry a hot dog to the nest at Lift 3 (Lift set for the test, not bought)
 - [ ] Land on a tree branch to refill stamina on the way up
@@ -30,6 +30,17 @@ Tick an item only after seeing it work in a playtest.
 - [ ] Both receive 70 Crumbs when it is banked
 - [ ] One carrier lets go in the air and the pizza falls
 - [ ] A second player can grab cargo that is already in the air
+
+## Saving and stats (experiment/raid)
+
+- [x] Leave and rejoin: Crumbs, stat levels and trophies come back
+- [x] A trophy raided from you is gone after rejoin; the thief still has it after theirs
+- [x] A new profile gets TestStartTrophies; an existing one does not
+- [x] Carry your own trophy away and back: it returns to a slot, no payout
+- [x] Upgrades panel prices match Config.Stats and caps stop purchases
+- [x] Grip held on to the loot through a Vendor swat (Grip forced to 100% for the test)
+- [ ] Open the Upgrades panel by hand (button and U) and buy with real Crumbs
+- [ ] A failed load kicks with the message instead of starting blank
 
 ## Phone test
 

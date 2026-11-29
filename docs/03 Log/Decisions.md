@@ -7,6 +7,18 @@ updated: 2026-11-29
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-11-29: Trophies leave the server with their owner
+
+**Decision:** A player's trophies are saved with their profile. When they leave, their nest and every trophy on it leave the server with them; when they join, the trophies are rebuilt on whatever free nest spot they get. A trophy stolen while its owner is online belongs to the thief once banked, and stays theirs across rejoins.
+**Why:** Offline raiding would let players lose progress while they cannot defend it, which feels unfair and drives people away. Saving only spot-free data (loot id and rarity) also means nests never need a fixed home.
+**Trade-off:** A rich player can log off to protect their hoard, and there are fewer targets in quiet servers. A trophy in a raider's claws when its owner leaves is lost to the owner.
+
+## 2026-11-29: Save progress with ProfileStore
+
+**Decision:** Player saves use ProfileStore 1.0.3 (loleris, Apache 2.0), copied into `src/ServerStorage` from the official repository at a pinned commit. The store name lives in `Config.Data.StoreName`; a failed load kicks the player instead of starting them blank.
+**Why:** Session locking and safe retries are hard to get right by hand, and lost saves are the fastest way to lose players. Pavel approved the dependency.
+**Trade-off:** Saved data is shaped by its template; renaming or removing fields later needs a migration. Moving off ProfileStore later means converting every save.
+
 ## 2026-11-29: Paid items may never affect raiding or defending
 
 **Decision:** Nothing sold for Robux may change raiding or defending: no extra locks, longer shields, stronger swats, faster nest moves, more income per trophy, revenge bonuses or protection from raids.

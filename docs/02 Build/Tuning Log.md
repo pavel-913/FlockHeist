@@ -9,6 +9,9 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-11-29 | Stats.* | (new) | CostGrowth 1.35; BaseCost Lift 40, Speed 30, Stamina 30, Grip 60; MaxLevel 25, 15, 15, 10; PerLevel +1 Lift, +3% speed, +8 stamina, +5% grip | Progression step 2, values from the plan. Tested: first buys cost 73 (Lift from level 3), 30, 30, 60, and every level matched the formula; caps refused; Speed 15 cruised at 65.3 vs 46.0; Grip 10 kept loot 44% of 20,000 rolls |
+| 2026-11-29 | Lift.UpgradeBaseCost, Lift.Max | 20, 60 | (removed) | Replaced by Stats.Lift. Lift.Base stays 2 |
+| 2026-11-29 | Data.* | (new) | StoreName "FlockHeist_Test_v1", SnapshotSeconds 5, KickMessage, SessionEndedMessage | Progression step 1. Change StoreName to wipe test saves |
 | 2026-11-29 | NestSpots.* | (new) | BigTree 0.85, ChurchSteeple 0.8, WaterTower 0.8, FerrisTower 0.9, Lamppost 1.3, FountainStatue 1.25, Billboard 1.2, Chimney 1.2 | Raid round 2: high or far spots earn less, low spots near food more. Tested: Fountain 1 Weight = 0.25/s, Lamppost sign +0.3/s |
 | 2026-11-29 | Raid.MoveCooldown | (new) | 60 | Raid round 2: seconds between "Move nest here" uses. Tested: second move refused with 51 s left |
 | 2026-11-29 | Raid.TestStartTrophies | (new) | 0 | Testing aid: fry trophies each new nest starts with. Keep 0 for real play |
@@ -58,6 +61,7 @@ Every Config change that came from playing goes here, newest first. Change one v
 | Human.SwatRange | 7.5 studs | Low-flying thieves are always safe | Birds get swatted from the sky |
 | Human.StartleSeconds | 0.8 s | Theft at the cart is free | Nobody escapes from a standing grab |
 | Human.SwatWindupSeconds | 0.4 s | Dodging the swat is trivial | The tell is too short to react to |
-| Lift.UpgradeBaseCost | 20 Crumbs | Players out-level the park in minutes | The first hot dog takes too long |
+| Stats.Lift.BaseCost | 40 Crumbs (x1.35 per level) | Players out-level the park in minutes | The first hot dog takes too long |
+| Stats.Grip.PerLevel | 5% per level | Grip never seems to matter | Swats stop being a threat |
 
 Related: [[Prototype 0 Plan]], [[Playtest Checklist]]
