@@ -140,6 +140,8 @@ NestService.init({
 	TrophyWeight = CargoService.trophyWeight,
 	RemoveTrophies = CargoService.removeTrophies,
 	CarriesTrophyOf = CargoService.carriesTrophyOf,
+	MoveTrophies = CargoService.moveNestTrophies,
+	AddTrophy = CargoService.addTrophy,
 	ForceDrop = CargoService.forceDrop,
 	Knockback = function(player: Player, from: Vector3)
 		swattedRemote:FireClient(player, from)

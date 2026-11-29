@@ -1,8 +1,10 @@
 --!nonstrict
--- NestService (raid experiment): one nest per player, up to the number of nest slots in the park.
+-- NestService (raid experiment): one nest per player, on 8 landmark spots across the park.
 --
---   Assign    a joining player gets the first free nest, with their name on its sign.
---   Income    every resting trophy on a nest earns its owner Crumbs per second, by Weight.
+--   Assign    a joining player gets a random free spot, with their name on its sign.
+--   Move      any free spot has a "Move nest here" prompt; your trophies and shield move with you.
+--   Income    every resting trophy earns its owner Crumbs per second, by Weight, times the spot's
+--             multiplier (safe high spots earn less, exposed spots near food earn more).
 --   Protect   a nest is safe for a while after its owner joins and after each successful raid.
 --   Alert     the owner gets a toast and an arrow when someone lifts a trophy off their nest.
 --   Defend    the owner can swat an intruder near them: wind-up, then knock loose and dizzy.
@@ -27,6 +29,7 @@ local EMPTY_COLOR = Color3.fromRGB(120, 120, 120)
 local nests = {}
 local byPlayer: { [Player]: any } = {}
 local lastSwat: { [Player]: number } = {}
+local lastMove: { [Player]: number } = {}
 
 local api = {
 	Notify = function(_player: Player, _text: string) end,
@@ -40,6 +43,8 @@ local api = {
 	CarriesTrophyOf = function(_player: Player, _nest): boolean
 		return false
 	end,
+	MoveTrophies = function(_from, _to) end,
+	AddTrophy = function(_nest, _lootId: string) end,
 }
 
 local function getRoot(player: Player): BasePart?
@@ -58,11 +63,18 @@ end
 
 local function updateSign(nest, now: number)
 	if not nest.Owner then
-		nest.Sign.Text = "Empty nest"
+		nest.Sign.Text = string.format("%s\nFree nest spot\nx%.3g income", nest.Name, nest.Multiplier)
+		nest.Sign.TextColor3 = Color3.fromRGB(200, 200, 200)
 		return
 	end
-	local rate = api.TrophyWeight(nest) * Config.Raid.IncomePerWeightPerSecond
-	local text = string.format("%s's nest\n+%.1f Crumbs/s", nest.Owner.DisplayName, rate)
+	local rate = api.TrophyWeight(nest) * Config.Raid.IncomePerWeightPerSecond * nest.Multiplier
+	local text = string.format(
+		"%s: %s's nest\n+%.1f Crumbs/s (x%.3g)",
+		nest.Name,
+		nest.Owner.DisplayName,
+		rate,
+		nest.Multiplier
+	)
 	local shield = protectedFor(nest, now)
 	if shield > 0 then
 		text ..= string.format("\nSHIELD %ds", math.ceil(shield))
@@ -71,7 +83,23 @@ local function updateSign(nest, now: number)
 	nest.Sign.TextColor3 = if shield > 0 then Color3.fromRGB(140, 210, 255) else Color3.new(1, 1, 1)
 end
 
-local function createNest(top: Vector3, index: number, folder: Instance)
+local function setOwner(nest, player: Player?)
+	nest.Owner = player
+	nest.Part.Color = if player then OWNED_COLOR else EMPTY_COLOR
+	nest.MovePrompt.Enabled = player == nil -- only free spots can be moved into
+	nest.IncomeCarry = 0
+	if player then
+		byPlayer[player] = nest
+	end
+	updateSign(nest, os.clock())
+end
+
+local move -- defined below; the move prompt calls it
+
+local function createNest(spot, index: number, folder: Instance)
+	local top = spot.Top
+	local multiplier = Config.NestSpots[spot.Id]
+	assert(multiplier, "Config.NestSpots has no multiplier for " .. spot.Id)
 	local part = Instance.new("Part")
 	part.Name = "Nest" .. index
 	part.Size = NEST_SIZE
@@ -84,7 +112,7 @@ local function createNest(top: Vector3, index: number, folder: Instance)
 
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Sign"
-	gui.Size = UDim2.fromOffset(200, 66)
+	gui.Size = UDim2.fromOffset(240, 90)
 	gui.StudsOffset = Vector3.new(0, 7, 0)
 	gui.MaxDistance = 200
 	gui.Parent = part
@@ -97,10 +125,22 @@ local function createNest(top: Vector3, index: number, folder: Instance)
 	label.TextStrokeTransparency = 0.3
 	label.Parent = gui
 
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Move nest here"
+	prompt.ObjectText = spot.Name
+	prompt.HoldDuration = 0.5
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = part
+
 	local nest = {
 		Index = index,
+		Id = spot.Id,
+		Name = spot.Name,
+		Multiplier = multiplier,
 		Part = part,
 		Sign = label,
+		MovePrompt = prompt,
 		Top = top + Vector3.new(0, NEST_SIZE.Y, 0),
 		Owner = nil :: Player?,
 		ProtectedUntil = 0,
@@ -109,36 +149,73 @@ local function createNest(top: Vector3, index: number, folder: Instance)
 		IncomeCarry = 0, -- fractional Crumbs not yet paid
 	}
 	table.insert(nests, nest)
+	prompt.Triggered:Connect(function(player)
+		move(player, nest)
+	end)
 	updateSign(nest, os.clock())
 end
 
-local function assign(player: Player)
+local function freeNests()
+	local free = {}
 	for _, nest in nests do
 		if not nest.Owner then
-			nest.Owner = player
-			nest.ProtectedUntil = os.clock() + Config.Raid.JoinProtectSeconds
-			nest.Part.Color = OWNED_COLOR
-			nest.IncomeCarry = 0
-			byPlayer[player] = nest
-			updateSign(nest, os.clock())
-			return
+			table.insert(free, nest)
 		end
 	end
-	api.Notify(player, "All nests are taken. You can still steal and carry loot.")
+	return free
+end
+
+-- A joining player gets a random free spot, shielded for JoinProtectSeconds.
+local function assign(player: Player)
+	local free = freeNests()
+	if #free == 0 then
+		api.Notify(player, "All nests are taken. Fly to a free one when it opens up.")
+		return
+	end
+	local nest = free[math.random(#free)]
+	setOwner(nest, player)
+	nest.ProtectedUntil = os.clock() + Config.Raid.JoinProtectSeconds
+	for _ = 1, Config.Raid.TestStartTrophies do
+		api.AddTrophy(nest, "Fry")
+	end
+end
+
+-- "Move nest here": the player's nest, trophies and shield move to this free spot.
+function move(player: Player, nest)
+	if nest.Owner then
+		return
+	end
+	local now = os.clock()
+	local wait = Config.Raid.MoveCooldown - (now - (lastMove[player] or -math.huge))
+	if wait > 0 then
+		api.Notify(player, string.format("You can move your nest again in %ds.", math.ceil(wait)))
+		return
+	end
+	lastMove[player] = now
+	local old = byPlayer[player]
+	if old then
+		api.MoveTrophies(old, nest)
+		nest.ProtectedUntil = old.ProtectedUntil -- moving never resets or extends a shield
+		old.Slots = {}
+		setOwner(old, nil)
+	else
+		nest.ProtectedUntil = now + Config.Raid.JoinProtectSeconds
+	end
+	setOwner(nest, player)
+	api.Notify(player, string.format("Your nest moved to the %s (x%.3g income).", nest.Name, nest.Multiplier))
 end
 
 local function release(player: Player)
 	local nest = byPlayer[player]
 	byPlayer[player] = nil
 	lastSwat[player] = nil
+	lastMove[player] = nil
 	if not nest then
 		return
 	end
 	api.RemoveTrophies(nest) -- trophies resting on a nest leave with its owner
-	nest.Owner = nil
 	nest.Slots = {}
-	nest.Part.Color = EMPTY_COLOR
-	updateSign(nest, os.clock())
+	setOwner(nest, nil)
 end
 
 -- Public API ---------------------------------------------------------------
@@ -282,8 +359,8 @@ function NestService.init(options)
 	local folder = Instance.new("Folder")
 	folder.Name = "Nests"
 	folder.Parent = layout.Root
-	for index, top in layout.NestSlots do
-		createNest(top, index, folder)
+	for index, spot in layout.NestSpots do
+		createNest(spot, index, folder)
 	end
 
 	Players.PlayerAdded:Connect(assign)
@@ -306,7 +383,7 @@ function NestService.init(options)
 		for _, nest in nests do
 			local owner = nest.Owner
 			if owner then
-				nest.IncomeCarry += api.TrophyWeight(nest) * tuning.IncomePerWeightPerSecond * elapsed
+				nest.IncomeCarry += api.TrophyWeight(nest) * tuning.IncomePerWeightPerSecond * nest.Multiplier * elapsed
 				local whole = math.floor(nest.IncomeCarry)
 				if whole > 0 then
 					nest.IncomeCarry -= whole

@@ -90,24 +90,66 @@ function Greybox.build()
 	block("BranchHigh", Vector3.new(8, 1, 8), treeBase + Vector3.new(-9, 34, 0), wood, map) -- top at y=35, west side
 	local platform =
 		block("NestPlatform", Vector3.new(38, 2, 38), treeBase + Vector3.new(0, 50, 0), Color3.fromRGB(96, 150, 84), map)
-	sign("NESTS: bring loot to yours", platform, 9)
+	sign("BIG TREE", platform, 9)
 	local nestTop = platform.Position + Vector3.new(0, platform.Size.Y / 2, 0)
 
 	local perch = block("UpgradePerch", Vector3.new(4, 3, 4), nestTop + Vector3.new(13, 0, 0), Color3.fromRGB(240, 200, 80), map)
 	sign("Upgrade Lift", perch, 4)
 
-	-- Raid mode: up to 8 player nests. Four on the Big Tree's crown, two on each of two rooftops nearby.
-	local nestSlots = {}
-	for _, corner in { Vector3.new(-12, 0, -12), Vector3.new(-12, 0, 12), Vector3.new(12, 0, -12), Vector3.new(12, 0, 12) } do
-		table.insert(nestSlots, nestTop + corner)
+	-- Raid mode: 8 nest spots on landmarks across the park. High, far spots are safer and earn less;
+	-- low spots near food are exposed and earn more (multipliers in Config.NestSpots).
+	-- Each landmark is grey-box: whatever it is, its top surface is where the nest sits.
+	local stoneGrey = Color3.fromRGB(165, 160, 170)
+	local nestSpots = {}
+	local function spot(id: string, name: string, x: number, z: number, height: number, width: number, color: Color3)
+		local base = Vector3.new(x, GROUND_Y, z)
+		block(id, Vector3.new(width, height, width), base, color, map)
+		table.insert(nestSpots, { Id = id, Name = name, Top = base + Vector3.new(0, height, 0) })
+		return base
 	end
-	local buildingColor = Color3.fromRGB(150, 140, 160)
-	for _, x in { -75, 75 } do
-		local roofBase = Vector3.new(x, GROUND_Y, -120)
-		local building = block("Rooftop", Vector3.new(30, 40, 30), roofBase, buildingColor, map)
-		local roofTop = roofBase + Vector3.new(0, building.Size.Y, 0)
-		table.insert(nestSlots, roofTop + Vector3.new(0, 0, -7))
-		table.insert(nestSlots, roofTop + Vector3.new(0, 0, 7))
+
+	table.insert(nestSpots, { Id = "BigTree", Name = "Big Tree", Top = nestTop + Vector3.new(-8, 0, 0) })
+
+	local church = Vector3.new(-160, GROUND_Y, -110)
+	block("Church", Vector3.new(30, 25, 40), church + Vector3.new(0, 0, 14), stoneGrey, map)
+	spot("ChurchSteeple", "Church steeple", -160, -110, 70, 8, stoneGrey)
+
+	local tower = spot("WaterTower", "Water tower", 160, -110, 60, 4, Color3.fromRGB(120, 130, 140))
+	block("Tank", Vector3.new(14, 10, 14), tower + Vector3.new(0, 48, 0), Color3.fromRGB(110, 150, 190), map)
+
+	local ferris = spot("FerrisTower", "Ferris tower", -10, -60, 65, 5, Color3.fromRGB(200, 90, 90))
+	make("Part", {
+		Name = "Wheel",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1, 50, 50),
+		CFrame = CFrame.new(ferris + Vector3.new(0, 35, 3)) * CFrame.Angles(0, math.rad(90), 0),
+		Color = Color3.fromRGB(230, 200, 90),
+		Transparency = 0.5,
+		CanCollide = false,
+	}, map)
+
+	spot("Lamppost", "Lamppost", 60, 90, 20, 1.5, Color3.fromRGB(60, 60, 70))
+
+	local fountain = Vector3.new(-40, GROUND_Y, 90)
+	block("FountainBasin", Vector3.new(18, 2, 18), fountain, stoneGrey, map)
+	spot("FountainStatue", "Fountain statue", -40, 90, 22, 3, Color3.fromRGB(190, 190, 200))
+
+	local billboard = spot("Billboard", "Billboard", 150, 40, 35, 2, Color3.fromRGB(80, 80, 90))
+	block("BillboardFace", Vector3.new(24, 10, 1), billboard + Vector3.new(0, 24, -2), Color3.fromRGB(240, 120, 60), map)
+
+	local house = Vector3.new(-150, GROUND_Y, 30)
+	block("House", Vector3.new(24, 20, 24), house + Vector3.new(6, 0, 0), Color3.fromRGB(200, 170, 140), map)
+	spot("Chimney", "Chimney", -150, 30, 30, 4, Color3.fromRGB(150, 70, 60))
+
+	-- The layout promises: spots at least 80 studs apart, nests between 20 and 70 studs up.
+	for i, a in nestSpots do
+		local height = a.Top.Y - GROUND_Y
+		assert(height >= 20 and height <= 70, a.Name .. " nest height out of range: " .. height)
+		for j = i + 1, #nestSpots do
+			local b = nestSpots[j]
+			local apart = (Vector3.new(a.Top.X, 0, a.Top.Z) - Vector3.new(b.Top.X, 0, b.Top.Z)).Magnitude
+			assert(apart >= 80, string.format("%s and %s are only %.0f studs apart", a.Name, b.Name, apart))
+		end
 	end
 
 	local lootSpawns = {}
@@ -189,7 +231,7 @@ function Greybox.build()
 		LootFolder = lootFolder,
 		HumanFolder = humanFolder,
 		NestPosition = nestTop + Vector3.new(0, 4, 0),
-		NestSlots = nestSlots, -- top-surface centres for player nests
+		NestSpots = nestSpots, -- { Id, Name, Top } for each player nest spot
 		UpgradePerch = perch,
 		LootSpawns = lootSpawns,
 		HumanPosts = humanPosts,

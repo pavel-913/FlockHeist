@@ -640,6 +640,30 @@ function CargoService.removeTrophies(nest)
 	end
 end
 
+-- A player moved their nest: every trophy that belongs to the old one now belongs to the new one.
+-- Resting trophies jump over at once; ones in the air or on the ground return to the new nest later.
+function CargoService.moveNestTrophies(fromNest, toNest)
+	for _, cargo in cargos do
+		local trophy = cargo.Trophy
+		if cargo.State == "Active" and trophy and trophy.Nest == fromNest then
+			local resting = restingOn(cargo, fromNest)
+			local slot, home = Nests.claimSlot(toNest, cargo.Part.Size)
+			cargo.Trophy = { Nest = toNest, Slot = slot, Owner = trophy.Owner }
+			cargo.Home = home
+			if resting then
+				cargo.Part.CFrame = home
+			end
+		end
+	end
+end
+
+-- A trophy that appears on a nest without being carried there (TestStartTrophies).
+function CargoService.addTrophy(nest, lootId: string)
+	local def = Config.getLoot(lootId)
+	local slot, home = Nests.claimSlot(nest, def.Size)
+	createCargo({ Id = lootId, Home = home, Trophy = { Nest = nest, Slot = slot, Owner = nest.Owner } }, lootFolder)
+end
+
 function CargoService.carriesTrophyOf(player: Player, nest): boolean
 	local cargo = carrying[player]
 	return cargo ~= nil and cargo.Trophy ~= nil and cargo.Trophy.Nest == nest

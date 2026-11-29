@@ -163,6 +163,21 @@ Config.Raid = {
 	GuardRadius = 25, -- an "intruder" is a non-owner this close to the nest, or carrying its trophy
 	AlertSeconds = 5, -- how long the raid arrow points at your nest
 	AlertCooldown = 8, -- at most one raid alert per nest this often
+	MoveCooldown = 60, -- seconds between "Move nest here" uses (the first move is free)
+	TestStartTrophies = 0, -- testing aid: each new nest starts with this many fry trophies. Keep 0 for real play
+}
+
+-- Income multiplier per nest spot. High or far spots are safer and earn less;
+-- low spots near food are exposed and earn more. Ids match Greybox's nest spots.
+Config.NestSpots = {
+	BigTree = 0.85,
+	ChurchSteeple = 0.8,
+	WaterTower = 0.8,
+	FerrisTower = 0.9,
+	Lamppost = 1.3,
+	FountainStatue = 1.25,
+	Billboard = 1.2,
+	Chimney = 1.2,
 }
 
 -- Order Up: a server-wide order for one loot type, paying extra.
