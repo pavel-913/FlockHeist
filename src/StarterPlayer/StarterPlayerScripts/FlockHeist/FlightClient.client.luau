@@ -499,6 +499,38 @@ remotes:WaitForChild("RareSpawn").OnClientEvent:Connect(function(position: Vecto
 	rareArrow.Until = os.clock() + Config.Rare.ArrowSeconds
 end)
 
+-- Revenge mark: a red marker over the bird who raided you. It is made here, on your own client,
+-- so only you see it.
+remotes:WaitForChild("RevengeMark").OnClientEvent:Connect(function(raider: Player, seconds: number)
+	local head = raider.Character and raider.Character:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local old = player.PlayerGui:FindFirstChild("Revenge_" .. raider.UserId)
+	if old then
+		old:Destroy()
+	end
+	local marker = Instance.new("BillboardGui")
+	marker.Name = "Revenge_" .. raider.UserId
+	marker.Adornee = head
+	marker.Size = UDim2.fromOffset(140, 50)
+	marker.StudsOffset = Vector3.new(0, 4, 0)
+	marker.AlwaysOnTop = true
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.TextScaled = true
+	text.Font = Enum.Font.GothamBlack
+	text.TextColor3 = Color3.fromRGB(255, 60, 60)
+	text.TextStrokeTransparency = 0
+	text.Text = "REVENGE"
+	text.Parent = marker
+	marker.Parent = player.PlayerGui
+	task.delay(seconds, function()
+		marker:Destroy()
+	end)
+end)
+
 -- Points an arrow at its target: over it when on screen, at the screen edge when not.
 local function updateArrow(arrow)
 	local label = arrow.Label

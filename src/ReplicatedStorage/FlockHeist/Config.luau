@@ -196,6 +196,12 @@ Config.Rare = {
 	},
 }
 
+-- Revenge mark (raid experiment): whoever raids your nest is marked for you for a while.
+Config.Revenge = {
+	Seconds = 60, -- how long the raider stays marked for their victim
+	BonusMultiplier = 2, -- stealing from the marked raider's nest pays this many times the trophy's Value
+}
+
 -- Income multiplier per nest spot. High or far spots are safer and earn less;
 -- low spots near food are exposed and earn more. Ids match Greybox's nest spots.
 Config.NestSpots = {

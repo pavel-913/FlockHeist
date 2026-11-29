@@ -7,6 +7,8 @@
 --             multiplier (safe high spots earn less, exposed spots near food earn more).
 --   Protect   a nest is safe for a while after its owner joins and after each successful raid.
 --   Lock      the owner's Lock button seals the nest (Config.Lock), even loose trophies, then recharges.
+--   Revenge   whoever raids your nest is marked for you (Config.Revenge): stealing back from them
+--             pays a bonus and ignores their post-raid shield.
 --   Alert     the owner gets a toast and an arrow when someone lifts a trophy off their nest.
 --   Defend    the owner can swat an intruder near them: wind-up, then knock loose and dizzy.
 --
@@ -33,6 +35,7 @@ local byPlayer: { [Player]: any } = {}
 local lastSwat: { [Player]: number } = {}
 local lastMove: { [Player]: number } = {}
 local lockReadyAt: { [Player]: number } = {}
+local revenge: { [Player]: { [Player]: number } } = {} -- [victim][raider] = until when the raider is marked
 
 local api = {
 	Notify = function(_player: Player, _text: string) end,
@@ -48,6 +51,7 @@ local api = {
 	end,
 	MoveTrophies = function(_from, _to) end,
 	KnockLoose = function(_nest) end,
+	RevengeMark = function(_victim: Player, _raider: Player, _seconds: number) end,
 	AddTrophy = function(_nest, _lootId: string) end,
 }
 
@@ -61,8 +65,15 @@ local function getRoot(player: Player): BasePart?
 	return character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
+-- Seconds of shield left, from joining (or moving in without a nest) or from the last raid.
 local function protectedFor(nest, now: number): number
-	return math.max(0, nest.ProtectedUntil - now)
+	return math.max(0, nest.ProtectedUntil - now, nest.RaidShieldUntil - now)
+end
+
+-- Is `avenger` still allowed revenge on `raider`?
+local function hasRevenge(avenger: Player, raider: Player?, now: number): boolean
+	local marks = revenge[avenger]
+	return raider ~= nil and marks ~= nil and (marks[raider] or 0) > now
 end
 
 local function updateSign(nest, now: number)
@@ -170,7 +181,8 @@ local function createNest(spot, index: number, folder: Instance)
 		Bubble = bubble,
 		Top = top + Vector3.new(0, NEST_SIZE.Y, 0),
 		Owner = nil :: Player?,
-		ProtectedUntil = 0,
+		ProtectedUntil = 0, -- join shield (also after moving in without a nest)
+		RaidShieldUntil = 0, -- post-raid shield; a revenge steal ignores it
 		LockedUntil = 0, -- the owner's Lock button; moves with the owner
 		Slots = {}, -- [slot index] = true while a trophy sits there
 		LastAlert = -math.huge,
@@ -224,6 +236,8 @@ function move(player: Player, nest)
 	if old then
 		api.MoveTrophies(old, nest)
 		nest.ProtectedUntil = old.ProtectedUntil -- moving never resets or extends a shield
+		nest.RaidShieldUntil = old.RaidShieldUntil
+		old.RaidShieldUntil = 0
 		nest.LockedUntil = old.LockedUntil -- nor a lock
 		old.LockedUntil = 0
 		old.Slots = {}
@@ -241,6 +255,7 @@ local function release(player: Player)
 	lastSwat[player] = nil
 	lastMove[player] = nil
 	lockReadyAt[player] = nil
+	revenge[player] = nil
 	if not nest then
 		return
 	end
@@ -302,9 +317,16 @@ function NestService.canRaid(player: Player, nest, resting: boolean): (boolean, 
 	if locked > 0 then
 		return false, locked, "locked"
 	end
-	local shield = protectedFor(nest, now)
-	if resting and shield > 0 then
-		return false, shield, "shielded"
+	if resting then
+		local joinShield = nest.ProtectedUntil - now
+		if joinShield > 0 then
+			return false, joinShield, "shielded"
+		end
+		-- Revenge: the raider's post-raid shield does not apply to the bird they robbed.
+		local raidShield = nest.RaidShieldUntil - now
+		if raidShield > 0 and not hasRevenge(player, nest.Owner, now) then
+			return false, raidShield, "shielded"
+		end
 	end
 	return true, 0, nil
 end
@@ -347,12 +369,35 @@ function NestService.onRaidStarted(nest, thief: Player)
 end
 
 -- A trophy from this nest was banked in someone else's nest: shield it for a while.
-function NestService.onRaided(nest, thieves: { Player })
-	nest.ProtectedUntil = os.clock() + Config.Raid.RaidProtectSeconds
-	if nest.Owner and thieves[1] then
-		api.Notify(nest.Owner, string.format("%s's flock raided your nest!", thieves[1].DisplayName))
+-- `value` is the stolen trophy's Value (rarity included).
+-- Pays revenge bonuses to thieves who were avenging, then marks the thieves for the victim.
+function NestService.onRaided(nest, thieves: { Player }, value: number)
+	local now = os.clock()
+	local victim = nest.Owner
+	nest.RaidShieldUntil = now + Config.Raid.RaidProtectSeconds
+	local tuning = Config.Revenge
+	for _, thief in thieves do
+		if victim and hasRevenge(thief, victim, now) then
+			local bonus = math.floor(value * tuning.BonusMultiplier)
+			local stats = thief:FindFirstChild("leaderstats")
+			local crumbs = stats and stats:FindFirstChild("Crumbs")
+			if crumbs then
+				crumbs.Value += bonus
+			end
+			api.Notify(thief, string.format("REVENGE on %s! +%d bonus Crumbs", victim.DisplayName, bonus))
+		end
 	end
-	updateSign(nest, os.clock())
+	if victim and thieves[1] then
+		api.Notify(victim, string.format("Revenge! Steal back from %s for a bonus", thieves[1].DisplayName))
+		revenge[victim] = revenge[victim] or {}
+		for _, thief in thieves do
+			if thief ~= victim then
+				revenge[victim][thief] = now + tuning.Seconds
+				api.RevengeMark(victim, thief, tuning.Seconds)
+			end
+		end
+	end
+	updateSign(nest, now)
 end
 
 -- The owner pressed Swat. Picks the nearest intruder within SwatRange and winds up.

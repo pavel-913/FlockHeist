@@ -259,11 +259,12 @@ local function moveTrophy(cargo, nest)
 	cargo.Home = home
 	resetHome(cargo) -- drops the carriers and sets it down on its new nest
 	if oldNest ~= nest then
-		Nests.onRaided(oldNest, carriers)
 		Sfx.play("Bank", cargo.Part)
 		for _, player in carriers do
 			notify(player, string.format("Raided a %s! It earns for %s now.", cargo.Def.Name, nest.Owner.DisplayName))
 		end
+		-- After the "Raided" toasts, so a revenge bonus toast is the one the raider sees last.
+		Nests.onRaided(oldNest, carriers, cargo.Def.Value * rarityMultiplier(cargo))
 	end
 end
 

@@ -65,6 +65,10 @@ local rareSpawnRemote = Instance.new("RemoteEvent")
 rareSpawnRemote.Name = "RareSpawn" -- server -> every client: a rare appeared here, point at it
 rareSpawnRemote.Parent = remotes
 
+local revengeMarkRemote = Instance.new("RemoteEvent")
+revengeMarkRemote.Name = "RevengeMark" -- server -> victim only: mark this raider for this many seconds
+revengeMarkRemote.Parent = remotes
+
 remotes.Parent = sharedFolder
 
 local function notify(player: Player, text: string)
@@ -151,6 +155,9 @@ NestService.init({
 	CarriesTrophyOf = CargoService.carriesTrophyOf,
 	MoveTrophies = CargoService.moveNestTrophies,
 	KnockLoose = CargoService.knockLooseTrophies,
+	RevengeMark = function(victim: Player, raider: Player, seconds: number)
+		revengeMarkRemote:FireClient(victim, raider, seconds)
+	end,
 	AddTrophy = CargoService.addTrophy,
 	ForceDrop = CargoService.forceDrop,
 	Knockback = function(player: Player, from: Vector3)
