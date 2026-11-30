@@ -50,6 +50,7 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 | `ServerScriptService/FlockHeist/RareService.luau` | `ServerScriptService.FlockHeist.RareService` | ModuleScript (experiment/raid branch) |
 | `ServerScriptService/FlockHeist/DataService.luau` | `ServerScriptService.FlockHeist.DataService` | ModuleScript (experiment/raid branch) |
 | `ServerScriptService/FlockHeist/StatService.luau` | `ServerScriptService.FlockHeist.StatService` | ModuleScript (experiment/raid branch) |
+| `ServerScriptService/FlockHeist/RaidFairness.luau` | `ServerScriptService.FlockHeist.RaidFairness` | ModuleScript (experiment/raid branch) |
 | `ServerStorage/ProfileStore.luau` | `ServerStorage.ProfileStore` | ModuleScript, third-party, do not edit (experiment/raid branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/FlightClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.FlightClient` | LocalScript |
 

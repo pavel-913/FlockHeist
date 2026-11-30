@@ -7,6 +7,18 @@ updated: 2026-11-29
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-11-30: Raid Rating decides who may raid whom
+
+**Decision:** Each player has a hidden Raid Rating: the higher of their peak Nest Value in the last 7 days (saved) and 0.1 per stat level. You can't grab trophies from an owner rated below half yours ("Too small to bother"); raiding an owner rated above twice yours pays a 50% underdog bonus. The same raider can bank from the same victim once every 10 minutes unless they hold a revenge mark on that victim. Victims get 25% of a stolen trophy's Value as insurance and see the trophy for 60 s. Grip no longer helps against a nest owner's swat. From [[Direction Decisions]] section 3.
+**Why:** Pillar 3, friendly rivalry: raids should create grudges, never helplessness. Big birds farming small nests, or one bird farming one victim, drives the victims away.
+**Trade-off:** A strong bird has fewer targets. The band has no revenge exception: a much weaker raider can steal from a strong bird, who can't raid back (the underdog bonus is meant to reward exactly that). Revenge marks still chain, so two friends trading revenge raids can farm bonuses; watch for it in the friend test (Backlog).
+
+## 2026-11-30: Trophy income comes from Income, not Weight
+
+**Decision:** Every loot item has an Income value (fry 1, hot dog 2, soda 1.5, pizza 4, cake 8). A trophy earns Income x 0.2 x spot multiplier x rarity per second. Golden is x1.5 and Rainbow x2, for income and instant Value. From [[Direction Decisions]] section 2.
+**Why:** Income per Weight made a cake worth 40 fries and a Rainbow worth six, so one lucky trophy decided everything. Compressed income keeps small nests relevant; rarity buys prestige instead.
+**Trade-off:** Heavy loot is less rewarding to hold, so heists must pay in other ways (instant Value, prestige). Saved trophies earn the new amounts with no migration.
+
 ## 2026-11-29: Trophies leave the server with their owner
 
 **Decision:** A player's trophies are saved with their profile. When they leave, their nest and every trophy on it leave the server with them; when they join, the trophies are rebuilt on whatever free nest spot they get. A trophy stolen while its owner is online belongs to the thief once banked, and stays theirs across rejoins.

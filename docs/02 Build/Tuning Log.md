@@ -9,6 +9,11 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-11-30 | Data.DebugForceLoadFail | (new) | false | Testing aid. Tested true once: the player was kicked with KickMessage and their save was untouched |
+| 2026-11-30 | Raid.SameVictimCooldownSeconds, InsuranceShare, RecoverySeconds | (new) | 600, 0.25, 60 | From [[Direction Decisions]]. Tested: second raid on the same victim refused with 9:47 left; revenge raid allowed through it; insurance +1 on a fry; highlight and arrow gone after 60 s |
+| 2026-11-30 | Raid.RatingWindowDays, StatFloorPerLevel, TooSmallRatio, UnderdogRatio, UnderdogBonus, RatingTickSeconds | (new) | 7, 0.1, 0.5, 2, 0.5, 1 | From [[Direction Decisions]]; StatFloorPerLevel 0.1 is my starting guess (0.4 new bird, 6.5 fully upgraded). Tested: rating 6.5 blocked from a 0.72 nest; a 0.72 bird got +3 underdog on a Golden fry |
+| 2026-11-30 | Rare.Kinds.Golden/Rainbow.Multiplier | 3, 6 | 1.5, 2 | From [[Direction Decisions]]: rarity buys prestige, not income. Tested: Golden fry paid 8 (7.5 rounded) and earned 1.5 Income |
+| 2026-11-30 | Raid.IncomePerWeightPerSecond → Raid.IncomeUnit; Loot.*.Income | 0.2 per Weight | 0.2 per Income; fry 1, hot dog 2, soda 1.5, pizza 4, cake 8 | From [[Direction Decisions]]. Tested: 4 fries + hot dog at x0.8 earned 19 in 20 s (19.2 expected) |
 | 2026-11-29 | Stats.* | (new) | CostGrowth 1.35; BaseCost Lift 40, Speed 30, Stamina 30, Grip 60; MaxLevel 25, 15, 15, 10; PerLevel +1 Lift, +3% speed, +8 stamina, +5% grip | Progression step 2, values from the plan. Tested: first buys cost 73 (Lift from level 3), 30, 30, 60, and every level matched the formula; caps refused; Speed 15 cruised at 65.3 vs 46.0; Grip 10 kept loot 44% of 20,000 rolls |
 | 2026-11-29 | Lift.UpgradeBaseCost, Lift.Max | 20, 60 | (removed) | Replaced by Stats.Lift. Lift.Base stays 2 |
 | 2026-11-29 | Data.* | (new) | StoreName "FlockHeist_Test_v1", SnapshotSeconds 5, KickMessage, SessionEndedMessage | Progression step 1. Change StoreName to wipe test saves |

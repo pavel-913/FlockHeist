@@ -25,6 +25,7 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | HumanService | ServerScriptService.FlockHeist.HumanService | ModuleScript | Vendor, Chef, Guard and Snackers: chase, swat, distraction, shouts |
 | DataService | ServerScriptService.FlockHeist.DataService | ModuleScript | Raid experiment: loads and saves each player's Crumbs, stat levels and trophies with ProfileStore |
 | StatService | ServerScriptService.FlockHeist.StatService | ModuleScript | Raid experiment: stat ladder (Lift, Speed, Stamina, Grip): levels, purchases, Grip rolls |
+| RaidFairness | ServerScriptService.FlockHeist.RaidFairness | ModuleScript | Raid experiment: Nest Value and Raid Rating, raid bands, underdog bonus, repeat-raid lock, insurance |
 | ProfileStore | ServerStorage.ProfileStore | ModuleScript | Third-party saving library, see "How saving works". Do not edit |
 | FlightClient | StarterPlayer.StarterPlayerScripts.FlockHeist.FlightClient | LocalScript | Flight (with Speed and Stamina levels), input, on-screen status, Lock and Upgrades buttons and panel, swat knockback, dive FOV, wind |
 
@@ -50,6 +51,7 @@ flowchart LR
     RS[RareService]
     DS[DataService]
     ST[StatService]
+    RF[RaidFairness]
   end
   PS[(ProfileStore)]
   SFX[(Sfx)]
@@ -76,6 +78,12 @@ flowchart LR
   DS -- "nest of, add trophy, owned trophies, release nest" --> NS
   DS -- "stat levels" --> ST
   DS --> PS
+  CS -- "may raider take this trophy?" --> RF
+  NS -- "underdog bonus, insurance and repeat-raid timers on a raid" --> RF
+  RF -- "nest value, has revenge" --> NS
+  DS -- "peak Nest Value" --> RF
+  RF -- "RaidRating, NestValue, RaidCooldown_* (player attributes)" --> FC
+  M -- "TrophyTaken (RemoteEvent)" --> FC
   M --> CS
   M --> HS
   GB --> M
@@ -108,6 +116,10 @@ flowchart LR
 | RemoteEvent | BuyStat | Client to server | Raid experiment: buy one level of this stat (Upgrades panel). The server checks the name, cap and Crumbs |
 | Player attribute | LiftLevel, SpeedLevel, StaminaLevel, GripLevel | Server sets | Raid experiment: stat levels, 1 to the cap in Config.Stats. The client applies Speed and Stamina to flight |
 | Player attribute | DataLoaded | Server sets | Raid experiment: true once the save has loaded. Purchases wait for it |
+| RemoteEvent | TrophyTaken | Server to the owner | Raid experiment: this trophy part left your nest; highlight it and point the orange arrow at it for this many seconds |
+| Player attribute | NestValue, RaidRating | Server sets | Raid experiment: income per second of your nest, and your hidden Raid Rating (debugging; the client uses it only to label trophy prompts) |
+| Player attribute | RaidCooldown_<UserId> | Server sets | Raid experiment: server time until you may raid that player again (`n` before a negative test UserId; see Config.raidCooldownAttribute) |
+| Part attribute | TrophyOwner | Server sets | Raid experiment: UserId of the trophy's owner, so the client can label its prompt |
 | Player attribute | LockedUntil, LockReadyAt | Server sets | Raid experiment: server time the lock ends and the button is ready again |
 | Folder attribute | OrderLootId, OrderLoot, OrderEndsAt | Server sets | The live order and when it ends (server time) |
 | Folder attribute | OrderFilledBy, OrderFilledAt | Server sets | Who filled the last order, for the HUD |
@@ -138,7 +150,7 @@ Anchored blocks slid along the ground by the server. States: Idle, Chase, Distra
 
 ## How raids work (experiment/raid branch)
 
-Every player gets a random free one of 8 nest spots on landmarks across the park (see [[Raid Mode]]); a "Move nest here" prompt on free spots moves the nest, its trophies, shields and lock, with a 60 s cooldown. Income is multiplied by the spot's Config.NestSpots value. Loot banks only in a nest belonging to one of its carriers. Fresh loot from the park pays every carrier as before, then a trophy copy is left on the nest and the park copy respawns. Trophies earn their owner Config.Raid.IncomePerWeightPerSecond per Weight, while resting on the nest. Any other bird can lift a trophy with the normal Lift rules; carried into the raider's nest it becomes theirs, with no instant payout (that would let friends farm by passing trophies back and forth). A nest is shielded for 60 s after its owner joins and 20 s after each successful raid. The owner can press R to swat the nearest intruder within 8 studs (0.4 s wind-up, knock loose, 2 s dizzy) and gets a toast plus an on-screen arrow when a trophy is lifted. When an owner leaves, their trophies are saved and then removed with their nest (see "How saving works").
+Every player gets a random free one of 8 nest spots on landmarks across the park (see [[Raid Mode]]); a "Move nest here" prompt on free spots moves the nest, its trophies, shields and lock, with a 60 s cooldown. Income is multiplied by the spot's Config.NestSpots value. Loot banks only in a nest belonging to one of its carriers. Fresh loot from the park pays every carrier as before, then a trophy copy is left on the nest and the park copy respawns. Trophies earn their owner Income (Config.Loot) x Config.Raid.IncomeUnit x the spot multiplier x the rarity multiplier per second, while resting on the nest; that total is the Nest Value shown on the sign. Any other bird can lift a trophy with the normal Lift rules; carried into the raider's nest it becomes theirs, with no instant payout (that would let friends farm by passing trophies back and forth). A nest is shielded for 60 s after its owner joins and 20 s after each successful raid. The owner can press R to swat the nearest intruder within 8 studs (0.4 s wind-up, knock loose, 2 s dizzy) and gets a toast plus an on-screen arrow when a trophy is lifted. When an owner leaves, their trophies are saved and then removed with their nest (see "How saving works").
 
 An owner who lifts their own trophy can carry it back: once it has been more than NestRadius from the nest, bringing it back puts it in a free slot (its old slot if no lower one is free), with no payout, shield or revenge mark. In the air it is normal cargo that others can knock loose and steal.
 
@@ -146,9 +158,9 @@ Round 2 additions:
 
 - **Lock:** NestService.lock sets nest.LockedUntil and the player's LockedUntil/LockReadyAt attributes for the HUD. canRaid refuses every non-owner grab of the nest's trophies while locked, loose ones included, and CargoService.knockLooseTrophies drops any raider carrying one.
 - **Shields:** two timers. ProtectedUntil is the join shield; RaidShieldUntil is the post-raid shield. Only resting trophies are shielded.
-- **Rarity:** cargo.Rarity (Golden/Rainbow) multiplies the bank payout and the trophy's income weight, adds the label prefix, neon colour, light and beam, and is copied onto the trophy. A rare spawn is OneOff: removed after banking instead of respawning.
+- **Rarity:** cargo.Rarity (Golden/Rainbow) multiplies the bank payout (rounded) and the trophy's Income (Golden x1.5, Rainbow x2), adds the label prefix, neon colour, light and beam, and is copied onto the trophy. A rare spawn is OneOff: removed after banking instead of respawning.
 - **Revenge:** NestService.onRaided pays avengers 2x the trophy Value, then marks the thieves for the victim for 60 s (RevengeMark, drawn client-side so only the victim sees it). An avenger ignores the raider's RaidShieldUntil, not their join shield or lock.
-- **Toast order:** a raider's "Raided" toast is sent before onRaided, so a revenge bonus toast is the last one they see.
+- **Toast order:** a raider's "Raided" toast is sent before onRaided, and onRaided sends one combined toast for revenge and underdog bonuses, so the bonus is the last one they see.
 
 ## How saving works (experiment/raid branch)
 
@@ -156,16 +168,25 @@ DataService uses **ProfileStore 1.0.3** by loleris (MadStudioRoblox), Apache 2.0
 
 - **Store:** `Config.Data.StoreName` ("FlockHeist_Test_v1"). Changing the name starts everyone fresh, which is how test data is wiped.
 - **Key:** `Player_<UserId>`, session-locked, so two servers can never write the same save.
-- **Saved:** Crumbs, the four stat levels, and the trophies the player owns as `{ Id, Rarity }`, plus `Initialized`. Not saved: nest spot, lock, shields, timers.
+- **Saved:** Crumbs, the four stat levels, and the trophies the player owns as `{ Id, Rarity }`, plus `Initialized` and `PeakNestValue` ({ Value, Time } with os.time(), for Raid Rating). Not saved: nest spot, lock, shields, timers.
 - **Join:** load the profile, set Crumbs and levels, then rebuild the trophies on whatever spot NestService assigned. `Config.Raid.TestStartTrophies` fry trophies are added only when `Initialized` is false (a brand-new profile).
 - **While playing:** every `Config.Data.SnapshotSeconds` the live state is copied into the profile; ProfileStore writes it every 300 s.
 - **Leave:** snapshot, then NestService.release removes the nest and its trophies (offline nests can't be raided), then the session ends and saves.
 - **Owned trophies** are the ones whose owner is the player and that no other bird or the seagull is holding. A trophy a raider has in the air when its owner leaves is lost to the owner; if the raider banks it, it is theirs.
-- **Failed load:** the player is kicked with `Config.Data.KickMessage`. They never get a blank profile that could overwrite their real save.
+- **Failed load:** the player is kicked with `Config.Data.KickMessage`. They never get a blank profile that could overwrite their real save. `Config.Data.DebugForceLoadFail = true` makes every load fail, to test this; keep it false.
 
 ## How stats work (experiment/raid branch)
 
-StatService keeps each stat's level in a player attribute. Every stat starts at level 1; the next level costs `BaseCost * 1.35^(level - 1)` Crumbs, rounded (Config.Stats). Effects: Lift +1 per level (also written to the `Lift` attribute that cargo reads), Speed +3% cruise and dive speed, Stamina +8 max stamina, Grip +5% chance per level above 1 that a swat (human or nest owner) does not knock the loot loose. Speed and Stamina are applied by FlightClient. Grip is rolled in CargoService.forceDrop, which every swat calls with a dizzy time; a plain drop never rolls. The Upgrades button (U) opens a panel with each stat's level, effect and next cost; usable anywhere.
+StatService keeps each stat's level in a player attribute. Every stat starts at level 1; the next level costs `BaseCost * 1.35^(level - 1)` Crumbs, rounded (Config.Stats). Effects: Lift +1 per level (also written to the `Lift` attribute that cargo reads), Speed +3% cruise and dive speed, Stamina +8 max stamina, Grip +5% chance per level above 1 that a human's swat does not knock the loot loose. Speed and Stamina are applied by FlightClient. Grip is rolled in CargoService.forceDrop only when the caller passes gripApplies (the human swat in Main); a nest owner's swat and a plain drop never roll. The Upgrades button (U) opens a panel with each stat's level, effect and next cost; usable anywhere.
+
+## How raid fairness works (experiment/raid branch)
+
+RaidFairness refreshes every player once a second: `NestValue` = NestService.nestValue (resting trophies' Income x IncomeUnit x spot multiplier), and `RaidRating` = the higher of the saved peak Nest Value (kept while younger than 7 days) and `StatFloorPerLevel` x total stat levels.
+
+- **On every grab of someone else's trophy** (resting, loose, already carried or in the seagull's beak), CargoService asks RaidFairness.check first: owner rated below `TooSmallRatio` x yours gives "Too small to bother"; a banked raid on that victim less than `SameVictimCooldownSeconds` ago gives "You raided X recently. Again in m:ss", unless you hold a revenge mark on them. The lock and shield checks come after, as before.
+- **On a banked raid**, NestService.onRaided pays revenge and underdog bonuses in one toast, then RaidFairness.onRaided starts each thief's repeat-raid timer on that victim and pays the victim `InsuranceShare` of the Value, which goes into the victim's toast.
+- **Recovery window:** lifting a resting trophy that isn't yours fires TrophyTaken to its owner. FlightClient adds a client-only Highlight to the part and points the orange recovery arrow at it for `RecoverySeconds`.
+- **Prompt labels:** FlightClient tracks shown prompts (ProximityPromptService) and rewrites the ActionText of trophy prompts locally from the RaidRating attributes, its own RaidCooldown_ attribute and the revenge marks it was sent. The server checks everything again on the grab.
 
 ## How the seagull works
 
@@ -182,7 +203,9 @@ Client-side. After the first flap the Humanoid is held in the Physics state (wit
 | The avatar flies; no bird model | After Gate 1 |
 | Humans are blocks with no pathfinding | Phase 1 |
 | Park is rebuilt from code at every start | When Pigeon Park is built by hand |
-| Client controls its own flight with no server checks (Speed and Stamina levels are applied client-side too) | Before public launch |
+| Client controls its own flight with no server checks (Speed and Stamina levels are applied client-side too) | Before public launch (Backlog: server-side speed check) |
+| Raid Rating keeps one saved peak, not a rolling 7-day maximum; when it expires the rating drops to today's Nest Value | If ratings feel jumpy after a week away |
+| Repeat-raid timers live in server memory: a new server forgets them | If players hop servers to dodge them |
 | Saves go to the test store FlockHeist_Test_v1 | Before public launch: pick the real store name |
 | Saving exists only on experiment/raid; main saves nothing | If raid mode is kept and merged |
 | The bank "+value" tween runs on the server, so it can look steppy on a laggy connection | If it looks bad in the phone test |

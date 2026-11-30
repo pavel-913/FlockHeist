@@ -40,7 +40,10 @@ Tick an item only after seeing it work in a playtest.
 - [x] Upgrades panel prices match Config.Stats and caps stop purchases
 - [x] Grip held on to the loot through a Vendor swat (Grip forced to 100% for the test)
 - [ ] Open the Upgrades panel by hand (button and U) and buy with real Crumbs
-- [ ] A failed load kicks with the message instead of starting blank
+- [x] A failed load kicks with the message instead of starting blank (session 13, with Config.Data.DebugForceLoadFail)
+- [x] A strong bird is refused at a much weaker nest ("Too small to bother"); a weak bird gets the underdog bonus
+- [x] A second raid on the same victim inside 10 minutes is refused, unless it is revenge
+- [x] The victim gets insurance and sees the stolen trophy highlighted for 60 s
 
 ## Phone test
 

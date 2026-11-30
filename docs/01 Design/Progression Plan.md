@@ -59,7 +59,7 @@ Bought with Crumbs. Each costs more as it rises: **cost = base x 1.35 ^ (level -
 | Lift | Heavier loot | 40 | 25 + 5 per Migration |
 | Speed | Faster flight and getaways | 30 | 15 |
 | Stamina | Longer climbs and carries | 30 | 15 |
-| Grip | Survive a swat without dropping (chance) | 60 | 10 |
+| Grip | Survive a human's swat without dropping (chance). Never against a nest owner's swat | 60 | 10 |
 
 The rule that keeps stats meaningful: **every few Lift levels should unlock a new loot tier.** A stat that unlocks nothing new is a chore.
 
@@ -99,6 +99,8 @@ Heavier loot sits in harder places, needs more Lift (or friends), and earns more
 
 Income stays per Weight, so a Legendary trophy earns about 300 times a fry. That gap is the reason to grow.
 
+> **Superseded (30 Nov 2026):** income is no longer tied to Weight. Each tier has its own Income (Common 1 to 2, Uncommon 4, Rare 8, Epic 15, Legendary 30, Mythic 60, fry = 1). See [[Direction Decisions]] section 2. Built: fry 1, hot dog 2, soda 1.5, pizza 4, cake 8.
+
 ### Rarities (mutations)
 
 Rolled when rare loot spawns. Each multiplies Value and income.
@@ -113,6 +115,8 @@ Rolled when rare loot spawns. Each multiplies Value and income.
 | Celestial | x25 | Night-only spawn, about 1 in 500 rare rolls |
 
 **Stacking:** at most two rarities on one trophy, multiplied, for example Giant Golden at x15. A stacked Celestial is the server's legend. These are the trophies people screenshot.
+
+> **Superseded (30 Nov 2026):** rarity mostly buys prestige, not income. Golden is +50%, Rainbow x2, Celestial x3, and a second rarity adds prestige only, no extra income. See [[Direction Decisions]] section 2. Built: Golden x1.5 and Rainbow x2, for both income and instant Value.
 
 ## Layer 4: Migration (the rebirth)
 
@@ -220,6 +224,8 @@ Nothing in this plan matters until progress is saved. Then build from the fastes
 9. **Market Street** (district 2).
 
 Each step is one or two working sessions with Claude Code, with a playtest after each.
+
+Also done (from [[Direction Decisions]], not in the list above): **economy rework** (Income per loot, smaller rarity bonuses) and **Raid Rating and raid fairness** (bands, underdog bonus, anti-targeting, insurance, recovery window). **Done 2026-11-30** (session 13).
 
 ## Open questions
 

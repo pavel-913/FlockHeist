@@ -22,6 +22,8 @@ Ordered. Take from the top. Nothing below the line starts before Gate 1 passes.
 9. ~~Fun pass 1~~ **Done 2026-11-29.** Added Snackers, shouts, sounds, swat knockback, the bank celebration, dive FOV and wind.
 10. ~~Fun pass 2~~ **Done 2026-11-29.** Added the seagull bandit, cargo with personality (pizza slices, cake quality, soda six-pack) and Order Up.
 11. Order Up: first announcement fires before any player joins.
+12. Server-side speed check before public launch. Flight, Speed and Stamina levels all run on the client, so a cheater can fly as fast as they like.
+13. Watch for revenge ping-pong in the friend test: every banked raid marks the raider, so two friends can keep raiding each other for revenge bonuses (and now insurance). If it shows up, a revenge raid should not grant a new mark.
 
 ---
 
