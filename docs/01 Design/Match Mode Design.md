@@ -99,4 +99,16 @@ Experiment branch from `experiment/raid`.
 
 Playtest after each slice. Slices 2 and 3 only if slice 1 is fun.
 
+## 11. Combat
+
+Birds compete directly, not only through raids. Numbers live in `Config.Combat`.
+
+- **Peck** (R, or the Peck button on phones), anywhere on the map. A 0.25 s wind-up (the bird leans back and flashes) is the tell, then a short dash forward. It hits any bird within 7 studs of the beak at the end of the dash; get out of range during the wind-up to dodge. 4 s cooldown. A miss shows a "whiff".
+- **Hit a carrier:** the loot drops, the victim is dizzy for 1 s with a small knockback, and the pecker can grab it at once. **Hit an empty-clawed bird:** small knockback only.
+- Grip never helps against a peck. The 60 s late-join shield also blocks pecks. Near your own nest a peck keeps the old defender reach.
+- **Event feed** under the leaderboard: nest raids, snatches by peck, rare items banked, crown changes, shutdowns. Four lines at most, each fading after 6 s.
+- **Streaks:** bank three times within 60 s without being pecked or swatted and you are **On a roll**: a glow, +10% Crumbs on every bank and a feed line. A peck or a swat ends it. Pecking a bird on a roll is a **shutdown**: 50 Crumbs and a feed line.
+- **Leader bounty:** pecking the crown holder pays 25 Crumbs; banking a trophy stolen from the leader's nest pays +25% of its Value.
+- Every bonus is Crumbs, so it counts toward the score. Combat is bird against bird and stays Mild: knockbacks and dizziness, never harm.
+
 Related: [[Raid Mode]], [[Direction Decisions]], [[Progression Plan]]

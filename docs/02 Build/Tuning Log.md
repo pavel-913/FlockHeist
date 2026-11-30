@@ -9,6 +9,11 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-11-30 | Combat.* (peck) | (new) | WindupSeconds 0.25, HitRange 7, CooldownSeconds 4, DizzySeconds 1 (given); WindupLeanDegrees 25, DashSpeed 70, DashSeconds 0.15, BeakOffset 2, KnockbackScale 0.4, WhiffSeconds 0.6 (my starting values); DefenderRange 8, DefenderRadius 25 (the old nest swat's range and guard radius) | Competition pass. Tested: hit from 5 studs snatched a fry, victim dizzy 0.98 s; a bird flying sideways during the wind-up was missed ("whiff"); a second request inside 4 s was ignored; shielded late joiner untouched |
+| 2026-11-30 | Raid.SwatRange, SwatWindupSeconds, SwatCooldown, DizzySeconds, GuardRadius | 8, 0.4, 1.5, 2, 25 | (removed) | The nest-only swat was replaced by the peck |
+| 2026-11-30 | Combat.FeedLines, FeedSeconds, FeedFadeSeconds | (new) | 4, 6, 0.5 | Tested: five lines at once showed the newest four; all gone by 7 s |
+| 2026-11-30 | Combat.StreakBanks, StreakWindowSeconds, RollBonus, ShutdownBonus | (new) | 3, 60, 0.1, 50 | Tested: roll on the 3rd bank in 17 s; 4th fry bank +1 (10% of 5, rounded); shutdown paid 50; a Vendor swat ended a roll |
+| 2026-11-30 | Combat.LeaderPeckBounty, LeaderRaidBonus | (new) | 25, 0.25 | Tested: peck on the leader +25; raiding the leader's fry trophy +1 (25% of 5, rounded) |
 | 2026-11-30 | Raid.SameVictimCooldownSeconds → Match.RepeatRaidSeconds | 600 | 90, cleared each match | Match fixes: 10 minutes is a whole match. Tested: second raid on Player1 refused with 1:28 left; the RaidCooldown_ attribute was gone at the next match |
 | 2026-11-30 | Raid.RatingWindowDays, StatFloorPerLevel, RatingTickSeconds, TooSmallRatio, UnderdogRatio, UnderdogBonus | 7, 0.1, 1, 0.5, 2, 0.5 | (removed) | Raid Rating dropped: matches reset everyone. See [[Decisions]] |
 | 2026-11-30 | Data.SnapshotSeconds | 5 | (removed) | Nothing left to snapshot: XP is written into the profile when earned |

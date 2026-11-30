@@ -7,6 +7,12 @@ updated: 2026-11-29
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-11-30: Birds can peck each other anywhere
+
+**Decision:** On `experiment/match`, the nest-only owner swat is replaced by a peck any bird can use anywhere (R or the Peck button): a visible 0.25 s wind-up, a dash, 7-stud reach, 4 s cooldown. A hit knocks loot loose (Grip never applies) and lets the pecker grab it at once. Around it: an event feed, streaks with shutdown bonuses, and bounties on the crown holder. See [[Match Mode Design]] section 11.
+**Why:** Matches are a score race, and the race needs direct, readable interaction between birds, not only nest raids. The wind-up keeps it fair (dodgeable), and shutdowns and bounties pull the pack toward whoever is ahead.
+**Trade-off:** This reverses "Humans are the victims, not other players" for match mode: birds now steal from each other in the air. The 60 s join shield and the short dizzy keep it from becoming griefing, but it needs watching in the friend test. Bounties have no per-victim limit yet, so two friends could farm the leader bounty.
+
 ## 2026-11-30: Raid Rating dropped: matches reset everyone
 
 **Decision:** On `experiment/match`, Raid Rating, its "Too small to bother" band and the underdog bonus are removed from code, Config and player attributes. Anyone may raid anyone. The repeat-raid lock stays, at 90 s instead of 10 minutes (`Config.Match.RepeatRaidSeconds`), cleared at each new match, with the revenge exception.

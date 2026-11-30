@@ -20,16 +20,17 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | CargoQuirks | ServerScriptService.FlockHeist.CargoQuirks | ModuleScript | Cargo personality: pizza slices, cake quality, soda fizz. Label text, payout, tilt |
 | SeagullService | ServerScriptService.FlockHeist.SeagullService | ModuleScript | The seagull bandit: circle, approach, telegraph, swoop, flee with stolen cargo |
 | OrderService | ServerScriptService.FlockHeist.OrderService | ModuleScript | Order Up: a new ordered loot type every 60 s, pays x3 once |
-| NestService | ServerScriptService.FlockHeist.NestService | ModuleScript | Raid experiment: 8 nest spots, move prompt, signs, trophy income with spot multipliers, shields, Lock, raid alerts, owner swat, revenge marks |
+| NestService | ServerScriptService.FlockHeist.NestService | ModuleScript | Raid experiment: 8 nest spots, move prompt, signs, trophy income with spot multipliers, shields, Lock, raid alerts, revenge marks (the owner swat became the peck) |
 | RareService | ServerScriptService.FlockHeist.RareService | ModuleScript | Raid experiment: times and announces Golden and Rainbow rare spawns |
 | HumanService | ServerScriptService.FlockHeist.HumanService | ModuleScript | Vendor, Chef, Guard and Snackers: chase, swat, distraction, shouts |
 | DataService | ServerScriptService.FlockHeist.DataService | ModuleScript | Raid/match experiment: loads and saves XP and the peak Nest Value with ProfileStore. Match mode no longer loads or writes Crumbs, stat levels or trophies |
 | StatService | ServerScriptService.FlockHeist.StatService | ModuleScript | Stat ladder (Lift, Speed, Stamina, Grip): levels, purchases, Grip rolls. Match mode: in-match upgrades, reset each match; a human swat scatters one Lift level (pigeon) |
 | MatchService | ServerScriptService.FlockHeist.MatchService | ModuleScript | Match experiment: match loop and intermission, score, leader crown, results and XP, catch-up Crumbs for late joiners |
+| CombatService | ServerScriptService.FlockHeist.CombatService | ModuleScript | Match experiment: the peck (wind-up, hit, snatch, whiff, cooldown, join-shield and defender reach), streaks and shutdowns, leader bounties |
 | RaidFairness | ServerScriptService.FlockHeist.RaidFairness | ModuleScript | Raid/match experiment: repeat-raid lock (90 s, cleared each match, revenge exception) and insurance. Raid Rating was removed |
 | ProfileStore | ServerStorage.ProfileStore | ModuleScript | Third-party saving library, see "How saving works". Do not edit |
-| FlightClient | StarterPlayer.StarterPlayerScripts.FlockHeist.FlightClient | LocalScript | Flight (with Speed and Stamina levels), input, on-screen status, Lock and Upgrades buttons and panel, swat knockback, dive FOV, wind |
-| MatchClient | StarterPlayer.StarterPlayerScripts.FlockHeist.MatchClient | LocalScript | Match experiment: timer, live top-5 leaderboard and your rank, podium and results screens, rotating minimap |
+| FlightClient | StarterPlayer.StarterPlayerScripts.FlockHeist.FlightClient | LocalScript | Flight (with Speed and Stamina levels), input (R: peck wind-up lean and dash), on-screen status, Lock and Upgrades buttons and panel, swat knockback, dive FOV, wind |
+| MatchClient | StarterPlayer.StarterPlayerScripts.FlockHeist.MatchClient | LocalScript | Match experiment: timer, live top-5 leaderboard and your rank, event feed, podium and results screens, rotating minimap |
 | PigeonClient | StarterPlayer.StarterPlayerScripts.FlockHeist.PigeonClient | LocalScript | Match experiment: draws every bird's recruited pigeons in a V (max 8, then a count) and flies scattered ones away |
 
 Source files live in `src/` with the same folder layout. Rojo syncs `src/` into Studio through `default.project.json`.
@@ -68,7 +69,10 @@ flowchart LR
   CS -- "recovered" --> SG
   CS -- "find nest, slots, can raid, raided" --> NS
   NS -- "trophy weight, remove trophies, force drop" --> CS
-  FC -- "NestSwat (RemoteEvent)" --> M
+  FC -- "Peck (RemoteEvent)" --> M
+  M --> CB[CombatService]
+  CB -- "snatch (force drop + grab)" --> CS
+  CB -- "Feed (RemoteEvent, via Main); OnRoll, PeckReadyAt (player attributes)" --> MC
   M -- "RaidAlert, RareSpawn, RevengeMark (RemoteEvents)" --> FC
   FC -- "LockNest (RemoteEvent)" --> M
   RS -- "spawn rare" --> CS
@@ -116,9 +120,11 @@ flowchart LR
 | RemoteEvent | Drop | Client to server | Let go of my cargo |
 | RemoteEvent | Squawk | Client to server | Distract humans near me |
 | RemoteEvent | Notify | Server to client | Short message for the screen (also sent to everyone for big steals) |
-| RemoteEvent | Swatted | Server to client | You were swatted from this position: apply knockback |
+| RemoteEvent | Swatted | Server to client | You were swatted or pecked from this position: apply knockback, times an optional scale (a peck sends Config.Combat.KnockbackScale) |
 | RemoteEvent | Jolt | Server to client | Fizzing soda: add this sideways push to the bird |
-| RemoteEvent | NestSwat | Client to server | Raid experiment: swat the nearest intruder near my nest |
+| RemoteEvent | Peck | Client to server | Match experiment: peck (R, gamepad R1 or the Peck button). The server checks cooldown and dizziness, times the wind-up and dash, and judges the hit |
+| RemoteEvent | Feed | Server to every client | Match experiment: one line for the event feed (raids, peck snatches, rare banks, crown changes, rolls and shutdowns) |
+| Player attribute | PeckReadyAt, OnRoll | Server sets | Match experiment: server time the next peck is allowed; true while the bird is on a roll |
 | RemoteEvent | RaidAlert | Server to client | Raid experiment: your nest at this position is being raided |
 | RemoteEvent | LockNest | Client to server | Raid experiment: lock my nest (HUD button or L) |
 | RemoteEvent | RareSpawn | Server to every client | Raid experiment: a rare appeared at this position; point the gold arrow at it |
@@ -164,7 +170,7 @@ Anchored blocks slid along the ground by the server. States: Idle, Chase, Distra
 
 ## How raids work (experiment/raid branch)
 
-Every player gets a random free one of 8 nest spots on landmarks across the park (see [[Raid Mode]]); a "Move nest here" prompt on free spots moves the nest, its trophies, shields and lock, with a 60 s cooldown. Income is multiplied by the spot's Config.NestSpots value. Loot banks only in a nest belonging to one of its carriers. Fresh loot from the park pays every carrier as before, then a trophy copy is left on the nest and the park copy respawns. Trophies earn their owner Income (Config.Loot) x Config.Raid.IncomeUnit x the spot multiplier x the rarity multiplier per second, while resting on the nest; that total is the Nest Value shown on the sign. Any other bird can lift a trophy with the normal Lift rules; carried into the raider's nest it becomes theirs, with no instant payout (that would let friends farm by passing trophies back and forth). A nest is shielded for 60 s after its owner joins and 20 s after each successful raid. The owner can press R to swat the nearest intruder within 8 studs (0.4 s wind-up, knock loose, 2 s dizzy) and gets a toast plus an on-screen arrow when a trophy is lifted. When an owner leaves, their trophies are saved and then removed with their nest (see "How saving works").
+Every player gets a random free one of 8 nest spots on landmarks across the park (see [[Raid Mode]]); a "Move nest here" prompt on free spots moves the nest, its trophies, shields and lock, with a 60 s cooldown. Income is multiplied by the spot's Config.NestSpots value. Loot banks only in a nest belonging to one of its carriers. Fresh loot from the park pays every carrier as before, then a trophy copy is left on the nest and the park copy respawns. Trophies earn their owner Income (Config.Loot) x Config.Raid.IncomeUnit x the spot multiplier x the rarity multiplier per second, while resting on the nest; that total is the Nest Value shown on the sign. Any other bird can lift a trophy with the normal Lift rules; carried into the raider's nest it becomes theirs, with no instant payout (that would let friends farm by passing trophies back and forth). A nest is shielded for 60 s after its owner joins and 20 s after each successful raid. The owner gets a toast plus an on-screen arrow when a trophy is lifted. (Match branch: the nest-only swat is gone; any bird can peck anywhere, with a longer reach near their own nest. See "How combat works".) When an owner leaves, their trophies are saved and then removed with their nest (see "How saving works").
 
 An owner who lifts their own trophy can carry it back: once it has been more than NestRadius from the nest, bringing it back puts it in a free slot (its old slot if no lower one is free), with no payout, shield or revenge mark. In the air it is normal cargo that others can knock loose and steal.
 
@@ -190,6 +196,16 @@ Design: [[Match Mode Design]]. MatchService runs a loop: match of `Config.Match.
 - **Minimap:** MatchClient, top right (clear of the phone thumbstick and jump button; Roblox's player list is hidden so it does not cover it), a CanvasGroup with a round corner so blips clip to the circle. Up is the camera's look direction. Blips: your nest (⌂), owned nests in `NestColors[NestIndex]`, the leader (👑), loose rares (★), and your trophies more than NestRadius from your nest (!). Things beyond `MinimapRange` are pinned to the rim.
 - **Test aid:** MatchService.endNow() ends the current match early (only from code running in the server's own scripts).
 
+## How combat works (experiment/match branch)
+
+Design: [[Match Mode Design]] section 11. All numbers in `Config.Combat`.
+
+- **Peck:** FlightClient binds R, gamepad R1 and an on-screen Peck button (ContextActionService) to one action. It checks `PeckReadyAt` and dizziness locally, fires Peck, leans the bird back for `WindupSeconds`, then dashes it forward at `DashSpeed` for `DashSeconds` (starting flight if it was on the ground). CombatService.peck checks the cooldown and dizziness again, sets `PeckReadyAt`, adds a white Highlight to the pecker for the wind-up (everyone sees the flash), and resolves after wind-up + dash on the server's view of positions.
+- **Hit:** every other bird within `HitRange` (or `DefenderRange` while the pecker is within `DefenderRadius` of their own nest) of the beak (`BeakOffset` in front of the root, on the level) and not inside their nest's join shield. CargoService.snatch force-drops the victim's loot with `DizzySeconds` (never a Grip roll) and runs the normal grab for the pecker if their claws are free; a victim carrying nothing gets knockback only. Knockback is the Swatted remote with `KnockbackScale`. A miss shows "whiff" over the pecker.
+- **Feed:** Main's `feed(text)` fires the Feed remote; MatchClient keeps at most `FeedLines` lines under the leaderboard, each fading after `FeedSeconds`. Sources: Main (nest raids, rare banks via OnBanked's rarity), CombatService (snatches, rolls, shutdowns), MatchService (crown changes, which replaced the old "takes the lead" toast).
+- **Streaks:** CombatService.onBanked (from OnBanked in Main, after the payout) keeps each bird's bank times; `StreakBanks` inside `StreakWindowSeconds` sets `OnRoll`, a RollGlow Highlight (put back after respawns) and a feed line. While on a roll each fresh-loot bank pays `RollBonus` of its payout on top. A peck hit or a human swat (CombatService.onSwatted from Main) clears the count and the roll. Hitting a bird on a roll pays the pecker `ShutdownBonus`. Trophy raids do not count as banks. Streaks reset at match start.
+- **Leader bounty:** MatchService.leader() is the crown holder. A peck hit on them pays `LeaderPeckBounty`; a trophy from their nest banked by a raider pays `LeaderRaidBonus` of its Value (rounded) on top, checked at the moment it is banked. All bonuses are Crumbs, so they count toward the score.
+
 ## How saving works (experiment/raid branch)
 
 **Match branch:** DataService loads and saves only XP; there is no periodic snapshot (XP is written when earned) and SnapshotSeconds is gone. Old profiles may still hold PeakNestValue; nothing reads it. The saved Crumbs, Stats and Trophies fields stay in each profile untouched; nothing reads or writes them. TestStartTrophies is unused. The rest of this section describes the raid branch.
@@ -207,7 +223,7 @@ DataService uses **ProfileStore 1.0.3** by loleris (MadStudioRoblox), Apache 2.0
 
 ## How stats work (experiment/raid branch)
 
-StatService keeps each stat's level in a player attribute. Every stat starts at level 1; the next level costs `BaseCost * 1.35^(level - 1)` Crumbs, rounded (Config.Stats). Effects: Lift +1 per level (also written to the `Lift` attribute that cargo reads), Speed +3% cruise and dive speed, Stamina +8 max stamina, Grip +5% chance per level above 1 that a human's swat does not knock the loot loose. Speed and Stamina are applied by FlightClient. Grip is rolled in CargoService.forceDrop only when the caller passes gripApplies (the human swat in Main); a nest owner's swat and a plain drop never roll. The Upgrades button (U) opens a panel with each stat's level, effect and next cost; usable anywhere.
+StatService keeps each stat's level in a player attribute. Every stat starts at level 1; the next level costs `BaseCost * 1.35^(level - 1)` Crumbs, rounded (Config.Stats). Effects: Lift +1 per level (also written to the `Lift` attribute that cargo reads), Speed +3% cruise and dive speed, Stamina +8 max stamina, Grip +5% chance per level above 1 that a human's swat does not knock the loot loose. Speed and Stamina are applied by FlightClient. Grip is rolled in CargoService.forceDrop only when the caller passes gripApplies (the human swat in Main); a peck and a plain drop never roll. The Upgrades button (U) opens a panel with each stat's level, effect and next cost; usable anywhere.
 
 ## How raid fairness works (experiment/match branch)
 
