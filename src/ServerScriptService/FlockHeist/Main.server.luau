@@ -25,6 +25,7 @@ local MatchService = require(script.Parent:WaitForChild("MatchService"))
 local CombatService = require(script.Parent:WaitForChild("CombatService"))
 local MatchTimeline = require(script.Parent:WaitForChild("MatchTimeline"))
 local WorldEvents = require(script.Parent:WaitForChild("WorldEvents"))
+local PestControl = require(script.Parent:WaitForChild("PestControl"))
 
 -- Remotes ------------------------------------------------------------------
 
@@ -257,11 +258,25 @@ WorldEvents.init({
 	Announce = feed,
 })
 
+PestControl.init({
+	Layout = layout,
+	Leader = MatchService.leader,
+	NestOf = NestService.nestOf,
+	FlingTrophy = CargoService.flingTrophy,
+	SetLockOff = NestService.setLockOff,
+	AddTarget = CombatService.addTarget,
+	RemoveTarget = CombatService.removeTarget,
+	Announce = feed,
+	Notify = notify,
+})
+
 MatchTimeline.init({
 	SpawnRare = RareService.spawnNow,
 	StartWorldEvent = WorldEvents.start,
+	StartPestControl = PestControl.start,
 	StopAll = function()
 		WorldEvents.stop()
+		PestControl.stop()
 	end,
 })
 

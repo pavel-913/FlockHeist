@@ -329,6 +329,16 @@ Config.Timeline = {
 	Rainstorm = {
 		Seconds = 45, -- every human shelters this long; their food is unguarded
 	},
+	PestControl = {
+		Seconds = 45, -- how long the exterminator works on the leader's nest
+		FlingEverySeconds = 8, -- one of the leader's trophies thrown to the ground this often
+		FlingDistance = 14, -- it lands up to this far from the foot of the nest (studs)
+		FlingFlightSeconds = 1.4,
+		FlingArcHeight = 12, -- studs the arc rises above a straight line
+		StunSeconds = 4, -- a peck stuns him this long: no flings
+		VanDriveSeconds = 4, -- the van drives in from the park edge
+		VanFrom = 70, -- studs out from the nest, toward the park edge, where the van starts
+	},
 }
 
 -- Order Up: a server-wide order for one loot type, paying extra.

@@ -36,6 +36,8 @@ local byPlayer: { [Player]: any } = {}
 local lastMove: { [Player]: number } = {}
 local lockReadyAt: { [Player]: number } = {}
 local revenge: { [Player]: { [Player]: number } } = {} -- [victim][raider] = until when the raider is marked
+local lockOff: { [Player]: string } = {} -- [player] = why their lock is off (Pest Control)
+local allLocksOff: string? = nil -- why every lock is off (Golden Hour)
 
 local api = {
 	Notify = function(_player: Player, _text: string) end,
@@ -111,6 +113,7 @@ local function setOwner(nest, player: Player?)
 	nest.IncomeCarry = 0
 	nest.Part:SetAttribute("OwnerId", if player then player.UserId else nil) -- for the minimap
 	if player then
+		player:SetAttribute("LockOff", (allLocksOff or lockOff[player]) ~= nil or nil) -- joining during Golden Hour
 		byPlayer[player] = nest
 	end
 	updateSign(nest, os.clock())
@@ -257,6 +260,7 @@ local function release(player: Player)
 	lastMove[player] = nil
 	lockReadyAt[player] = nil
 	revenge[player] = nil
+	lockOff[player] = nil
 	if not nest then
 		return
 	end
@@ -287,6 +291,28 @@ function NestService.resetForMatch()
 	for _, player in Players:GetPlayers() do
 		player:SetAttribute("LockedUntil", nil)
 		player:SetAttribute("LockReadyAt", nil)
+	end
+end
+
+-- Turns locks off (Pest Control: one player; Golden Hour: `player` nil = everyone) or back on.
+-- Turning off ends any lock in place now. `reason` is the toast for anyone who presses Lock meanwhile;
+-- the HUD shows "LOCK OFF" from the LockOff attribute.
+function NestService.setLockOff(player: Player?, reason: string?)
+	if player then
+		lockOff[player] = reason
+	else
+		allLocksOff = reason
+	end
+	for _, nest in nests do
+		local owner = nest.Owner
+		if owner and (player == nil or owner == player) then
+			if allLocksOff or lockOff[owner] then
+				nest.LockedUntil = 0
+				owner:SetAttribute("LockedUntil", nil)
+			end
+			owner:SetAttribute("LockOff", (allLocksOff or lockOff[owner]) ~= nil or nil)
+			updateSign(nest, os.clock())
+		end
 	end
 end
 
@@ -373,6 +399,11 @@ end
 function NestService.lock(player: Player)
 	local nest = byPlayer[player]
 	if not nest then
+		return
+	end
+	local off = allLocksOff or lockOff[player]
+	if off then
+		api.Notify(player, off)
 		return
 	end
 	local tuning = Config.Lock

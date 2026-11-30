@@ -30,6 +30,7 @@ local readyAt: { [Player]: number } = {} -- os.clock() when each bird may peck a
 local bankTimes: { [Player]: { number } } = {} -- os.clock() of each recent bank, for streaks
 local onRoll: { [Player]: boolean } = {}
 local bountyPaidAt: { [Player]: { [number]: number } } = {} -- [pecker][victim UserId] = os.clock() of the last bounty paid
+local targets: { [BasePart]: (Player) -> () } = {} -- NPCs a peck can hit (the exterminator)
 
 local api = {
 	NestOf = function(_player: Player)
@@ -209,6 +210,13 @@ local function resolve(pecker: Player)
 			hit(pecker, other, root.Position)
 		end
 	end
+	for part, onHit in targets do
+		if part.Parent and (part.Position - beak).Magnitude <= reach then
+			any = true
+			Sfx.play("SwatHit", part)
+			onHit(pecker)
+		end
+	end
 	if not any then
 		Sfx.play("SwatMiss", root)
 		bubble(pecker.Character and pecker.Character:FindFirstChild("Head"), "whiff", Color3.fromRGB(220, 220, 220), Config.Combat.WhiffSeconds)
@@ -293,6 +301,15 @@ function CombatService.onRaided(victim: Player, thieves: { Player }, value: numb
 			api.Notify(thief, string.format("Raided the leader! Bounty +%d Crumbs", bonus))
 		end
 	end
+end
+
+-- An NPC birds can peck (Pest Control's exterminator). `onHit(pecker)` runs on every peck that reaches it.
+function CombatService.addTarget(part: BasePart, onHit: (Player) -> ())
+	targets[part] = onHit
+end
+
+function CombatService.removeTarget(part: BasePart)
+	targets[part] = nil
 end
 
 -- A human swatted this bird: the streak breaks (no shutdown bonus; humans don't collect).

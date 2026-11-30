@@ -322,7 +322,10 @@ local function updateHud()
 	-- Lock button state.
 	local lockedFor = (player:GetAttribute("LockedUntil") or 0) - now
 	local readyIn = (player:GetAttribute("LockReadyAt") or 0) - now
-	if lockedFor > 0 then
+	if player:GetAttribute("LockOff") then
+		lockButton.Text = "LOCK OFF" -- Pest Control or Golden Hour
+		lockButton.TextColor3 = Color3.fromRGB(150, 150, 150)
+	elseif lockedFor > 0 then
 		lockButton.Text = string.format("LOCKED %ds", math.ceil(lockedFor))
 		lockButton.TextColor3 = Color3.fromRGB(255, 200, 90)
 	elseif readyIn > 0 then
