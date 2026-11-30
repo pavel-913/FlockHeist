@@ -31,6 +31,7 @@ local joinedThisMatch: { [number]: boolean } = {} -- UserIds that already had th
 
 local api = {
 	ResetWorld = function() end, -- empty every nest, send loot home
+	OnMatchStart = function() end, -- start the match arc (MatchTimeline)
 	OnMatchEnd = function() end, -- clear what must not last into the break (rare spawns)
 	ResetStats = function(_player: Player) end, -- stat levels back to 1
 	NestOf = function(_player: Player)
@@ -182,6 +183,7 @@ local function startMatch()
 	sharedFolder:SetAttribute("MatchEndsAt", Workspace:GetServerTimeNow() + Config.Match.LengthSeconds)
 	sharedFolder:SetAttribute("MatchState", "Running")
 	running = true
+	api.OnMatchStart()
 	local length = Config.Match.LengthSeconds
 	api.NotifyAll(string.format("New match! Earn the most Crumbs in %d:%02d.", length // 60, length % 60))
 end

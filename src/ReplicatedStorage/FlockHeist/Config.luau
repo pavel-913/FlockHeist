@@ -95,6 +95,7 @@ Config.Shouts = {
 	Miss = { "Huh?", "Where'd it go?", "Slippery bird!", "Whoa, fast!", "Missed!" },
 	GiveUp = { "Fine, keep it...", "Ugh, birds!", "Next time, bird!", "I need a nap.", "Too fast for me!" },
 	Robbed = { "MY LUNCH!", "HEY!", "NOT AGAIN!", "That was mine!", "Rude!" },
+	Rain = { "It's pouring!", "Run for cover!", "My hair!", "Rain, rain, go away!", "Not my shoes!" },
 }
 
 -- Free Creator Store sounds. Volume is kept low; these play a lot.
@@ -205,8 +206,7 @@ Config.Lock = {
 
 -- Announced rare spawns (raid experiment): one-off Golden or Rainbow loot at a random food spot.
 Config.Rare = {
-	MinIntervalSeconds = 120, -- a rare spawns every 120 to 180 seconds (only during a match)
-	MaxIntervalSeconds = 180,
+	-- When rares spawn is Config.Timeline: one at RareAt, then every GoldenHour.RareEverySeconds.
 	GoldenChance = 0.8, -- the rest are Rainbow
 	ArrowSeconds = 15, -- everyone's HUD points at a new rare this long
 	BeamHeight = 60, -- the light beam above a rare item (studs)
@@ -310,6 +310,27 @@ Config.Combat = {
 	BountyPairCooldown = 90, -- shutdown and leader bounties pay once per pecker-victim pair this often; the peck still works
 }
 
+-- The match arc (match experiment): events at fixed match times, run by MatchTimeline.
+-- Times are seconds from the match start. Nothing runs in the intermission.
+Config.Timeline = {
+	RareAt = 120, -- the first announced rare spawn
+	WorldEventAt = 240, -- Bread Lady or Rainstorm, picked at random
+	PestControlAt = 360, -- targets the leader's nest
+	GoldenHourAt = 480, -- until the end of the match
+	CountdownSeconds = 10, -- the final countdown starts this long before the end (9:50)
+	ForceWorldEvent = nil, -- testing aid: "BreadLady" or "Rainstorm" always; nil picks one at random. Keep nil
+
+	BreadLady = {
+		Pieces = 15, -- bread pieces she scatters
+		Seconds = 30, -- over this long, walking across the park (path in Greybox)
+		GoldenChance = 0.2, -- 1 in 5 pieces is Golden
+		Scatter = 5, -- pieces land up to this far from her (studs)
+	},
+	Rainstorm = {
+		Seconds = 45, -- every human shelters this long; their food is unguarded
+	},
+}
+
 -- Order Up: a server-wide order for one loot type, paying extra.
 Config.Order = {
 	IntervalSeconds = 60, -- a new order every minute; it lasts until the next
@@ -382,6 +403,16 @@ Config.Loot = {
 		Size = Vector3.new(2.4, 1.6, 1.6),
 		Color = Color3.fromRGB(70, 160, 230),
 		Quirk = "Fizz",
+	},
+	{
+		Id = "Bread",
+		Name = "Bread piece",
+		Weight = 1,
+		Income = 0.5,
+		Value = 3,
+		Size = Vector3.new(1.6, 0.5, 1.2),
+		Color = Color3.fromRGB(222, 184, 135),
+		-- Only the Bread Lady drops it (Config.Timeline.BreadLady); never a fixed food spot.
 	},
 	{
 		Id = "Cake",

@@ -1,10 +1,10 @@
 --!nonstrict
 -- RareService (raid experiment): announced rare spawns.
 --
--- Every MinIntervalSeconds to MaxIntervalSeconds a one-off Golden or Rainbow copy of a food spot's
+-- When MatchTimeline says so (Config.Timeline), a one-off Golden or Rainbow copy of a food spot's
 -- loot appears beside it, with a server-wide announcement and an arrow on everyone's HUD.
 -- The rarity multiplies the payout when banked and the income as a trophy, and it stays with the
--- trophy through raids. CargoService owns the cargo; this module only times and announces spawns.
+-- trophy through raids. CargoService owns the cargo; this module picks the spot and announces it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -26,7 +26,9 @@ local function rollRarity(): string
 end
 
 -- Spawns one rare now and announces it. Returns where it appeared.
-function RareService.spawnNow(spawns)
+local spawns = {}
+
+function RareService.spawnNow()
 	local spots = {}
 	for _, entry in spawns do
 		if entry.Place then -- only fixed food spots, not snackers' hands
@@ -49,16 +51,7 @@ function RareService.init(options)
 	for key in api do
 		api[key] = options[key] or api[key]
 	end
-	local spawns = options.Layout.LootSpawns
-	task.spawn(function()
-		while true do
-			local tuning = Config.Rare
-			task.wait(tuning.MinIntervalSeconds + math.random() * (tuning.MaxIntervalSeconds - tuning.MinIntervalSeconds))
-			if sharedFolder:GetAttribute("MatchState") == "Running" then -- none between matches
-				RareService.spawnNow(spawns)
-			end
-		end
-	end)
+	spawns = options.Layout.LootSpawns
 end
 
 return RareService

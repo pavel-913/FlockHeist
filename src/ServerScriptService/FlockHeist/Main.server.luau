@@ -23,6 +23,7 @@ local StatService = require(script.Parent:WaitForChild("StatService"))
 local RaidFairness = require(script.Parent:WaitForChild("RaidFairness"))
 local MatchService = require(script.Parent:WaitForChild("MatchService"))
 local CombatService = require(script.Parent:WaitForChild("CombatService"))
+local MatchTimeline = require(script.Parent:WaitForChild("MatchTimeline"))
 
 -- Remotes ------------------------------------------------------------------
 
@@ -248,6 +249,10 @@ StatService.init({
 	Notify = notify,
 })
 
+MatchTimeline.init({
+	SpawnRare = RareService.spawnNow,
+})
+
 MatchService.init({
 	ResetWorld = function()
 		CargoService.resetForMatch() -- before the nests, so no trophy is left on a cleared slot
@@ -255,7 +260,11 @@ MatchService.init({
 		RaidFairness.resetForMatch()
 		CombatService.resetForMatch()
 	end,
-	OnMatchEnd = CargoService.removeRares,
+	OnMatchStart = MatchTimeline.start,
+	OnMatchEnd = function()
+		MatchTimeline.stop() -- ends running events, cancels waiting ones
+		CargoService.removeRares()
+	end,
 	ResetStats = function(player: Player)
 		StatService.setLevels(player, {})
 	end,
