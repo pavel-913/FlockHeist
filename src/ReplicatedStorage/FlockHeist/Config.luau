@@ -164,7 +164,7 @@ Config.Quirks = {
 -- Raid mode (experiment): every player has a nest, banked loot stays as a trophy that earns,
 -- and other birds can steal trophies.
 Config.Raid = {
-	IncomePerWeightPerSecond = 0.2, -- Crumbs per second for each point of Weight on display
+	IncomeUnit = 0.2, -- Crumbs per second for each point of loot Income on display (fry Income 1 = 0.2/s at x1)
 	IncomeTickSeconds = 1, -- how often income is paid
 	NestRadius = 10, -- loot inside this distance of your nest's centre is banked there
 	TrophyRingRadius = 3, -- trophies sit in a ring this wide on the nest
@@ -208,12 +208,12 @@ Config.Rare = {
 	Kinds = {
 		Golden = {
 			Label = "GOLDEN",
-			Multiplier = 3, -- x3 Value when banked and x3 income as a trophy
+			Multiplier = 1.5, -- x1.5 Value when banked and x1.5 income as a trophy
 			Color = Color3.fromRGB(255, 200, 40),
 		},
 		Rainbow = {
 			Label = "RAINBOW",
-			Multiplier = 6,
+			Multiplier = 2, -- x2 Value and income
 			Color = Color3.fromRGB(255, 120, 220),
 		},
 	},
@@ -271,11 +271,13 @@ Config.Feel = {
 }
 
 -- Loot table. Value is paid IN FULL to every carrier, never split.
+-- Income is what the item earns as a trophy (fry = 1), times Raid.IncomeUnit; it is not tied to Weight.
 Config.Loot = {
 	{
 		Id = "Fry",
 		Name = "French fry",
 		Weight = 1,
+		Income = 1,
 		Value = 5,
 		Size = Vector3.new(0.7, 0.7, 2.4),
 		Color = Color3.fromRGB(245, 205, 70),
@@ -284,6 +286,7 @@ Config.Loot = {
 		Id = "HotDog",
 		Name = "Hot dog",
 		Weight = 3,
+		Income = 2,
 		Value = 20,
 		Size = Vector3.new(1.2, 1.2, 3.6),
 		Color = Color3.fromRGB(205, 110, 70),
@@ -292,6 +295,7 @@ Config.Loot = {
 		Id = "Pizza",
 		Name = "Whole pizza",
 		Weight = 6,
+		Income = 4,
 		Value = 70,
 		Size = Vector3.new(6, 0.6, 6),
 		Color = Color3.fromRGB(235, 150, 60),
@@ -301,6 +305,7 @@ Config.Loot = {
 		Id = "Soda",
 		Name = "Soda six-pack",
 		Weight = 2,
+		Income = 1.5,
 		Value = 15,
 		Size = Vector3.new(2.4, 1.6, 1.6),
 		Color = Color3.fromRGB(70, 160, 230),
@@ -310,6 +315,7 @@ Config.Loot = {
 		Id = "Cake",
 		Name = "Wedding cake",
 		Weight = 40,
+		Income = 8,
 		Value = 600,
 		Size = Vector3.new(7, 9, 7),
 		Color = Color3.fromRGB(250, 240, 245),

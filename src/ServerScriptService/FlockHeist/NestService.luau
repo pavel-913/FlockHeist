@@ -3,7 +3,7 @@
 --
 --   Assign    a joining player gets a random free spot, with their name on its sign.
 --   Move      any free spot has a "Move nest here" prompt; your trophies and shield move with you.
---   Income    every resting trophy earns its owner Crumbs per second, by Weight, times the spot's
+--   Income    every resting trophy earns its owner Crumbs per second, by its Income, times the spot's
 --             multiplier (safe high spots earn less, exposed spots near food earn more).
 --   Protect   a nest is safe for a while after its owner joins and after each successful raid.
 --   Lock      the owner's Lock button seals the nest (Config.Lock), even loose trophies, then recharges.
@@ -39,7 +39,7 @@ local revenge: { [Player]: { [Player]: number } } = {} -- [victim][raider] = unt
 
 local api = {
 	Notify = function(_player: Player, _text: string) end,
-	TrophyWeight = function(_nest): number
+	TrophyIncome = function(_nest): number
 		return 0
 	end,
 	RemoveTrophies = function(_nest) end,
@@ -81,7 +81,7 @@ local function updateSign(nest, now: number)
 		nest.Sign.TextColor3 = Color3.fromRGB(200, 200, 200)
 		return
 	end
-	local rate = api.TrophyWeight(nest) * Config.Raid.IncomePerWeightPerSecond * nest.Multiplier
+	local rate = api.TrophyIncome(nest) * Config.Raid.IncomeUnit * nest.Multiplier
 	local text = string.format(
 		"%s: %s's nest\n+%.1f Crumbs/s (x%.3g)",
 		nest.Name,
@@ -495,7 +495,7 @@ function NestService.init(options)
 		for _, nest in nests do
 			local owner = nest.Owner
 			if owner then
-				nest.IncomeCarry += api.TrophyWeight(nest) * tuning.IncomePerWeightPerSecond * nest.Multiplier * elapsed
+				nest.IncomeCarry += api.TrophyIncome(nest) * tuning.IncomeUnit * nest.Multiplier * elapsed
 				local whole = math.floor(nest.IncomeCarry)
 				if whole > 0 then
 					nest.IncomeCarry -= whole

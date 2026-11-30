@@ -278,7 +278,7 @@ local function bank(cargo, nest)
 	local carriers = table.clone(cargo.Carriers)
 	-- Quirks can lower the payout (fallen slices, a squashed cake); an order can multiply it.
 	local multiplier = payoutMultiplier(def.Id, carriers)
-	local value = CargoQuirks.payout(cargo) * multiplier * rarityMultiplier(cargo)
+	local value = math.floor(CargoQuirks.payout(cargo) * multiplier * rarityMultiplier(cargo) + 0.5) -- x1.5 can leave a half
 	local bonus = if multiplier > 1 then string.format(" (Order Up x%d!)", multiplier) else ""
 	for _, player in carriers do
 		local stats = player:FindFirstChild("leaderstats")
@@ -697,15 +697,15 @@ local function restingOn(cargo, nest): boolean
 		and not cargo.Thief
 end
 
--- Total Weight of the trophies sitting on a nest: what its income is paid on.
-function CargoService.trophyWeight(nest): number
-	local weight = 0
+-- Total Income of the trophies sitting on a nest (rarity included): what its income is paid on.
+function CargoService.trophyIncome(nest): number
+	local income = 0
 	for _, cargo in cargos do
 		if restingOn(cargo, nest) then
-			weight += cargo.Def.Weight * rarityMultiplier(cargo) -- a golden trophy earns like three
+			income += cargo.Def.Income * rarityMultiplier(cargo)
 		end
 	end
-	return weight
+	return income
 end
 
 -- A one-off rare copy of a food spot's loot, placed beside the normal one. Returns where it is.

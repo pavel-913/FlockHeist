@@ -157,7 +157,7 @@ CargoService.init({
 NestService.init({
 	Layout = layout,
 	Notify = notify,
-	TrophyWeight = CargoService.trophyWeight,
+	TrophyIncome = CargoService.trophyIncome,
 	RemoveTrophies = CargoService.removeTrophies,
 	CarriesTrophyOf = CargoService.carriesTrophyOf,
 	MoveTrophies = CargoService.moveNestTrophies,
