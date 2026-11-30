@@ -297,6 +297,12 @@ Config.Combat = {
 	FeedLines = 4, -- the oldest line goes when a fifth arrives
 	FeedSeconds = 6, -- each line fades out after this long
 	FeedFadeSeconds = 0.5,
+
+	-- Streaks: bank StreakBanks times within StreakWindowSeconds without being pecked or swatted.
+	StreakBanks = 3,
+	StreakWindowSeconds = 60,
+	RollBonus = 0.1, -- "On a roll": +10% Crumbs on every bank (rounded), until pecked or swatted
+	ShutdownBonus = 50, -- Crumbs for pecking a bird that is on a roll (counts toward score)
 }
 
 -- Order Up: a server-wide order for one loot type, paying extra.

@@ -8,6 +8,8 @@
 --          back a little; the pecker grabs the loot at once if their claws are free. A bird carrying
 --          nothing is only knocked back. A bird inside their join shield is never hit.
 --   Miss   "whiff" over the pecker's head.
+--   Streak StreakBanks banks inside StreakWindowSeconds, unbroken by a peck or a human swat: "On a roll"
+--          (OnRoll attribute, a glow, +RollBonus on each bank). Pecking a bird on a roll pays ShutdownBonus.
 -- All numbers in Config.Combat. The client mirrors the cooldown from the PeckReadyAt attribute.
 
 local Players = game:GetService("Players")
@@ -21,6 +23,8 @@ local Sfx = require(sharedFolder:WaitForChild("Sfx"))
 local CombatService = {}
 
 local readyAt: { [Player]: number } = {} -- os.clock() when each bird may peck again
+local bankTimes: { [Player]: { number } } = {} -- os.clock() of each recent bank, for streaks
+local onRoll: { [Player]: boolean } = {}
 
 local api = {
 	NestOf = function(_player: Player)
@@ -90,8 +94,51 @@ local function beakOf(root: BasePart): Vector3
 	return root.Position + flat * Config.Combat.BeakOffset
 end
 
+local function addCrumbs(player: Player, amount: number)
+	local stats = player:FindFirstChild("leaderstats")
+	local crumbs = stats and stats:FindFirstChild("Crumbs")
+	if crumbs then
+		crumbs.Value += amount
+	end
+end
+
+-- Streaks ------------------------------------------------------------------
+
+-- The "On a roll" glow: a Highlight on the character, put back after a respawn.
+local function setGlow(player: Player, on: boolean)
+	local character = player.Character
+	local glow = character and character:FindFirstChild("RollGlow")
+	if on and character and not glow then
+		glow = Instance.new("Highlight")
+		glow.Name = "RollGlow"
+		glow.FillColor = Color3.fromRGB(255, 170, 40)
+		glow.FillTransparency = 0.7
+		glow.OutlineColor = Color3.fromRGB(255, 220, 90)
+		glow.Parent = character
+	elseif not on and glow then
+		glow:Destroy()
+	end
+end
+
+-- Pecked or swatted: the bank count starts again and any roll ends. Returns true if a roll ended.
+local function breakStreak(player: Player): boolean
+	bankTimes[player] = nil
+	if not onRoll[player] then
+		return false
+	end
+	onRoll[player] = nil
+	player:SetAttribute("OnRoll", nil)
+	setGlow(player, false)
+	return true
+end
+
 local function hit(pecker: Player, victim: Player, from: Vector3)
 	local tuning = Config.Combat
+	if breakStreak(victim) then
+		addCrumbs(pecker, tuning.ShutdownBonus)
+		api.Notify(pecker, string.format("SHUTDOWN! %s's roll is over. +%d Crumbs", victim.DisplayName, tuning.ShutdownBonus))
+		api.Feed(string.format("%s shut down %s's roll! +%d", pecker.DisplayName, victim.DisplayName, tuning.ShutdownBonus))
+	end
 	local victimRoot = getRoot(victim)
 	local loot, grabbed = api.Snatch(victim, pecker, tuning.DizzySeconds)
 	api.Knockback(victim, from, tuning.KnockbackScale)
@@ -164,12 +211,67 @@ function CombatService.peck(pecker: Player)
 	end)
 end
 
+-- Fresh loot banked, paying `value` to each carrier. A bird on a roll gets RollBonus on top;
+-- StreakBanks banks inside StreakWindowSeconds start a roll.
+function CombatService.onBanked(carriers: { Player }, value: number)
+	local tuning = Config.Combat
+	local now = os.clock()
+	for _, player in carriers do
+		if onRoll[player] then
+			local bonus = math.floor(value * tuning.RollBonus + 0.5)
+			if bonus > 0 then
+				addCrumbs(player, bonus)
+				api.Notify(player, string.format("On a roll! +%d bonus Crumbs", bonus))
+			end
+		else
+			local times = bankTimes[player] or {}
+			bankTimes[player] = times
+			table.insert(times, now)
+			while times[1] and now - times[1] > tuning.StreakWindowSeconds do
+				table.remove(times, 1)
+			end
+			if #times >= tuning.StreakBanks then
+				onRoll[player] = true
+				player:SetAttribute("OnRoll", true)
+				setGlow(player, true)
+				api.Notify(player, string.format("ON A ROLL! +%d%% Crumbs on every bank until you are pecked or swatted.", tuning.RollBonus * 100))
+				api.Feed(string.format("%s is on a roll!", player.DisplayName))
+			end
+		end
+	end
+end
+
+-- A human swatted this bird: the streak breaks (no shutdown bonus; humans don't collect).
+function CombatService.onSwatted(player: Player)
+	breakStreak(player)
+end
+
+-- A new match: nobody is on a roll.
+function CombatService.resetForMatch()
+	for _, player in Players:GetPlayers() do
+		breakStreak(player)
+	end
+end
+
 function CombatService.init(options)
 	for key in api do
 		api[key] = options[key] or api[key]
 	end
+	local function track(player: Player)
+		player.CharacterAdded:Connect(function()
+			task.defer(function()
+				setGlow(player, onRoll[player] == true)
+			end)
+		end)
+	end
+	Players.PlayerAdded:Connect(track)
+	for _, player in Players:GetPlayers() do
+		track(player)
+	end
 	Players.PlayerRemoving:Connect(function(player)
 		readyAt[player] = nil
+		bankTimes[player] = nil
+		onRoll[player] = nil
 	end)
 end
 

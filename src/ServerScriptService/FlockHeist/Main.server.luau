@@ -165,6 +165,7 @@ CargoService.init({
 			feed(string.format("%s banked a %s %s!", carriers[1].DisplayName, Config.Rare.Kinds[rarity].Label, def.Name))
 		end
 		MatchService.onBanked(carriers)
+		CombatService.onBanked(carriers, value) -- after the payout, so a roll started now pays from the next bank
 	end,
 	OnRobbed = function(guardId: string, player: Player)
 		HumanService.onRobbed(guardId, player)
@@ -247,6 +248,7 @@ MatchService.init({
 		CargoService.resetForMatch() -- before the nests, so no trophy is left on a cleared slot
 		NestService.resetForMatch()
 		RaidFairness.resetForMatch()
+		CombatService.resetForMatch()
 	end,
 	OnMatchEnd = CargoService.removeRares,
 	ResetStats = function(player: Player)
@@ -281,6 +283,7 @@ HumanService.init({
 	Swat = function(player: Player, human)
 		local dropped = CargoService.forceDrop(player, Config.Human.DizzySeconds, true) -- Grip applies to human swats only
 		local scattered = StatService.scatterPigeon(player) -- a human swat scatters one recruited pigeon
+		CombatService.onSwatted(player) -- and breaks any streak
 		swattedRemote:FireClient(player, human.Body.Position)
 		local character = player.Character
 		Sfx.play("Dizzy", character and character:FindFirstChild("HumanoidRootPart"))
