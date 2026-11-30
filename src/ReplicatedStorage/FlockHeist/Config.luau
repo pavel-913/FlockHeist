@@ -172,11 +172,6 @@ Config.Raid = {
 	TrophiesPerRing = 6, -- after this many, the next ring stacks higher
 	JoinProtectSeconds = 60, -- a nest is safe this long after its owner joins
 	RaidProtectSeconds = 20, -- and this long after each successful raid on it
-	SwatRange = 8, -- the owner can swat an intruder this close
-	SwatWindupSeconds = 0.4, -- same tell as the humans: miss if the intruder gets out of range
-	SwatCooldown = 1.5,
-	DizzySeconds = 2, -- a swatted intruder cannot flap this long
-	GuardRadius = 25, -- an "intruder" is a non-owner this close to the nest, or carrying its trophy
 	AlertSeconds = 5, -- how long the raid arrow points at your nest
 	AlertCooldown = 8, -- at most one raid alert per nest this often
 	MoveCooldown = 60, -- seconds between "Move nest here" uses (the first move is free)
@@ -281,6 +276,22 @@ Config.Match = {
 		Color3.fromRGB(60, 210, 210),
 		Color3.fromRGB(240, 120, 190),
 	},
+}
+
+-- Combat (match experiment): the peck, bird against bird. R or the Peck button, anywhere.
+Config.Combat = {
+	WindupSeconds = 0.25, -- the bird leans back and flashes; get out of range to dodge
+	WindupLeanDegrees = 25, -- how far it leans back during the wind-up
+	DashSpeed = 70, -- studs/s, a short dash forward after the wind-up
+	DashSeconds = 0.15,
+	BeakOffset = 2, -- studs in front of the root: where the beak is
+	HitRange = 7, -- birds this close to the beak at the end of the dash are hit
+	DefenderRange = 8, -- the reach instead, while the pecker is near their own nest (the old nest swat's range)
+	DefenderRadius = 25, -- "near your own nest" (the old swat's guard radius)
+	CooldownSeconds = 4,
+	DizzySeconds = 1, -- a bird that was carrying loot is dizzy this long
+	KnockbackScale = 0.4, -- a peck's knockback, as a share of Config.Knockback (a human swat)
+	WhiffSeconds = 0.6, -- how long "whiff" shows after a miss
 }
 
 -- Order Up: a server-wide order for one loot type, paying extra.

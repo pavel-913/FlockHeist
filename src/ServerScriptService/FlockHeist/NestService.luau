@@ -10,7 +10,7 @@
 --   Revenge   whoever raids your nest is marked for you (Config.Revenge): stealing back from them
 --             pays a bonus and ignores their post-raid shield.
 --   Alert     the owner gets a toast and an arrow when someone lifts a trophy off their nest.
---   Defend    the owner can swat an intruder near them: wind-up, then knock loose and dizzy.
+--   Defend    the owner pecks raiders (CombatService) with a longer reach near their nest.
 --
 -- Trophies themselves are cargo records owned by CargoService; this module only keeps
 -- the nests, their slots and their timers.
@@ -33,7 +33,6 @@ local EMPTY_COLOR = Color3.fromRGB(120, 120, 120)
 
 local nests = {}
 local byPlayer: { [Player]: any } = {}
-local lastSwat: { [Player]: number } = {}
 local lastMove: { [Player]: number } = {}
 local lockReadyAt: { [Player]: number } = {}
 local revenge: { [Player]: { [Player]: number } } = {} -- [victim][raider] = until when the raider is marked
@@ -44,12 +43,7 @@ local api = {
 		return 0
 	end,
 	RemoveTrophies = function(_nest) end,
-	ForceDrop = function(_player: Player, _dizzySeconds: number) end,
-	Knockback = function(_player: Player, _from: Vector3) end,
 	RaidAlert = function(_player: Player, _nestPosition: Vector3) end,
-	CarriesTrophyOf = function(_player: Player, _nest): boolean
-		return false
-	end,
 	MoveTrophies = function(_from, _to) end,
 	KnockLoose = function(_nest) end,
 	RevengeMark = function(_victim: Player, _raider: Player, _seconds: number) end,
@@ -57,16 +51,6 @@ local api = {
 		return 0 -- RaidFairness: repeat-raid timers and insurance; returns the insurance paid
 	end,
 }
-
-local function getRoot(player: Player): BasePart?
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid or humanoid.Health <= 0 then
-		return nil
-	end
-	-- fwjelaa-ignore: findfirstchild-chain (returned with a type cast, not indexed; callers nil-check it)
-	return character:FindFirstChild("HumanoidRootPart") :: BasePart?
-end
 
 -- Seconds of shield left, from joining (or moving in without a nest) or from the last raid.
 local function protectedFor(nest, now: number): number
@@ -270,7 +254,6 @@ end
 local function release(player: Player)
 	local nest = byPlayer[player]
 	byPlayer[player] = nil
-	lastSwat[player] = nil
 	lastMove[player] = nil
 	lockReadyAt[player] = nil
 	revenge[player] = nil
@@ -444,67 +427,6 @@ function NestService.onRaided(nest, thieves: { Player }, value: number)
 	updateSign(nest, now)
 end
 
--- The owner pressed Swat. Picks the nearest intruder within SwatRange and winds up.
-function NestService.requestSwat(owner: Player)
-	local nest = byPlayer[owner]
-	local ownerRoot = getRoot(owner)
-	local tuning = Config.Raid
-	local now = os.clock()
-	if not nest or not ownerRoot or now - (lastSwat[owner] or -math.huge) < tuning.SwatCooldown then
-		return
-	end
-	local target, targetDistance = nil, math.huge
-	for _, player in Players:GetPlayers() do
-		local root = player ~= owner and getRoot(player)
-		if root then
-			local distance = (root.Position - ownerRoot.Position).Magnitude
-			local intruder = (root.Position - nest.Top).Magnitude <= tuning.GuardRadius or api.CarriesTrophyOf(player, nest)
-			if intruder and distance <= tuning.SwatRange and distance < targetDistance then
-				target, targetDistance = player, distance
-			end
-		end
-	end
-	if not target then
-		return
-	end
-	lastSwat[owner] = now
-
-	-- The tell: "SWAT!" over the owner's head for the wind-up.
-	local head = owner.Character and owner.Character:FindFirstChild("Head")
-	if head then
-		local bubble = Instance.new("BillboardGui")
-		bubble.Size = UDim2.fromOffset(120, 36)
-		bubble.StudsOffset = Vector3.new(0, 3, 0)
-		bubble.AlwaysOnTop = true
-		local text = Instance.new("TextLabel")
-		text.Size = UDim2.fromScale(1, 1)
-		text.BackgroundTransparency = 1
-		text.TextScaled = true
-		text.Font = Enum.Font.GothamBlack
-		text.TextColor3 = Color3.fromRGB(255, 160, 80)
-		text.TextStrokeTransparency = 0.2
-		text.Text = "SWAT!"
-		text.Parent = bubble
-		bubble.Parent = head
-		task.delay(tuning.SwatWindupSeconds, function()
-			bubble:Destroy()
-		end)
-	end
-
-	task.delay(tuning.SwatWindupSeconds, function()
-		local fromRoot = getRoot(owner)
-		local targetRoot = getRoot(target)
-		if fromRoot and targetRoot and (targetRoot.Position - fromRoot.Position).Magnitude <= tuning.SwatRange then
-			Sfx.play("SwatHit", fromRoot)
-			api.ForceDrop(target, tuning.DizzySeconds)
-			api.Knockback(target, fromRoot.Position)
-			Sfx.play("Dizzy", targetRoot)
-			api.Notify(target, string.format("%s swatted you off their nest!", owner.DisplayName))
-		elseif fromRoot then
-			Sfx.play("SwatMiss", fromRoot)
-		end
-	end)
-end
 
 function NestService.init(options)
 	local layout = options.Layout

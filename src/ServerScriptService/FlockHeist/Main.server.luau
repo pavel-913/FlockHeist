@@ -22,6 +22,7 @@ local DataService = require(script.Parent:WaitForChild("DataService"))
 local StatService = require(script.Parent:WaitForChild("StatService"))
 local RaidFairness = require(script.Parent:WaitForChild("RaidFairness"))
 local MatchService = require(script.Parent:WaitForChild("MatchService"))
+local CombatService = require(script.Parent:WaitForChild("CombatService"))
 
 -- Remotes ------------------------------------------------------------------
 
@@ -46,16 +47,16 @@ squawkRemote.Name = "Squawk" -- client -> server: distract nearby humans
 squawkRemote.Parent = remotes
 
 local swattedRemote = Instance.new("RemoteEvent")
-swattedRemote.Name = "Swatted" -- server -> client: you were swatted from this position (knockback)
+swattedRemote.Name = "Swatted" -- server -> client: you were hit from this position (knockback, times an optional scale)
 swattedRemote.Parent = remotes
 
 local joltRemote = Instance.new("RemoteEvent")
 joltRemote.Name = "Jolt" -- server -> client: a sideways push from fizzing soda
 joltRemote.Parent = remotes
 
-local nestSwatRemote = Instance.new("RemoteEvent")
-nestSwatRemote.Name = "NestSwat" -- client -> server: swat an intruder near my nest
-nestSwatRemote.Parent = remotes
+local peckRemote = Instance.new("RemoteEvent")
+peckRemote.Name = "Peck" -- client -> server: peck (R or the Peck button); the server times and judges it
+peckRemote.Parent = remotes
 
 local raidAlertRemote = Instance.new("RemoteEvent")
 raidAlertRemote.Name = "RaidAlert" -- server -> client: your nest at this position is being raided
@@ -176,27 +177,31 @@ NestService.init({
 	Notify = notify,
 	TrophyIncome = CargoService.trophyIncome,
 	RemoveTrophies = CargoService.removeTrophies,
-	CarriesTrophyOf = CargoService.carriesTrophyOf,
 	MoveTrophies = CargoService.moveNestTrophies,
 	KnockLoose = CargoService.knockLooseTrophies,
 	RevengeMark = function(victim: Player, raider: Player, seconds: number)
 		revengeMarkRemote:FireClient(victim, raider, seconds)
 	end,
-	ForceDrop = CargoService.forceDrop,
 	OnRaided = function(victim: Player, thieves: { Player }, value: number): number
 		MatchService.onRaided(thieves)
 		return RaidFairness.onRaided(victim, thieves, value)
-	end,
-	Knockback = function(player: Player, from: Vector3)
-		swattedRemote:FireClient(player, from)
 	end,
 	RaidAlert = function(player: Player, nestPosition: Vector3)
 		raidAlertRemote:FireClient(player, nestPosition)
 	end,
 })
 
-nestSwatRemote.OnServerEvent:Connect(function(player)
-	NestService.requestSwat(player)
+CombatService.init({
+	NestOf = NestService.nestOf,
+	Snatch = CargoService.snatch,
+	Knockback = function(player: Player, from: Vector3, scale: number)
+		swattedRemote:FireClient(player, from, scale)
+	end,
+	Notify = notify,
+})
+
+peckRemote.OnServerEvent:Connect(function(player)
+	CombatService.peck(player)
 end)
 
 lockNestRemote.OnServerEvent:Connect(function(player)

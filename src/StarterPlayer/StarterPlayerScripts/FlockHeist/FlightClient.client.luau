@@ -127,7 +127,7 @@ orderLabel.TextColor3 = Color3.fromRGB(255, 220, 90)
 orderLabel.Visible = false
 toastLabel.Visible = false
 local helpLabel = makeLabel("Help", UDim2.new(0, 700, 0, 30), UDim2.new(0.5, 0, 1, -44), Vector2.new(0.5, 1))
-helpLabel.Text = "Space: flap   Ctrl/C: dive   E: grab   F: drop   Q: squawk   R: swat raiders   L: lock nest   U: upgrades"
+helpLabel.Text = "Space: flap   Ctrl/C: dive   E: grab   F: drop   Q: squawk   R: peck   L: lock nest   U: upgrades"
 
 -- HUD arrows that point at a place in the world for a while:
 -- red at your nest while it is raided, gold at a rare spawn.
@@ -445,6 +445,9 @@ local function step(dt: number)
 	local topSpeed = (if diving then F.DiveSpeed else F.CruiseSpeed) * carrySpeed() * speedBonus()
 	local horizontal = Vector3.new(bird.Velocity.X, 0, bird.Velocity.Z)
 	horizontal = horizontal:Lerp(wish * topSpeed, 1 - math.exp(-F.Acceleration * dt))
+	if os.clock() < (bird.DashUntil or 0) then
+		horizontal = bird.DashDir * Config.Combat.DashSpeed -- the peck dash
+	end
 
 	local sink = if dizzy then F.DizzySinkSpeed elseif diving then F.DiveSinkSpeed else F.GlideSinkSpeed
 	local vertical = math.max(bird.Velocity.Y - F.Gravity * dt, -sink)
@@ -459,6 +462,9 @@ local function step(dt: number)
 		bird.Facing = horizontal.Unit
 	end
 	local lean = math.rad(F.LeanDegrees) * math.clamp(horizontal.Magnitude / F.CruiseSpeed, 0, 1)
+	if os.clock() < (bird.WindupUntil or 0) then
+		lean = -math.rad(Config.Combat.WindupLeanDegrees) -- the peck tell: lean back
+	end
 	aligner.CFrame = CFrame.lookAt(Vector3.zero, bird.Facing) * CFrame.Angles(-lean, 0, 0)
 	aligner.Enabled = os.clock() >= bird.SpinUntil -- free to tumble right after a swat
 
@@ -567,13 +573,37 @@ ContextActionService:BindAction("FlockSquawk", function(_name, inputState)
 end, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonY)
 ContextActionService:SetTitle("FlockSquawk", "Squawk")
 
-ContextActionService:BindAction("FlockNestSwat", function(_name, inputState)
+-- Peck: the server judges the hit; this client only leans the bird back for the wind-up, then dashes it.
+local function peck()
+	local C = Config.Combat
+	local root = bird.Root
+	if not root or isDizzy() or (player:GetAttribute("PeckReadyAt") or 0) > Workspace:GetServerTimeNow() then
+		return
+	end
+	remotes:WaitForChild("Peck"):FireServer()
+	bird.WindupUntil = os.clock() + C.WindupSeconds
+	task.delay(C.WindupSeconds, function()
+		if not bird.Root or isDizzy() then
+			return
+		end
+		if not bird.Flying then
+			startFlying()
+		end
+		local look = bird.Root.CFrame.LookVector
+		local flat = Vector3.new(look.X, 0, look.Z)
+		bird.DashDir = if flat.Magnitude > 0.01 then flat.Unit else bird.Facing
+		bird.DashUntil = os.clock() + C.DashSeconds
+		bird.LastFlap = os.clock() -- counts as airborne: no instant landing mid-dash
+	end)
+end
+
+ContextActionService:BindAction("FlockPeck", function(_name, inputState)
 	if inputState == Enum.UserInputState.Begin then
-		remotes:WaitForChild("NestSwat"):FireServer()
+		peck()
 	end
 	return Enum.ContextActionResult.Pass
 end, true, Enum.KeyCode.R, Enum.KeyCode.ButtonR1)
-ContextActionService:SetTitle("FlockNestSwat", "Swat")
+ContextActionService:SetTitle("FlockPeck", "Peck")
 
 ContextActionService:BindAction("FlockLockNest", function(_name, inputState)
 	if inputState == Enum.UserInputState.Begin then
@@ -590,7 +620,7 @@ ContextActionService:BindAction("FlockUpgrades", function(_name, inputState)
 end, false, Enum.KeyCode.U) -- phones use the on-screen Upgrades button
 
 -- Swat knockback: thrown away from the human and upward, tumbling for a moment.
-remotes:WaitForChild("Swatted").OnClientEvent:Connect(function(fromPosition: Vector3)
+remotes:WaitForChild("Swatted").OnClientEvent:Connect(function(fromPosition: Vector3, scale: number?)
 	local root = bird.Root
 	if not root then
 		return
@@ -601,7 +631,8 @@ remotes:WaitForChild("Swatted").OnClientEvent:Connect(function(fromPosition: Vec
 	local K = Config.Knockback
 	local away = Vector3.new(root.Position.X - fromPosition.X, 0, root.Position.Z - fromPosition.Z)
 	away = if away.Magnitude > 0.1 then away.Unit else -root.CFrame.LookVector
-	bird.Velocity = away * K.Speed + Vector3.new(0, K.Up, 0)
+	scale = scale or 1 -- a peck knocks back less than a human swat
+	bird.Velocity = (away * K.Speed + Vector3.new(0, K.Up, 0)) * scale
 	bird.LastFlap = os.clock() -- counts as airborne: no instant landing on the way up
 	bird.SpinUntil = os.clock() + K.SpinSeconds
 	if bird.Aligner then

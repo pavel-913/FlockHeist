@@ -1,0 +1,176 @@
+--!nonstrict
+-- CombatService (match experiment): the peck, bird against bird.
+--
+--   Peck   R or the Peck button, anywhere. The server checks the cooldown, flashes the bird for
+--          WindupSeconds (its own client leans it back and then dashes it forward), then hits every
+--          other bird within HitRange of the beak (DefenderRange near the pecker's own nest).
+--   Hit    a bird carrying loot drops it (Grip never applies), is dizzy for DizzySeconds and knocked
+--          back a little; the pecker grabs the loot at once if their claws are free. A bird carrying
+--          nothing is only knocked back. A bird inside their join shield is never hit.
+--   Miss   "whiff" over the pecker's head.
+-- All numbers in Config.Combat. The client mirrors the cooldown from the PeckReadyAt attribute.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
+local Config = require(sharedFolder:WaitForChild("Config"))
+local Sfx = require(sharedFolder:WaitForChild("Sfx"))
+
+local CombatService = {}
+
+local readyAt: { [Player]: number } = {} -- os.clock() when each bird may peck again
+
+local api = {
+	NestOf = function(_player: Player)
+		return nil
+	end,
+	Snatch = function(_victim: Player, _pecker: Player, _dizzySeconds: number): (string?, boolean)
+		return nil, false
+	end,
+	Knockback = function(_player: Player, _from: Vector3, _scale: number) end,
+	Notify = function(_player: Player, _text: string) end,
+	Feed = function(_text: string) end,
+}
+
+local function getRoot(player: Player): BasePart?
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return nil
+	end
+	-- fwjelaa-ignore: findfirstchild-chain (returned with a type cast, not indexed; callers nil-check it)
+	return character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+local function bubble(head: BasePart?, text: string, color: Color3, seconds: number)
+	if not head then
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(120, 36)
+	gui.StudsOffset = Vector3.new(0, 3, 0)
+	gui.AlwaysOnTop = true
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBlack
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0.2
+	label.Text = text
+	label.Parent = gui
+	gui.Parent = head
+	task.delay(seconds, function()
+		gui:Destroy()
+	end)
+end
+
+-- Inside the 60 s join shield (Config.Raid.JoinProtectSeconds): pecks pass through.
+local function joinShielded(player: Player): boolean
+	local nest = api.NestOf(player)
+	return nest ~= nil and nest.ProtectedUntil > os.clock()
+end
+
+local function reachOf(pecker: Player, root: BasePart): number
+	local tuning = Config.Combat
+	local nest = api.NestOf(pecker)
+	if nest and (root.Position - nest.Top).Magnitude <= tuning.DefenderRadius then
+		return tuning.DefenderRange
+	end
+	return tuning.HitRange
+end
+
+-- Where the beak is: in front of the root, on the level (the bird's lean must not aim it at the ground).
+local function beakOf(root: BasePart): Vector3
+	local look = root.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	flat = if flat.Magnitude > 0.01 then flat.Unit else Vector3.new(0, 0, -1)
+	return root.Position + flat * Config.Combat.BeakOffset
+end
+
+local function hit(pecker: Player, victim: Player, from: Vector3)
+	local tuning = Config.Combat
+	local victimRoot = getRoot(victim)
+	local loot, grabbed = api.Snatch(victim, pecker, tuning.DizzySeconds)
+	api.Knockback(victim, from, tuning.KnockbackScale)
+	Sfx.play("SwatHit", victimRoot)
+	bubble(victim.Character and victim.Character:FindFirstChild("Head"), "PECK!", Color3.fromRGB(255, 160, 80), 0.8)
+	if loot then
+		Sfx.play("Dizzy", victimRoot)
+		api.Notify(victim, string.format("%s pecked you! You dropped the %s.", pecker.DisplayName, loot))
+		if grabbed then
+			api.Notify(pecker, string.format("Snatched the %s from %s!", loot, victim.DisplayName))
+			api.Feed(string.format("%s snatched %s's %s!", pecker.DisplayName, victim.DisplayName, loot))
+		else
+			api.Notify(pecker, string.format("Pecked %s: the %s dropped!", victim.DisplayName, loot))
+		end
+	else
+		api.Notify(victim, string.format("%s pecked you!", pecker.DisplayName))
+	end
+end
+
+local function resolve(pecker: Player)
+	local root = getRoot(pecker)
+	if not root then
+		return
+	end
+	local beak = beakOf(root)
+	local reach = reachOf(pecker, root)
+	local any = false
+	for _, other in Players:GetPlayers() do
+		local otherRoot = other ~= pecker and getRoot(other)
+		if otherRoot and (otherRoot.Position - beak).Magnitude <= reach and not joinShielded(other) then
+			any = true
+			hit(pecker, other, root.Position)
+		end
+	end
+	if not any then
+		Sfx.play("SwatMiss", root)
+		bubble(pecker.Character and pecker.Character:FindFirstChild("Head"), "whiff", Color3.fromRGB(220, 220, 220), Config.Combat.WhiffSeconds)
+	end
+end
+
+-- The client pressed Peck. Everything is checked here; the client only asks (and animates itself).
+function CombatService.peck(pecker: Player)
+	local tuning = Config.Combat
+	local now = os.clock()
+	local root = getRoot(pecker)
+	if not root or now < (readyAt[pecker] or 0) then
+		return
+	end
+	if (pecker:GetAttribute("DizzyUntil") or 0) > Workspace:GetServerTimeNow() then
+		return
+	end
+	readyAt[pecker] = now + tuning.CooldownSeconds
+	pecker:SetAttribute("PeckReadyAt", Workspace:GetServerTimeNow() + tuning.CooldownSeconds)
+
+	-- The tell: a flash everyone can see for the wind-up.
+	local flash = Instance.new("Highlight")
+	flash.FillColor = Color3.new(1, 1, 1)
+	flash.FillTransparency = 0.4
+	flash.OutlineColor = Color3.fromRGB(255, 200, 80)
+	flash.Parent = pecker.Character
+	task.delay(tuning.WindupSeconds, function()
+		flash:Destroy()
+	end)
+
+	-- Resolve after the wind-up and the dash, on the server's view of where everyone is.
+	task.delay(tuning.WindupSeconds + tuning.DashSeconds, function()
+		if pecker.Parent then
+			resolve(pecker)
+		end
+	end)
+end
+
+function CombatService.init(options)
+	for key in api do
+		api[key] = options[key] or api[key]
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		readyAt[player] = nil
+	end)
+end
+
+return CombatService

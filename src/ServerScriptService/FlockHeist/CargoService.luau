@@ -657,6 +657,21 @@ function CargoService.forceDrop(player: Player, dizzySeconds: number?, gripAppli
 	return cargo ~= nil
 end
 
+-- A peck knocked `victim`'s loot loose (Grip never applies) and left them dizzy. The pecker grabs it
+-- at once if their claws are free; the normal grab rules still apply (raid lock, lock, shields).
+-- Returns the loot's name (nil if the victim carried nothing) and whether the pecker now holds it.
+function CargoService.snatch(victim: Player, pecker: Player, dizzySeconds: number): (string?, boolean)
+	local cargo = carrying[victim]
+	if not cargo then
+		return nil, false
+	end
+	CargoService.forceDrop(victim, dizzySeconds)
+	if not carrying[pecker] then
+		tryGrab(cargo, pecker)
+	end
+	return cargo.Def.Name, carrying[pecker] == cargo
+end
+
 function CargoService.isCarrying(player: Player): boolean
 	return carrying[player] ~= nil
 end
@@ -816,11 +831,6 @@ function CargoService.ownedTrophies(player: Player): { any }
 		end
 	end
 	return list
-end
-
-function CargoService.carriesTrophyOf(player: Player, nest): boolean
-	local cargo = carrying[player]
-	return cargo ~= nil and cargo.Trophy ~= nil and cargo.Trophy.Nest == nest
 end
 
 -- A new match: every trophy and leftover rare spawn goes, and all other loot goes back home.
