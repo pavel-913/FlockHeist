@@ -74,11 +74,13 @@ local function snapshot(player: Player)
 end
 
 local function onPlayerAdded(player: Player)
-	local profile = store:StartSessionAsync("Player_" .. player.UserId, {
-		Cancel = function()
-			return player.Parent ~= Players
-		end,
-	})
+	local profile = if Config.Data.DebugForceLoadFail
+		then nil -- testing aid: behave exactly like a failed load
+		else store:StartSessionAsync("Player_" .. player.UserId, {
+			Cancel = function()
+				return player.Parent ~= Players
+			end,
+		})
 	if not profile then
 		if player.Parent == Players then
 			player:Kick(Config.Data.KickMessage)

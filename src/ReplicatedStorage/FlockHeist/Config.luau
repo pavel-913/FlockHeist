@@ -208,6 +208,7 @@ Config.Data = {
 	SnapshotSeconds = 5, -- how often a player's live state is copied into their profile
 	KickMessage = "Your Flock Heist save could not be loaded, so nothing was changed. Please rejoin in a minute.",
 	SessionEndedMessage = "Your Flock Heist save was opened somewhere else. Please rejoin.",
+	DebugForceLoadFail = false, -- testing aid: true makes every load fail, to see the kick message. Keep false
 }
 
 -- Lock button (raid experiment): the owner seals their nest for a short time.
