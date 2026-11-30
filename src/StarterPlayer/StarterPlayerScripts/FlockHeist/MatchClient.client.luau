@@ -24,6 +24,9 @@ local tuning = Config.Match
 local DARK = Color3.fromRGB(20, 24, 32)
 local GOLD = Color3.fromRGB(255, 210, 60)
 
+-- Roblox's player list sits top right on PC, over the minimap; our leaderboard replaces it.
+game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+
 local gui = Instance.new("ScreenGui")
 gui.Name = "FlockHeistMatch"
 gui.ResetOnSpawn = false
