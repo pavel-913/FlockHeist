@@ -110,6 +110,9 @@ Config.Sounds = {
 	Upgrade = { Id = "rbxassetid://84872960927850", Volume = 0.4 }, -- "PowerUp.mp3" by Teriyaki's Games
 	Screech = { Id = "rbxassetid://346066990", Volume = 0.5 }, -- "Gull Call" by LudicrousCunningFox
 	Fizz = { Id = "rbxassetid://9125805579", Volume = 0.35 }, -- "Rising Whoosh Hissing Build Up" by ProSoundEffects
+	Banner = { Id = "rbxassetid://81614326929268", Volume = 0.5 }, -- "success-fanfare-trumpets-6185" by Akin_TR
+	Tick = { Id = "rbxassetid://134410911353980", Volume = 0.6 }, -- "clock tick" by (official) soul fighters
+	Crown = { Id = "rbxassetid://93661952952602", Volume = 0.5 }, -- "Ding SFX" by PrazerOsvaldo
 }
 
 -- The seagull bandit: circles the park and swoops on birds carrying loot.
@@ -319,6 +322,8 @@ Config.Timeline = {
 	GoldenHourAt = 480, -- until the end of the match
 	CountdownSeconds = 10, -- the final countdown starts this long before the end (9:50)
 	ForceWorldEvent = nil, -- testing aid: "BreadLady" or "Rainstorm" always; nil picks one at random. Keep nil
+	BannerSeconds = 2.5, -- big centre-screen banner for each event, then it fades
+	BannerFadeSeconds = 0.5,
 
 	BreadLady = {
 		Pieces = 15, -- bread pieces she scatters

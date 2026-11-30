@@ -5,6 +5,7 @@
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
@@ -93,6 +94,14 @@ local feedRemote = Instance.new("RemoteEvent")
 feedRemote.Name = "Feed" -- server -> every client: one line for the event feed under the leaderboard
 feedRemote.Parent = remotes
 
+local bannerRemote = Instance.new("RemoteEvent")
+bannerRemote.Name = "Banner" -- server -> every client: a big centre-screen banner for a match event
+bannerRemote.Parent = remotes
+
+local countdownRemote = Instance.new("RemoteEvent")
+countdownRemote.Name = "Countdown" -- server -> every client: the final countdown runs until this server time
+countdownRemote.Parent = remotes
+
 remotes.Parent = sharedFolder
 
 local function notify(player: Player, text: string)
@@ -147,6 +156,14 @@ end
 
 local function feed(text: string)
 	feedRemote:FireAllClients(text)
+end
+
+-- An event line for the feed; `big` events also get a centre-screen banner with a sound.
+local function announce(text: string, big: boolean?)
+	feed(text)
+	if big then
+		bannerRemote:FireAllClients(text)
+	end
 end
 
 Celebration.init({
@@ -255,7 +272,7 @@ WorldEvents.init({
 	Layout = layout,
 	SpawnOneOff = CargoService.spawnOneOff,
 	SetRaining = HumanService.setRaining,
-	Announce = feed,
+	Announce = announce,
 })
 
 PestControl.init({
@@ -266,7 +283,7 @@ PestControl.init({
 	SetLockOff = NestService.setLockOff,
 	AddTarget = CombatService.addTarget,
 	RemoveTarget = CombatService.removeTarget,
-	Announce = feed,
+	Announce = announce,
 	Notify = notify,
 })
 
@@ -278,7 +295,10 @@ MatchTimeline.init({
 	SetLocksOff = function(reason: string?)
 		NestService.setLockOff(nil, reason)
 	end,
-	Announce = feed,
+	Announce = announce,
+	StartCountdown = function(seconds: number)
+		countdownRemote:FireAllClients(Workspace:GetServerTimeNow() + seconds)
+	end,
 	StopAll = function()
 		WorldEvents.stop()
 		PestControl.stop()

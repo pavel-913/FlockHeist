@@ -29,7 +29,7 @@ local gloom: ColorCorrectionEffect? = nil
 local api = {
 	SpawnOneOff = function(_lootId: string, _surface: Vector3, _rarity: string?) end,
 	SetRaining = function(_on: boolean) end,
-	Announce = function(_text: string) end, -- feed (and, later, a banner)
+	Announce = function(_text: string, _big: boolean?) end, -- feed line; big ones also get a banner
 }
 
 local function makeLady(at: Vector3): BasePart
@@ -63,7 +63,7 @@ local function breadLady(id: number)
 	local tuning = Config.Timeline.BreadLady
 	local from, to = path[1], path[2]
 	lady = makeLady(from)
-	api.Announce("The Bread Lady is here! Free bread!")
+	api.Announce("The Bread Lady is here! Free bread!", true)
 	local started = os.clock()
 	local dropped = 0
 	local connection
@@ -109,7 +109,7 @@ end
 
 local function rainstorm(id: number)
 	setRain(true)
-	api.Announce("RAINSTORM! The humans run for cover. Their food is unguarded!")
+	api.Announce("RAINSTORM! The humans run for cover. Their food is unguarded!", true)
 	task.delay(Config.Timeline.Rainstorm.Seconds, function()
 		if id == runId then
 			setRain(false)
