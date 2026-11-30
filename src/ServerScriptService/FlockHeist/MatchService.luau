@@ -8,6 +8,7 @@
 --             runs adds to it; spending lowers Crumbs but never the score.
 --   Leader    the highest score wears a crown visible across the map (ties keep the current leader).
 --   End       ranking, XP by placement and actions (saved by DataService), results sent to every client.
+--             Awards (Config.Match.Awards): at most one per player, +AwardXp each.
 --   Late join a player who first joins mid-match gets CatchUpShare of the median score in Crumbs (once per match). Their nest
 --             already has the join shield (Config.Raid.JoinProtectSeconds).
 --
@@ -27,7 +28,7 @@ local running = false
 local crumbMultiplier = 1 -- Golden Hour: every Crumb earned is multiplied by this
 local leader: Player? = nil
 local crown: BillboardGui? = nil
-local actions: { [Player]: { Banks: number, Raids: number } } = {}
+local actions: { [Player]: { Banks: number, Raids: number, PeckHits: number, BiggestBank: number } } = {}
 local joinedThisMatch: { [number]: boolean } = {} -- UserIds that already had their chance at catch-up Crumbs
 
 local api = {
@@ -58,7 +59,7 @@ local function scoreOf(player: Player): number
 end
 
 local function actionsOf(player: Player)
-	actions[player] = actions[player] or { Banks = 0, Raids = 0 }
+	actions[player] = actions[player] or { Banks = 0, Raids = 0, PeckHits = 0, BiggestBank = 0 }
 	return actions[player]
 end
 
@@ -189,17 +190,42 @@ local function startMatch()
 	api.NotifyAll(string.format("New match! Earn the most Crumbs in %d:%02d.", length // 60, length % 60))
 end
 
+-- Config.Match.Awards in order: each goes to the best player without an award yet (ties: higher rank).
+local function assignAwards(ranked: { Player }): { [Player]: string }
+	local given = {}
+	for _, award in Config.Match.Awards do
+		local best, bestValue = nil, 0
+		for _, player in ranked do
+			local value = if award.Stat == "Pigeons"
+				then (player:GetAttribute("LiftLevel") or 1) - 1
+				else actionsOf(player)[award.Stat]
+			if not given[player] and value > bestValue then
+				best, bestValue = player, value
+			end
+		end
+		if best then
+			given[best] = award.Label
+		end
+	end
+	return given
+end
+
 local function endMatch()
 	running = false
 	api.OnMatchEnd()
 	local xp = Config.Match.Xp
 	local results = {}
-	for rank, player in ranking() do
+	local ranked = ranking()
+	local awards = assignAwards(ranked)
+	for rank, player in ranked do
 		local score = scoreOf(player)
 		local done = actionsOf(player)
 		local earned = 0
 		if score > 0 then -- standing still earns nothing
 			earned = (xp.Place[rank] or 0) + xp.Finish + done.Banks * xp.PerBank + done.Raids * xp.PerRaid
+		end
+		if awards[player] then
+			earned += Config.Match.AwardXp
 		end
 		local saved = earned > 0 and api.AddXp(player, earned)
 		table.insert(results, {
@@ -207,6 +233,7 @@ local function endMatch()
 			Name = player.DisplayName,
 			Score = score,
 			Xp = earned,
+			Award = awards[player],
 			Saved = saved,
 		})
 	end
@@ -268,12 +295,21 @@ end
 
 -- Public API ---------------------------------------------------------------
 
--- Fresh loot banked: one bank action for each carrier.
-function MatchService.onBanked(carriers: { Player })
+-- Fresh loot of this Weight banked: one bank action for each carrier, and their heaviest bank so far.
+function MatchService.onBanked(carriers: { Player }, weight: number)
 	if running then
 		for _, player in carriers do
-			actionsOf(player).Banks += 1
+			local done = actionsOf(player)
+			done.Banks += 1
+			done.BiggestBank = math.max(done.BiggestBank, weight)
 		end
+	end
+end
+
+-- A peck landed on another bird.
+function MatchService.onPeckHit(pecker: Player)
+	if running then
+		actionsOf(pecker).PeckHits += 1
 	end
 end
 

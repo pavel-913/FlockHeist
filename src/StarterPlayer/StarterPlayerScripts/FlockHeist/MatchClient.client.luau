@@ -241,6 +241,7 @@ local function showList(list)
 		row.LayoutOrder = rank
 		row.TextXAlignment = Enum.TextXAlignment.Left
 		row.Text = string.format("%d. %s   %d Crumbs   +%d XP", rank, entry.Name, entry.Score, entry.Xp)
+			.. (if entry.Award then "   ★ " .. entry.Award else "")
 		row.TextColor3 = if entry.UserId == player.UserId then GOLD else Color3.new(1, 1, 1)
 	end
 end

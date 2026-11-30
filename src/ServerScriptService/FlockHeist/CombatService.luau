@@ -48,6 +48,7 @@ local api = {
 	DropShield = function(_player: Player): boolean
 		return false
 	end,
+	OnPeckHit = function(_pecker: Player) end, -- for the Top Pecker award
 }
 
 local function getRoot(player: Player): BasePart?
@@ -146,6 +147,7 @@ end
 
 local function hit(pecker: Player, victim: Player, from: Vector3)
 	local tuning = Config.Combat
+	api.OnPeckHit(pecker)
 	-- Bounties (shutdown, leader) pay once per pecker-victim pair every BountyPairCooldown; the peck itself always works.
 	local paid = bountyPaidAt[pecker] or {}
 	bountyPaidAt[pecker] = paid

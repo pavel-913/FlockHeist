@@ -184,7 +184,7 @@ CargoService.init({
 		if rarity and carriers[1] then
 			feed(string.format("%s banked a %s %s!", carriers[1].DisplayName, Config.Rare.Kinds[rarity].Label, def.Name))
 		end
-		MatchService.onBanked(carriers)
+		MatchService.onBanked(carriers, def.Weight)
 		CombatService.onBanked(carriers, value) -- after the payout, so a roll started now pays from the next bank
 	end,
 	OnRobbed = function(guardId: string, player: Player)
@@ -237,6 +237,7 @@ CombatService.init({
 		return MatchService.leader() == player
 	end,
 	DropShield = NestService.dropJoinShield,
+	OnPeckHit = MatchService.onPeckHit,
 })
 
 peckRemote.OnServerEvent:Connect(function(player)

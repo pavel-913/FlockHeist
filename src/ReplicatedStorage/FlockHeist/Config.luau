@@ -262,6 +262,14 @@ Config.Match = {
 		PerBank = 2, -- each fresh loot banked
 		PerRaid = 5, -- each trophy raided into your nest
 	},
+	-- End-of-match awards, in this order; each player gets at most one (ties go to the higher rank).
+	AwardXp = 10,
+	Awards = {
+		{ Label = "Top Pecker", Stat = "PeckHits" }, -- most peck hits
+		{ Label = "Biggest Heist", Stat = "BiggestBank" }, -- heaviest single fresh-loot bank (Weight)
+		{ Label = "Master Thief", Stat = "Raids" }, -- most trophies raided into your nest
+		{ Label = "Biggest Flock", Stat = "Pigeons" }, -- most recruited pigeons at the end
+	},
 	CrownHeight = 4, -- studs above the leader's head
 	MaxVisiblePigeons = 8, -- recruited pigeons drawn per player; above this the flock shows a count
 	PigeonSpacing = 2.6, -- studs between pigeons in the V
