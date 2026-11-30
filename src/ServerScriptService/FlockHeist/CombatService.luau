@@ -12,6 +12,8 @@
 --          (OnRoll attribute, a glow, +RollBonus on each bank). Pecking a bird on a roll pays ShutdownBonus.
 --   Bounty landing a peck on the crown holder pays LeaderPeckBounty; banking a trophy stolen from the
 --          crown holder's nest pays LeaderRaidBonus of its Value.
+--          Peck bounties (shutdown, leader) pay once per pecker-victim pair every BountyPairCooldown.
+--   Shield pecking ends the pecker's own join shield ("Shield dropped.").
 -- All numbers in Config.Combat. The client mirrors the cooldown from the PeckReadyAt attribute.
 
 local Players = game:GetService("Players")
@@ -27,6 +29,7 @@ local CombatService = {}
 local readyAt: { [Player]: number } = {} -- os.clock() when each bird may peck again
 local bankTimes: { [Player]: { number } } = {} -- os.clock() of each recent bank, for streaks
 local onRoll: { [Player]: boolean } = {}
+local bountyPaidAt: { [Player]: { [number]: number } } = {} -- [pecker][victim UserId] = os.clock() of the last bounty paid
 
 local api = {
 	NestOf = function(_player: Player)
@@ -39,6 +42,9 @@ local api = {
 	Notify = function(_player: Player, _text: string) end,
 	Feed = function(_text: string) end,
 	IsLeader = function(_player: Player): boolean
+		return false
+	end,
+	DropShield = function(_player: Player): boolean
 		return false
 	end,
 }
@@ -139,14 +145,35 @@ end
 
 local function hit(pecker: Player, victim: Player, from: Vector3)
 	local tuning = Config.Combat
+	-- Bounties (shutdown, leader) pay once per pecker-victim pair every BountyPairCooldown; the peck itself always works.
+	local paid = bountyPaidAt[pecker] or {}
+	bountyPaidAt[pecker] = paid
+	local bountyReady = os.clock() - (paid[victim.UserId] or -math.huge) >= tuning.BountyPairCooldown
+	local bountyDue = false
 	if breakStreak(victim) then
-		addCrumbs(pecker, tuning.ShutdownBonus)
-		api.Notify(pecker, string.format("SHUTDOWN! %s's roll is over. +%d Crumbs", victim.DisplayName, tuning.ShutdownBonus))
-		api.Feed(string.format("%s shut down %s's roll! +%d", pecker.DisplayName, victim.DisplayName, tuning.ShutdownBonus))
+		bountyDue = true
+		if bountyReady then
+			addCrumbs(pecker, tuning.ShutdownBonus)
+			api.Notify(pecker, string.format("SHUTDOWN! %s's roll is over. +%d Crumbs", victim.DisplayName, tuning.ShutdownBonus))
+			api.Feed(string.format("%s shut down %s's roll! +%d", pecker.DisplayName, victim.DisplayName, tuning.ShutdownBonus))
+		else
+			api.Feed(string.format("%s shut down %s's roll!", pecker.DisplayName, victim.DisplayName))
+		end
 	end
 	if api.IsLeader(victim) then
-		addCrumbs(pecker, tuning.LeaderPeckBounty)
-		api.Notify(pecker, string.format("Pecked the leader! Bounty +%d Crumbs", tuning.LeaderPeckBounty))
+		bountyDue = true
+		if bountyReady then
+			addCrumbs(pecker, tuning.LeaderPeckBounty)
+			api.Notify(pecker, string.format("Pecked the leader! Bounty +%d Crumbs", tuning.LeaderPeckBounty))
+		end
+	end
+	if bountyDue then
+		if bountyReady then
+			paid[victim.UserId] = os.clock()
+		else
+			local left = math.ceil(paid[victim.UserId] + tuning.BountyPairCooldown - os.clock())
+			api.Notify(pecker, string.format("No bounty: you claimed one on %s recently (%ds).", victim.DisplayName, left))
+		end
 	end
 	local victimRoot = getRoot(victim)
 	local loot, grabbed = api.Snatch(victim, pecker, tuning.DizzySeconds)
@@ -201,6 +228,9 @@ function CombatService.peck(pecker: Player)
 	end
 	readyAt[pecker] = now + tuning.CooldownSeconds
 	pecker:SetAttribute("PeckReadyAt", Workspace:GetServerTimeNow() + tuning.CooldownSeconds)
+	if api.DropShield(pecker) then
+		api.Notify(pecker, "Shield dropped.") -- attacking ends your own protection
+	end
 
 	-- The tell: a flash everyone can see for the wind-up.
 	local flash = Instance.new("Highlight")
@@ -270,8 +300,9 @@ function CombatService.onSwatted(player: Player)
 	breakStreak(player)
 end
 
--- A new match: nobody is on a roll.
+-- A new match: nobody is on a roll, and every bounty timer is gone.
 function CombatService.resetForMatch()
+	table.clear(bountyPaidAt)
 	for _, player in Players:GetPlayers() do
 		breakStreak(player)
 	end
@@ -296,6 +327,7 @@ function CombatService.init(options)
 		readyAt[player] = nil
 		bankTimes[player] = nil
 		onRoll[player] = nil
+		bountyPaidAt[player] = nil
 	end)
 end
 

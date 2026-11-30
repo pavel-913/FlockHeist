@@ -290,6 +290,18 @@ function NestService.resetForMatch()
 	end
 end
 
+-- The player attacked (pecked): their join shield ends now. Returns true if one was up.
+-- Lock and the post-raid shield protect the nest's trophies, not the bird, so they stay.
+function NestService.dropJoinShield(player: Player): boolean
+	local nest = byPlayer[player]
+	if not nest or nest.ProtectedUntil <= os.clock() then
+		return false
+	end
+	nest.ProtectedUntil = 0
+	updateSign(nest, os.clock())
+	return true
+end
+
 -- Has `avenger` got a live revenge mark on `raider`?
 function NestService.hasRevenge(avenger: Player, raider: Player): boolean
 	return hasRevenge(avenger, raider, os.clock())

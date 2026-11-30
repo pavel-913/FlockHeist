@@ -216,6 +216,7 @@ CombatService.init({
 	IsLeader = function(player: Player): boolean
 		return MatchService.leader() == player
 	end,
+	DropShield = NestService.dropJoinShield,
 })
 
 peckRemote.OnServerEvent:Connect(function(player)

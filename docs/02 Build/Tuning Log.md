@@ -9,6 +9,7 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-11-30 | Combat.BountyPairCooldown | (new) | 90 | Closes bounty farming: shutdown and leader bounties pay once per pecker-victim pair per 90 s. Tested: Player2's second peck on the leader 4.5 s later still hit but paid nothing ("No bounty ... (81s)"); Player3's peck on the same leader paid 25 |
 | 2026-11-30 | Combat.* (peck) | (new) | WindupSeconds 0.25, HitRange 7, CooldownSeconds 4, DizzySeconds 1 (given); WindupLeanDegrees 25, DashSpeed 70, DashSeconds 0.15, BeakOffset 2, KnockbackScale 0.4, WhiffSeconds 0.6 (my starting values); DefenderRange 8, DefenderRadius 25 (the old nest swat's range and guard radius) | Competition pass. Tested: hit from 5 studs snatched a fry, victim dizzy 0.98 s; a bird flying sideways during the wind-up was missed ("whiff"); a second request inside 4 s was ignored; shielded late joiner untouched |
 | 2026-11-30 | Raid.SwatRange, SwatWindupSeconds, SwatCooldown, DizzySeconds, GuardRadius | 8, 0.4, 1.5, 2, 25 | (removed) | The nest-only swat was replaced by the peck |
 | 2026-11-30 | Combat.FeedLines, FeedSeconds, FeedFadeSeconds | (new) | 4, 6, 0.5 | Tested: five lines at once showed the newest four; all gone by 7 s |
