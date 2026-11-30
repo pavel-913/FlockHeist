@@ -10,6 +10,8 @@
 --   Miss   "whiff" over the pecker's head.
 --   Streak StreakBanks banks inside StreakWindowSeconds, unbroken by a peck or a human swat: "On a roll"
 --          (OnRoll attribute, a glow, +RollBonus on each bank). Pecking a bird on a roll pays ShutdownBonus.
+--   Bounty landing a peck on the crown holder pays LeaderPeckBounty; banking a trophy stolen from the
+--          crown holder's nest pays LeaderRaidBonus of its Value.
 -- All numbers in Config.Combat. The client mirrors the cooldown from the PeckReadyAt attribute.
 
 local Players = game:GetService("Players")
@@ -36,6 +38,9 @@ local api = {
 	Knockback = function(_player: Player, _from: Vector3, _scale: number) end,
 	Notify = function(_player: Player, _text: string) end,
 	Feed = function(_text: string) end,
+	IsLeader = function(_player: Player): boolean
+		return false
+	end,
 }
 
 local function getRoot(player: Player): BasePart?
@@ -139,6 +144,10 @@ local function hit(pecker: Player, victim: Player, from: Vector3)
 		api.Notify(pecker, string.format("SHUTDOWN! %s's roll is over. +%d Crumbs", victim.DisplayName, tuning.ShutdownBonus))
 		api.Feed(string.format("%s shut down %s's roll! +%d", pecker.DisplayName, victim.DisplayName, tuning.ShutdownBonus))
 	end
+	if api.IsLeader(victim) then
+		addCrumbs(pecker, tuning.LeaderPeckBounty)
+		api.Notify(pecker, string.format("Pecked the leader! Bounty +%d Crumbs", tuning.LeaderPeckBounty))
+	end
 	local victimRoot = getRoot(victim)
 	local loot, grabbed = api.Snatch(victim, pecker, tuning.DizzySeconds)
 	api.Knockback(victim, from, tuning.KnockbackScale)
@@ -237,6 +246,21 @@ function CombatService.onBanked(carriers: { Player }, value: number)
 				api.Notify(player, string.format("ON A ROLL! +%d%% Crumbs on every bank until you are pecked or swatted.", tuning.RollBonus * 100))
 				api.Feed(string.format("%s is on a roll!", player.DisplayName))
 			end
+		end
+	end
+end
+
+-- A trophy from `victim`'s nest was banked by `thieves`. If the victim wears the crown at that moment,
+-- each thief gets LeaderRaidBonus of the trophy's Value on top.
+function CombatService.onRaided(victim: Player, thieves: { Player }, value: number)
+	if not api.IsLeader(victim) then
+		return
+	end
+	local bonus = math.floor(value * Config.Combat.LeaderRaidBonus + 0.5)
+	for _, thief in thieves do
+		if thief ~= victim and bonus > 0 then
+			addCrumbs(thief, bonus)
+			api.Notify(thief, string.format("Raided the leader! Bounty +%d Crumbs", bonus))
 		end
 	end
 end

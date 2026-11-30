@@ -303,6 +303,10 @@ Config.Combat = {
 	StreakWindowSeconds = 60,
 	RollBonus = 0.1, -- "On a roll": +10% Crumbs on every bank (rounded), until pecked or swatted
 	ShutdownBonus = 50, -- Crumbs for pecking a bird that is on a roll (counts toward score)
+
+	-- Leader bounty: the crown holder is worth more.
+	LeaderPeckBounty = 25, -- Crumbs for landing a peck on the crown holder
+	LeaderRaidBonus = 0.25, -- banking a trophy stolen from the crown holder's nest pays this share of its Value on top
 }
 
 -- Order Up: a server-wide order for one loot type, paying extra.

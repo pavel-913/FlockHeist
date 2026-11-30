@@ -276,6 +276,11 @@ function MatchService.isRunning(): boolean
 	return running
 end
 
+-- The crown holder right now (nil if nobody has scored).
+function MatchService.leader(): Player?
+	return leader
+end
+
 -- Test aid: ends the current match now (the loop then runs the intermission as normal).
 local forceEnd = false
 function MatchService.endNow()

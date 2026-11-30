@@ -196,6 +196,7 @@ NestService.init({
 	end,
 	OnRaided = function(victim: Player, thieves: { Player }, value: number): number
 		MatchService.onRaided(thieves)
+		CombatService.onRaided(victim, thieves, value) -- leader bounty, before the crown can move
 		feed(string.format("%s raided %s's nest!", thieves[1].DisplayName, victim.DisplayName))
 		return RaidFairness.onRaided(victim, thieves, value)
 	end,
@@ -212,6 +213,9 @@ CombatService.init({
 		swattedRemote:FireClient(player, from, scale)
 	end,
 	Notify = notify,
+	IsLeader = function(player: Player): boolean
+		return MatchService.leader() == player
+	end,
 })
 
 peckRemote.OnServerEvent:Connect(function(player)
