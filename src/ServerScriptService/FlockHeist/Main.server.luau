@@ -76,6 +76,10 @@ local buyStatRemote = Instance.new("RemoteEvent")
 buyStatRemote.Name = "BuyStat" -- client -> server: buy one level of this stat (Upgrades panel)
 buyStatRemote.Parent = remotes
 
+local trophyTakenRemote = Instance.new("RemoteEvent")
+trophyTakenRemote.Name = "TrophyTaken" -- server -> owner: this trophy left your nest; highlight and point at it for this many seconds
+trophyTakenRemote.Parent = remotes
+
 remotes.Parent = sharedFolder
 
 local function notify(player: Player, text: string)
@@ -151,6 +155,9 @@ CargoService.init({
 	PayoutMultiplier = OrderService.claim,
 	GripHolds = StatService.gripHolds,
 	CanTakeTrophy = RaidFairness.check,
+	OnTrophyTaken = function(owner: Player, part: BasePart)
+		trophyTakenRemote:FireClient(owner, part, Config.Raid.RecoverySeconds)
+	end,
 	Jolt = function(player: Player, push: Vector3)
 		joltRemote:FireClient(player, push)
 	end,
@@ -169,6 +176,7 @@ NestService.init({
 	end,
 	ForceDrop = CargoService.forceDrop,
 	UnderdogBonus = RaidFairness.underdogBonus,
+	OnRaided = RaidFairness.onRaided,
 	Knockback = function(player: Player, from: Vector3)
 		swattedRemote:FireClient(player, from)
 	end,
@@ -208,6 +216,7 @@ DataService.init({
 
 RaidFairness.init({
 	NestValue = NestService.nestValue,
+	HasRevenge = NestService.hasRevenge,
 })
 
 StatService.init({

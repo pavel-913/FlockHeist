@@ -189,7 +189,18 @@ Config.Raid = {
 	TooSmallRatio = 0.5, -- you can't raid an owner rated below this x your rating ("Too small to bother")
 	UnderdogRatio = 2, -- raiding an owner rated above this x yours pays an underdog bonus
 	UnderdogBonus = 0.5, -- that bonus, as a share of the trophy's Value, in instant Crumbs when banked
+
+	-- Losing stings, not ruins.
+	SameVictimCooldownSeconds = 600, -- one banked raid per raider per victim this often, unless it is revenge
+	InsuranceShare = 0.25, -- the victim gets this share of a stolen trophy's Value when it is banked
+	RecoverySeconds = 60, -- the victim sees a highlight and an arrow on a trophy this long after it leaves their nest
 }
+
+-- Player attribute holding when `raider` may next raid the player with this UserId (server time).
+-- Attribute names can't hold "-", and Studio test players have negative UserIds.
+function Config.raidCooldownAttribute(userId: number): string
+	return if userId < 0 then "RaidCooldown_n" .. -userId else "RaidCooldown_" .. userId
+end
 
 -- Saving (ProfileStore). Changing StoreName starts everyone from scratch: use it to wipe test data.
 Config.Data = {

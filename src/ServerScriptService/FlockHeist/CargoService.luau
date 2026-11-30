@@ -38,6 +38,7 @@ end
 local canTakeTrophy = function(_raider: Player, _owner: Player): (boolean, string?)
 	return true, nil
 end
+local onTrophyTaken = function(_owner: Player, _part: BasePart) end
 
 local COLOR_IDLE = Color3.new(1, 1, 1)
 local COLOR_READY = Color3.fromRGB(120, 235, 130)
@@ -371,6 +372,7 @@ local function tryGrab(cargo, player: Player)
 		end
 		if resting and player ~= trophy.Owner then
 			Nests.onRaidStarted(trophy.Nest, player)
+			onTrophyTaken(trophy.Owner, cargo.Part) -- recovery window: the owner can follow it
 		end
 		if resting then
 			cargo.AwayFromNest = false -- lifted off its nest; it only counts as returned once it has left
@@ -832,6 +834,7 @@ function CargoService.init(options)
 	payoutMultiplier = options.PayoutMultiplier or payoutMultiplier
 	gripHolds = options.GripHolds or gripHolds
 	canTakeTrophy = options.CanTakeTrophy or canTakeTrophy
+	onTrophyTaken = options.OnTrophyTaken or onTrophyTaken
 	CargoQuirks.init({ Jolt = options.Jolt })
 
 	for _, entry in layout.LootSpawns do

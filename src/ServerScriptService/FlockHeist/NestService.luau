@@ -55,6 +55,9 @@ local api = {
 	UnderdogBonus = function(_raider: Player, _owner: Player, _value: number): number
 		return 0
 	end,
+	OnRaided = function(_victim: Player, _thieves: { Player }, _value: number): number
+		return 0 -- RaidFairness: repeat-raid timers and insurance; returns the insurance paid
+	end,
 }
 
 local function getRoot(player: Player): BasePart?
@@ -286,6 +289,11 @@ function NestService.nestOf(player: Player)
 	return byPlayer[player]
 end
 
+-- Has `avenger` got a live revenge mark on `raider`?
+function NestService.hasRevenge(avenger: Player, raider: Player): boolean
+	return hasRevenge(avenger, raider, os.clock())
+end
+
 -- The player's Nest Value (income per second), or 0 without a nest.
 function NestService.nestValue(player: Player): number
 	local nest = byPlayer[player]
@@ -418,7 +426,11 @@ function NestService.onRaided(nest, thieves: { Player }, value: number)
 		end
 	end
 	if victim and thieves[1] then
-		api.Notify(victim, string.format("Revenge! Steal back from %s for a bonus", thieves[1].DisplayName))
+		local insurance = api.OnRaided(victim, thieves, value)
+		api.Notify(
+			victim,
+			string.format("%s raided you! Insurance +%d Crumbs. Steal back for a revenge bonus", thieves[1].DisplayName, insurance)
+		)
 		revenge[victim] = revenge[victim] or {}
 		for _, thief in thieves do
 			if thief ~= victim then

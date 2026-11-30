@@ -148,6 +148,7 @@ local function makeArrow(name: string, color: Color3)
 end
 local raidArrow = makeArrow("RaidArrow", Color3.fromRGB(255, 90, 80))
 local rareArrow = makeArrow("RareArrow", Color3.fromRGB(255, 210, 60))
+local recoveryArrow = makeArrow("RecoveryArrow", Color3.fromRGB(255, 150, 40)) -- follows a part, not a point
 
 -- Lock button: seals your nest for a while, then recharges. Shows the time left either way.
 local lockButton = Instance.new("TextButton")
@@ -619,9 +620,25 @@ remotes:WaitForChild("RareSpawn").OnClientEvent:Connect(function(position: Vecto
 	rareArrow.Until = os.clock() + Config.Rare.ArrowSeconds
 end)
 
+-- Recovery window: one of your trophies left your nest. Highlight it and point at it wherever it goes.
+remotes:WaitForChild("TrophyTaken").OnClientEvent:Connect(function(part: BasePart, seconds: number)
+	local glow = Instance.new("Highlight")
+	glow.FillColor = Color3.fromRGB(255, 150, 40)
+	glow.OutlineColor = Color3.fromRGB(255, 220, 120)
+	glow.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop -- visible through buildings
+	glow.Parent = part
+	task.delay(seconds, function()
+		glow:Destroy()
+	end)
+	recoveryArrow.Part = part
+	recoveryArrow.Until = os.clock() + seconds
+end)
+
 -- Revenge mark: a red marker over the bird who raided you. It is made here, on your own client,
 -- so only you see it.
+local revengeUntil: { [number]: number } = {} -- [raider UserId] = os.clock() the mark runs out
 remotes:WaitForChild("RevengeMark").OnClientEvent:Connect(function(raider: Player, seconds: number)
+	revengeUntil[raider.UserId] = os.clock() + seconds
 	local head = raider.Character and raider.Character:FindFirstChild("Head")
 	if not head then
 		return
@@ -675,6 +692,10 @@ local function blockedReason(prompt: ProximityPrompt): string?
 	if (owner:GetAttribute("RaidRating") or 0) < mine * Config.Raid.TooSmallRatio then
 		return "Too small to bother"
 	end
+	local left = math.ceil((player:GetAttribute(Config.raidCooldownAttribute(ownerId)) or 0) - Workspace:GetServerTimeNow())
+	if left > 0 and (revengeUntil[ownerId] or 0) < os.clock() then
+		return string.format("Raided recently: %d:%02d", left // 60, left % 60)
+	end
 	return nil
 end
 
@@ -688,12 +709,14 @@ end
 local function updateArrow(arrow)
 	local label = arrow.Label
 	local camera = Workspace.CurrentCamera
-	if not arrow.Target or os.clock() > arrow.Until or not camera then
+	local part = arrow.Part
+	local target = if part then (if part.Parent then part.Position else nil) else arrow.Target
+	if not target or os.clock() > arrow.Until or not camera then
 		label.Visible = false
 		return
 	end
 	local viewport = camera.ViewportSize
-	local point, onScreen = camera:WorldToViewportPoint(arrow.Target)
+	local point, onScreen = camera:WorldToViewportPoint(target)
 	if onScreen then
 		label.Position = UDim2.fromOffset(point.X, point.Y - 50)
 		label.Rotation = 90 -- pointing down at it
@@ -745,6 +768,7 @@ RunService.RenderStepped:Connect(function()
 	updateFeel()
 	updateArrow(raidArrow)
 	updateArrow(rareArrow)
+	updateArrow(recoveryArrow)
 	updatePrompts()
 end)
 
