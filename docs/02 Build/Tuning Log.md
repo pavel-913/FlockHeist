@@ -9,6 +9,8 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-11-30 | Match.* | (new) | LengthSeconds 600, IntermissionSeconds 25, PodiumSeconds 8, CatchUpShare 0.5, Xp Place 100/70/50, Finish 20, PerBank 2, PerRaid 5, MaxVisiblePigeons 8, MinimapRange 260 | Match mode slice 1, [[Match Mode Design]]. XP values and minimap range are my starting guesses. Tested at LengthSeconds 90, then set back to 600 |
+| 2026-11-30 | Stats.Lift.Effect | "+1 Lift" | "+1 Lift: recruit a pigeon" | Label only: Lift purchases are recruited pigeons now |
 | 2026-11-30 | Data.DebugForceLoadFail | (new) | false | Testing aid. Tested true once: the player was kicked with KickMessage and their save was untouched |
 | 2026-11-30 | Raid.SameVictimCooldownSeconds, InsuranceShare, RecoverySeconds | (new) | 600, 0.25, 60 | From [[Direction Decisions]]. Tested: second raid on the same victim refused with 9:47 left; revenge raid allowed through it; insurance +1 on a fry; highlight and arrow gone after 60 s |
 | 2026-11-30 | Raid.RatingWindowDays, StatFloorPerLevel, TooSmallRatio, UnderdogRatio, UnderdogBonus, RatingTickSeconds | (new) | 7, 0.1, 0.5, 2, 0.5, 1 | From [[Direction Decisions]]; StatFloorPerLevel 0.1 is my starting guess (0.4 new bird, 6.5 fully upgraded). Tested: rating 6.5 blocked from a 0.72 nest; a 0.72 bird got +3 underdog on a Golden fry |

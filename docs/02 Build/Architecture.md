@@ -1,6 +1,6 @@
 ---
 tags: [build, code]
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 # Architecture
@@ -23,11 +23,14 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | NestService | ServerScriptService.FlockHeist.NestService | ModuleScript | Raid experiment: 8 nest spots, move prompt, signs, trophy income with spot multipliers, shields, Lock, raid alerts, owner swat, revenge marks |
 | RareService | ServerScriptService.FlockHeist.RareService | ModuleScript | Raid experiment: times and announces Golden and Rainbow rare spawns |
 | HumanService | ServerScriptService.FlockHeist.HumanService | ModuleScript | Vendor, Chef, Guard and Snackers: chase, swat, distraction, shouts |
-| DataService | ServerScriptService.FlockHeist.DataService | ModuleScript | Raid experiment: loads and saves each player's Crumbs, stat levels and trophies with ProfileStore |
-| StatService | ServerScriptService.FlockHeist.StatService | ModuleScript | Raid experiment: stat ladder (Lift, Speed, Stamina, Grip): levels, purchases, Grip rolls |
+| DataService | ServerScriptService.FlockHeist.DataService | ModuleScript | Raid/match experiment: loads and saves XP and the peak Nest Value with ProfileStore. Match mode no longer loads or writes Crumbs, stat levels or trophies |
+| StatService | ServerScriptService.FlockHeist.StatService | ModuleScript | Stat ladder (Lift, Speed, Stamina, Grip): levels, purchases, Grip rolls. Match mode: in-match upgrades, reset each match; a human swat scatters one Lift level (pigeon) |
+| MatchService | ServerScriptService.FlockHeist.MatchService | ModuleScript | Match experiment: match loop and intermission, score, leader crown, results and XP, catch-up Crumbs for late joiners |
 | RaidFairness | ServerScriptService.FlockHeist.RaidFairness | ModuleScript | Raid experiment: Nest Value and Raid Rating, raid bands, underdog bonus, repeat-raid lock, insurance |
 | ProfileStore | ServerStorage.ProfileStore | ModuleScript | Third-party saving library, see "How saving works". Do not edit |
 | FlightClient | StarterPlayer.StarterPlayerScripts.FlockHeist.FlightClient | LocalScript | Flight (with Speed and Stamina levels), input, on-screen status, Lock and Upgrades buttons and panel, swat knockback, dive FOV, wind |
+| MatchClient | StarterPlayer.StarterPlayerScripts.FlockHeist.MatchClient | LocalScript | Match experiment: timer, live top-5 leaderboard and your rank, podium and results screens, rotating minimap |
+| PigeonClient | StarterPlayer.StarterPlayerScripts.FlockHeist.PigeonClient | LocalScript | Match experiment: draws every bird's recruited pigeons in a V (max 8, then a count) and flies scattered ones away |
 
 Source files live in `src/` with the same folder layout. Rojo syncs `src/` into Studio through `default.project.json`.
 
@@ -81,6 +84,13 @@ flowchart LR
   CS -- "may raider take this trophy?" --> RF
   NS -- "underdog bonus, insurance and repeat-raid timers on a raid" --> RF
   RF -- "nest value, has revenge" --> NS
+  MS[MatchService]
+  MC[MatchClient]
+  PC[PigeonClient]
+  MS -- "reset world, reset stats, add XP" --> M
+  MS -- "MatchResults; Match* folder attributes; leaderstats.Score" --> MC
+  ST -- "LiftLevel (pigeon count)" --> PC
+  CS -- "banked, raided (via Main)" --> MS
   DS -- "peak Nest Value" --> RF
   RF -- "RaidRating, NestValue, RaidCooldown_* (player attributes)" --> FC
   M -- "TrophyTaken (RemoteEvent)" --> FC
@@ -127,7 +137,12 @@ flowchart LR
 | Player attribute | CarrySpeed | Server sets | Speed multiplier while carrying, 0.35 to 1 |
 | Player attribute | DizzyUntil | Server sets | Server time until which the bird cannot flap |
 | Player attribute | Carrying | Server sets | Name of the held loot, or empty |
-| leaderstats | Crumbs, Lift | Server sets | Shown on the player list |
+| leaderstats | Crumbs, Lift, Score | Server sets | Shown on the player list. Score (match experiment) = Crumbs earned this match |
+| RemoteEvent | MatchResults | Server to every client | Match experiment: the final ranking { UserId, Name, Score, Xp, Saved } for the podium and results list |
+| Folder attribute | MatchState, MatchEndsAt, NextMatchAt, MatchLeader | Server sets | Match experiment: "Running" or "Intermission", end and next-start server times, leader's UserId |
+| Player attribute | XP | Server sets | Match experiment: saved XP total |
+| Part attribute | OwnerId, NestIndex (nests) | Server sets | Match experiment: nest owner and spot index (owner colour on the minimap) |
+| CollectionService tag | FlockHeistNest, FlockHeistTrophy, FlockHeistRare | Server sets | Match experiment: what the minimap draws |
 
 ## How carrying works
 
@@ -162,7 +177,22 @@ Round 2 additions:
 - **Revenge:** NestService.onRaided pays avengers 2x the trophy Value, then marks the thieves for the victim for 60 s (RevengeMark, drawn client-side so only the victim sees it). An avenger ignores the raider's RaidShieldUntil, not their join shield or lock.
 - **Toast order:** a raider's "Raided" toast is sent before onRaided, and onRaided sends one combined toast for revenge and underdog bonuses, so the bonus is the last one they see.
 
+## How matches work (experiment/match branch)
+
+Design: [[Match Mode Design]]. MatchService runs a loop: match of `Config.Match.LengthSeconds` (600), then `IntermissionSeconds` (25), forever. The first match starts when the server starts.
+
+- **Start:** Main's ResetWorld runs CargoService.resetForMatch (removes every trophy and leftover rare spawn, sends other loot home) then NestService.resetForMatch (clears slots, locks, raid shields, lock recharge, revenge marks; owners keep their spots and join shields). Every player's Crumbs and Score go to 0, StatService.setLevels(player, {}) puts all stats at level 1, and LoadCharacter respawns them; CharacterAdded always pivots a character onto its owner's nest.
+- **Score:** leaderstats.Score. MatchService watches each player's Crumbs: any rise while a match runs is added to the score, a drop (spending, the reset) is ignored. So every earning path (banking, income, bonuses, insurance, catch-up) counts with no hook in each service.
+- **Leader:** every `LeaderTickSeconds` the highest score above 0 becomes leader (a tie keeps the current one); the `MatchLeader` folder attribute is set and a BillboardGui crown (AlwaysOnTop, fixed pixel size, no max distance) is kept on the leader's Head, rebuilt after respawns.
+- **End:** ranking by score, ties by UserId (the same order the HUD uses). XP per player, only if their score is above 0: `Xp.Place[rank]` + `Xp.Finish` + banks x `PerBank` + raids x `PerRaid`. Banks and raids are counted from CargoService's OnBanked and NestService's OnRaided callbacks in Main. DataService.addXp adds it to the profile. The ranking goes to every client on MatchResults: MatchClient shows the podium for `PodiumSeconds`, then the full list until the next match starts.
+- **Late join:** a player who joins while a match runs gets `CatchUpShare` x the median score of the others, as Crumbs (so it also counts toward their score). Their nest has the normal 60 s join shield.
+- **Pigeons:** each Lift level above 1 is a recruited pigeon. PigeonClient draws them on every client from the LiftLevel attribute (up to `MaxVisiblePigeons`, then "xN" on the last one). A human swat calls StatService.scatterPigeon (-1 Lift level); clients see the level drop and fly one pigeon away.
+- **Minimap:** MatchClient, bottom left, a CanvasGroup with a round corner so blips clip to the circle. Up is the camera's look direction. Blips: your nest (⌂), owned nests in `NestColors[NestIndex]`, the leader (👑), loose rares (★), and your trophies more than NestRadius from your nest (!). Things beyond `MinimapRange` are pinned to the rim.
+- **Test aid:** MatchService.endNow() ends the current match early (only from code running in the server's own scripts).
+
 ## How saving works (experiment/raid branch)
+
+**Match branch:** DataService loads and saves only XP and PeakNestValue. The saved Crumbs, Stats and Trophies fields stay in each profile untouched; nothing reads or writes them. TestStartTrophies is unused. The rest of this section describes the raid branch.
 
 DataService uses **ProfileStore 1.0.3** by loleris (MadStudioRoblox), Apache 2.0. Source: the official repository `MadStudioRoblox/ProfileStore`, commit `45c9847cbcf1fc260369c50eb335aba7c35aecdd` (the repository has no tagged releases). The file is `src/ServerStorage/ProfileStore.luau` with its licence beside it; Rojo maps it to ServerStorage.ProfileStore. Upgrade by replacing the file from a newer commit and updating this line.
 
@@ -212,5 +242,8 @@ Client-side. After the first flap the Humanoid is held in the Physics state (wit
 | Particle and bubble styling numbers sit in Celebration, HumanService and FlightClient, not Config | If they need tuning |
 | Seagull hits are judged on the server's lagged view of the bird | If dodging feels unfair on phones or high ping |
 | ProximityPrompts only show for loot on screen; big cargo must be looked at to grab | Fine for players; tests must aim the camera |
+| Match: the crown is an emoji BillboardGui, pigeons are two grey parts, the podium is a 2D panel | After match mode is kept |
+| Match: Raid Rating peaks and repeat-raid timers carry over between matches | If they block raids in a fresh match |
+| Match: the minimap sits bottom left, where the mobile thumbstick is | Before the phone test |
 
 Related: [[Prototype 0 Plan]], [[Core Loop and Mechanics]]

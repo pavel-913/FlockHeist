@@ -8,6 +8,7 @@
 -- the average position of its carriers. Ropes are Beams, purely visual. This keeps
 -- the cargo stable no matter how many birds hold it or how laggy they are.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -213,6 +214,7 @@ local function removeCargo(cargo)
 	for _, player in table.clone(cargo.Carriers) do
 		removeCarrier(cargo, player)
 	end
+	cargo.Thief = nil -- so a seagull that still holds it cannot send it home again
 	cargo.State = "Removed" -- dropped from the list on the next step
 	cargo.Part:Destroy()
 end
@@ -435,6 +437,9 @@ function createCargo(entry, folder: Instance)
 	part.Anchored = true
 	if entry.Rarity then
 		dressRare(part, entry.Rarity)
+		if entry.OneOff then
+			CollectionService:AddTag(part, "FlockHeistRare") -- the minimap shows loose rare spawns
+		end
 	end
 	part.CanCollide = entry.Holder == nil -- birds must not bump into food held overhead
 	part.CFrame = home
@@ -442,6 +447,7 @@ function createCargo(entry, folder: Instance)
 	part:SetAttribute("Value", def.Value)
 	if entry.Trophy then
 		part:SetAttribute("TrophyOwner", entry.Trophy.Owner.UserId) -- lets the client label raid prompts
+		CollectionService:AddTag(part, "FlockHeistTrophy") -- the minimap finds your stolen trophy
 	end
 
 	local ropePoint = Instance.new("Attachment")
@@ -815,6 +821,18 @@ end
 function CargoService.carriesTrophyOf(player: Player, nest): boolean
 	local cargo = carrying[player]
 	return cargo ~= nil and cargo.Trophy ~= nil and cargo.Trophy.Nest == nest
+end
+
+-- A new match: every trophy and leftover rare spawn goes, and all other loot goes back home.
+-- Banked park loot is already on its respawn timer and is left alone.
+function CargoService.resetForMatch()
+	for _, cargo in table.clone(cargos) do
+		if cargo.State ~= "Removed" and (cargo.Trophy or cargo.OneOff) then
+			removeCargo(cargo)
+		elseif cargo.State == "Active" then
+			resetHome(cargo)
+		end
+	end
 end
 
 -- Loot that a human carries around (a snacker's lunch). Called by HumanService.

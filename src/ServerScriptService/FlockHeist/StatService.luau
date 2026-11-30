@@ -1,5 +1,6 @@
 --!nonstrict
--- StatService: the stat ladder (Lift, Speed, Stamina, Grip).
+-- StatService: the stat ladder (Lift, Speed, Stamina, Grip). Match mode: in-match upgrades, reset to
+-- level 1 every match and never saved. Each Lift level above 1 is a recruited pigeon (drawn by PigeonClient).
 --
 -- Levels live on the player as attributes ("LiftLevel", "SpeedLevel", ...), so the client can show
 -- them and apply Speed and Stamina to flight. Lift is also kept as the effective "Lift" attribute,
@@ -44,6 +45,16 @@ function StatService.setLevels(player: Player, levels: { [string]: number })
 		local level = tonumber(levels[stat]) or 1
 		setLevel(player, stat, math.clamp(math.floor(level), 1, Stats[stat].MaxLevel))
 	end
+end
+
+-- A human swat scatters one recruited pigeon: -1 Lift level. The client sees LiftLevel drop and flies it away.
+function StatService.scatterPigeon(player: Player): boolean
+	local level = levelOf(player, "Lift")
+	if level <= 1 then
+		return false
+	end
+	setLevel(player, "Lift", level - 1)
+	return true
 end
 
 -- True if this player's Grip holds on through a swat.

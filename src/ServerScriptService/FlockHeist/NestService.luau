@@ -15,6 +15,7 @@
 -- Trophies themselves are cargo records owned by CargoService; this module only keeps
 -- the nests, their slots and their timers.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -127,6 +128,7 @@ local function setOwner(nest, player: Player?)
 	nest.Part.Color = if player then OWNED_COLOR else EMPTY_COLOR
 	nest.MovePrompt.Enabled = player == nil -- only free spots can be moved into
 	nest.IncomeCarry = 0
+	nest.Part:SetAttribute("OwnerId", if player then player.UserId else nil) -- for the minimap
 	if player then
 		byPlayer[player] = nest
 	end
@@ -147,6 +149,8 @@ local function createNest(spot, index: number, folder: Instance)
 	part.Color = EMPTY_COLOR
 	part.Material = Enum.Material.WoodPlanks
 	part.TopSurface = Enum.SurfaceType.Smooth
+	part:SetAttribute("NestIndex", index) -- picks the owner colour on the minimap
+	CollectionService:AddTag(part, "FlockHeistNest")
 	part.Parent = folder
 
 	local gui = Instance.new("BillboardGui")
@@ -287,6 +291,23 @@ NestService.release = release
 
 function NestService.nestOf(player: Player)
 	return byPlayer[player]
+end
+
+-- A new match: every nest is empty (CargoService removes the trophies), with no lock, raid shield,
+-- lock recharge or revenge mark left over. Owners keep their spots and join shields.
+function NestService.resetForMatch()
+	for _, nest in nests do
+		nest.Slots = {}
+		nest.RaidShieldUntil = 0
+		nest.LockedUntil = 0
+		nest.IncomeCarry = 0
+	end
+	table.clear(lockReadyAt)
+	table.clear(revenge)
+	for _, player in Players:GetPlayers() do
+		player:SetAttribute("LockedUntil", nil)
+		player:SetAttribute("LockReadyAt", nil)
+	end
 end
 
 -- Has `avenger` got a live revenge mark on `raider`?

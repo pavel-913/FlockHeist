@@ -21,6 +21,7 @@ local RareService = require(script.Parent:WaitForChild("RareService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local StatService = require(script.Parent:WaitForChild("StatService"))
 local RaidFairness = require(script.Parent:WaitForChild("RaidFairness"))
+local MatchService = require(script.Parent:WaitForChild("MatchService"))
 
 -- Remotes ------------------------------------------------------------------
 
@@ -79,6 +80,10 @@ buyStatRemote.Parent = remotes
 local trophyTakenRemote = Instance.new("RemoteEvent")
 trophyTakenRemote.Name = "TrophyTaken" -- server -> owner: this trophy left your nest; highlight and point at it for this many seconds
 trophyTakenRemote.Parent = remotes
+
+local matchResultsRemote = Instance.new("RemoteEvent")
+matchResultsRemote.Name = "MatchResults" -- server -> every client: the ranking at the end of a match (podium, results)
+matchResultsRemote.Parent = remotes
 
 remotes.Parent = sharedFolder
 
@@ -145,7 +150,10 @@ CargoService.init({
 	Layout = layout,
 	Notify = notify,
 	Nests = NestService,
-	OnBanked = Celebration.celebrate,
+	OnBanked = function(def, carriers: { Player }, value: number, position: Vector3)
+		Celebration.celebrate(def, carriers, value, position)
+		MatchService.onBanked(carriers)
+	end,
 	OnRobbed = function(guardId: string, player: Player)
 		HumanService.onRobbed(guardId, player)
 	end,
@@ -176,7 +184,10 @@ NestService.init({
 	end,
 	ForceDrop = CargoService.forceDrop,
 	UnderdogBonus = RaidFairness.underdogBonus,
-	OnRaided = RaidFairness.onRaided,
+	OnRaided = function(victim: Player, thieves: { Player }, value: number): number
+		MatchService.onRaided(thieves)
+		return RaidFairness.onRaided(victim, thieves, value)
+	end,
 	Knockback = function(player: Player, from: Vector3)
 		swattedRemote:FireClient(player, from)
 	end,
@@ -202,14 +213,8 @@ RareService.init({
 	end,
 })
 
--- After NestService, so a joining player already has a nest when their saved trophies load.
 DataService.init({
-	NestOf = NestService.nestOf,
-	AddTrophy = CargoService.addTrophy,
-	OwnedTrophies = CargoService.ownedTrophies,
 	ReleaseNest = NestService.release,
-	GetStatLevels = StatService.getLevels,
-	SetStatLevels = StatService.setLevels,
 	GetPeak = RaidFairness.getPeak,
 	SetPeak = RaidFairness.setPeak,
 })
@@ -221,6 +226,23 @@ RaidFairness.init({
 
 StatService.init({
 	Notify = notify,
+})
+
+MatchService.init({
+	ResetWorld = function()
+		CargoService.resetForMatch() -- before the nests, so no trophy is left on a cleared slot
+		NestService.resetForMatch()
+	end,
+	ResetStats = function(player: Player)
+		StatService.setLevels(player, {})
+	end,
+	NestOf = NestService.nestOf,
+	AddXp = DataService.addXp,
+	Notify = notify,
+	NotifyAll = notifyAll,
+	SendResults = function(results)
+		matchResultsRemote:FireAllClients(results)
+	end,
 })
 
 buyStatRemote.OnServerEvent:Connect(function(player, stat)
@@ -241,16 +263,15 @@ HumanService.init({
 	AddHeldLoot = CargoService.addHeldCargo,
 	Swat = function(player: Player, human)
 		local dropped = CargoService.forceDrop(player, Config.Human.DizzySeconds, true) -- Grip applies to human swats only
+		local scattered = StatService.scatterPigeon(player) -- a human swat scatters one recruited pigeon
 		swattedRemote:FireClient(player, human.Body.Position)
 		local character = player.Character
 		Sfx.play("Dizzy", character and character:FindFirstChild("HumanoidRootPart"))
-		notify(
-			player,
-			if dropped
-				then "Swatted! You dropped your loot."
-				elseif CargoService.isCarrying(player) then "Swatted! Your Grip held on to the loot."
-				else "Swatted! You are dizzy."
-		)
+		local text = if dropped
+			then "Swatted! You dropped your loot."
+			elseif CargoService.isCarrying(player) then "Swatted! Your Grip held on to the loot."
+			else "Swatted! You are dizzy."
+		notify(player, text .. (if scattered then " A pigeon flew off." else ""))
 	end,
 })
 

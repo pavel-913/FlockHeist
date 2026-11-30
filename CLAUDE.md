@@ -53,6 +53,9 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 | `ServerScriptService/FlockHeist/RaidFairness.luau` | `ServerScriptService.FlockHeist.RaidFairness` | ModuleScript (experiment/raid branch) |
 | `ServerStorage/ProfileStore.luau` | `ServerStorage.ProfileStore` | ModuleScript, third-party, do not edit (experiment/raid branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/FlightClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.FlightClient` | LocalScript |
+| `ServerScriptService/FlockHeist/MatchService.luau` | `ServerScriptService.FlockHeist.MatchService` | ModuleScript (experiment/match branch) |
+| `StarterPlayer/StarterPlayerScripts/FlockHeist/MatchClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.MatchClient` | LocalScript (experiment/match branch) |
+| `StarterPlayer/StarterPlayerScripts/FlockHeist/PigeonClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.PigeonClient` | LocalScript (experiment/match branch) |
 
 `FlockHeist` in each service is a Folder.
 
@@ -98,7 +101,8 @@ When adding a script, add its row to the table above and to `docs/02 Build/Archi
 
 - TestStartTrophies must be 0 before any public release.
 
-- **Studio runs the raid experiment.** The cloud place (version 19 on) matches Git branch `experiment/raid`, not `main`. Work on that branch when pushing to Studio. Version 17 is the last save matching `main`.
+- **Studio runs the match experiment.** The cloud place (version 40 on) matches Git branch `experiment/match` (branched from `experiment/raid`). Work on that branch when pushing to Studio. Versions 19 to 36 match `experiment/raid`; version 17 is the last save matching `main`.
+- **Match mode** (`experiment/match`): 10-minute matches, score = Crumbs earned this match, crown, podium, XP saved; Crumbs, stat levels and trophies reset each match and are no longer saved. See [[Match Mode Design]] and Architecture "How matches work".
 
 - **Saving and the stat ladder exist on `experiment/raid` only** (Progression Plan steps 1 and 2). Saves go to the test store `Config.Data.StoreName` = "FlockHeist_Test_v1"; the Lift upgrade perch is replaced by the Upgrades panel (U).
 

@@ -30,10 +30,11 @@ Config.Lift = {
 
 -- Stat ladder. Every stat starts at level 1; the next level costs BaseCost * CostGrowth^(level - 1).
 -- Bought from the Upgrades panel (HUD button or U). Never sold for Robux: no pay-to-win.
+-- Match mode: levels reset to 1 every match and are not saved. Each Lift level is a recruited pigeon.
 Config.Stats = {
 	CostGrowth = 1.35,
 	Order = { "Lift", "Speed", "Stamina", "Grip" }, -- panel order, and the only stat names the server accepts
-	Lift = { BaseCost = 40, MaxLevel = 25, PerLevel = 1, Label = "Lift", Effect = "+1 Lift" },
+	Lift = { BaseCost = 40, MaxLevel = 25, PerLevel = 1, Label = "Lift", Effect = "+1 Lift: recruit a pigeon" },
 	Speed = { BaseCost = 30, MaxLevel = 15, PerLevel = 0.03, Label = "Speed", Effect = "+3% flight speed" },
 	Stamina = { BaseCost = 30, MaxLevel = 15, PerLevel = 8, Label = "Stamina", Effect = "+8 max stamina" },
 	Grip = { BaseCost = 60, MaxLevel = 10, PerLevel = 0.05, Label = "Grip", Effect = "+5% chance to keep loot when a human swats" },
@@ -179,7 +180,7 @@ Config.Raid = {
 	AlertSeconds = 5, -- how long the raid arrow points at your nest
 	AlertCooldown = 8, -- at most one raid alert per nest this often
 	MoveCooldown = 60, -- seconds between "Move nest here" uses (the first move is free)
-	TestStartTrophies = 3, -- testing aid: each new nest starts with this many fry trophies. Must be 0 before any public release
+	TestStartTrophies = 3, -- unused in match mode (trophies belong to the match). Open-world aid: must be 0 before any public release
 
 	-- Raid Rating (hidden) = the higher of the peak Nest Value in the last RatingWindowDays and
 	-- StatFloorPerLevel x total stat levels. Nest Value = the nest's income per second.
@@ -257,6 +258,39 @@ Config.NestSpots = {
 	FountainStatue = 1.25,
 	Billboard = 1.2,
 	Chimney = 1.2,
+}
+
+-- Match mode (experiment): short server-wide matches. Score = Crumbs earned this match; spending never lowers it.
+Config.Match = {
+	LengthSeconds = 600, -- one match
+	IntermissionSeconds = 25, -- between matches; the podium shows first, then the results list
+	PodiumSeconds = 8,
+	LeaderTickSeconds = 0.5, -- how often the leader and the crown are checked
+	LeaderboardSize = 5, -- rows on the HUD's live leaderboard
+	CatchUpShare = 0.5, -- a late joiner gets this share of the current median score in Crumbs
+	Xp = {
+		Place = { 100, 70, 50 }, -- 1st, 2nd, 3rd
+		Finish = 20, -- everyone still there at the end
+		PerBank = 2, -- each fresh loot banked
+		PerRaid = 5, -- each trophy raided into your nest
+	},
+	CrownHeight = 4, -- studs above the leader's head
+	MaxVisiblePigeons = 8, -- recruited pigeons drawn per player; above this the flock shows a count
+	PigeonSpacing = 2.6, -- studs between pigeons in the V
+	PigeonFollow = 6, -- how tightly pigeons follow (higher = stiffer)
+	PigeonScatterSeconds = 2, -- a scattered pigeon flies off this long, then disappears
+	MinimapSize = 190, -- pixels
+	MinimapRange = 260, -- studs from the centre to the rim
+	NestColors = { -- owner colour per nest spot, in Greybox's nest order (HUD minimap)
+		Color3.fromRGB(230, 80, 80),
+		Color3.fromRGB(80, 150, 240),
+		Color3.fromRGB(90, 200, 100),
+		Color3.fromRGB(240, 200, 60),
+		Color3.fromRGB(180, 100, 230),
+		Color3.fromRGB(250, 140, 50),
+		Color3.fromRGB(60, 210, 210),
+		Color3.fromRGB(240, 120, 190),
+	},
 }
 
 -- Order Up: a server-wide order for one loot type, paying extra.

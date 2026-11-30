@@ -7,6 +7,12 @@ updated: 2026-11-29
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-11-30: Experiment: match mode
+
+**Decision:** On branch `experiment/match` (from `experiment/raid`), play is split into server-wide 10-minute matches with a 25 s intermission. Crumbs, stat levels (now in-match upgrades) and trophies belong to the match and reset at its start; score is Crumbs earned this match and spending never lowers it. Only XP (and the Raid Rating peak) is saved. Late joiners get half the median score as Crumbs. Each Lift level is a visible recruited pigeon; a human swat scatters one. Design: [[Match Mode Design]].
+**Why:** Matches remove AFK farming, reset fairness every 10 minutes and give every session a winner and a story, which the open-world grind did not.
+**Trade-off:** Long-term progress now rests on XP alone until Bird Level and the skill tree exist (slice 3). Old saved Crumbs, levels and trophies stay in the profiles, unused, so going back to the raid branch keeps them. The cloud place now runs this branch.
+
 ## 2026-11-30: Raid Rating decides who may raid whom
 
 **Decision:** Each player has a hidden Raid Rating: the higher of their peak Nest Value in the last 7 days (saved) and 0.1 per stat level. You can't grab trophies from an owner rated below half yours ("Too small to bother"); raiding an owner rated above twice yours pays a 50% underdog bonus. The same raider can bank from the same victim once every 10 minutes unless they hold a revenge mark on that victim. Victims get 25% of a stolen trophy's Value as insurance and see the trophy for 60 s. Grip no longer helps against a nest owner's swat. From [[Direction Decisions]] section 3.
