@@ -53,9 +53,6 @@ local api = {
 	MoveTrophies = function(_from, _to) end,
 	KnockLoose = function(_nest) end,
 	RevengeMark = function(_victim: Player, _raider: Player, _seconds: number) end,
-	UnderdogBonus = function(_raider: Player, _owner: Player, _value: number): number
-		return 0
-	end,
 	OnRaided = function(_victim: Player, _thieves: { Player }, _value: number): number
 		return 0 -- RaidFairness: repeat-raid timers and insurance; returns the insurance paid
 	end,
@@ -315,12 +312,6 @@ function NestService.hasRevenge(avenger: Player, raider: Player): boolean
 	return hasRevenge(avenger, raider, os.clock())
 end
 
--- The player's Nest Value (income per second), or 0 without a nest.
-function NestService.nestValue(player: Player): number
-	local nest = byPlayer[player]
-	return if nest then valueOf(nest) else 0
-end
-
 function NestService.ownerName(nest): string
 	return if nest.Owner then nest.Owner.DisplayName else "Nobody"
 end
@@ -421,8 +412,7 @@ end
 
 -- A trophy from this nest was banked in someone else's nest: shield it for a while.
 -- `value` is the stolen trophy's Value (rarity included).
--- Pays revenge and underdog bonuses (one toast per thief, so neither hides the other),
--- then marks the thieves for the victim.
+-- Pays the revenge bonus, then marks the thieves for the victim.
 function NestService.onRaided(nest, thieves: { Player }, value: number)
 	local now = os.clock()
 	local victim = nest.Owner
@@ -430,19 +420,10 @@ function NestService.onRaided(nest, thieves: { Player }, value: number)
 	local tuning = Config.Revenge
 	for _, thief in thieves do
 		if victim and thief ~= victim then
-			local total, title = 0, ""
 			if hasRevenge(thief, victim, now) then
-				total += math.floor(value * tuning.BonusMultiplier)
-				title ..= string.format("REVENGE on %s! ", victim.DisplayName)
-			end
-			local underdog = api.UnderdogBonus(thief, victim, value)
-			if underdog > 0 then
-				total += underdog
-				title ..= "UNDERDOG! "
-			end
-			if total > 0 then
-				addCrumbs(thief, total)
-				api.Notify(thief, string.format("%s+%d bonus Crumbs", title, total))
+				local bonus = math.floor(value * tuning.BonusMultiplier)
+				addCrumbs(thief, bonus)
+				api.Notify(thief, string.format("REVENGE on %s! +%d bonus Crumbs", victim.DisplayName, bonus))
 			end
 		end
 	end

@@ -355,7 +355,7 @@ local function tryGrab(cargo, player: Player)
 	if (root.Position - cargo.Part.Position).Magnitude > reach then
 		return
 	end
-	-- Someone else's trophy, carried or not: raid fairness decides first (rating bands, repeat raids).
+	-- Someone else's trophy, carried or not: raid fairness decides first (the repeat-raid lock).
 	local trophy = cargo.Trophy
 	if trophy and player ~= trophy.Owner then
 		local ok, reason = canTakeTrophy(player, trophy.Owner)
@@ -831,6 +831,15 @@ function CargoService.resetForMatch()
 			removeCargo(cargo)
 		elseif cargo.State == "Active" then
 			resetHome(cargo)
+		end
+	end
+end
+
+-- The match ended: every rare spawn not yet banked goes, carried or not.
+function CargoService.removeRares()
+	for _, cargo in table.clone(cargos) do
+		if cargo.OneOff and cargo.State ~= "Removed" then
+			removeCargo(cargo)
 		end
 	end
 end

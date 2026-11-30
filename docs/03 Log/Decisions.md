@@ -7,6 +7,12 @@ updated: 2026-11-29
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-11-30: Raid Rating dropped: matches reset everyone
+
+**Decision:** On `experiment/match`, Raid Rating, its "Too small to bother" band and the underdog bonus are removed from code, Config and player attributes. Anyone may raid anyone. The repeat-raid lock stays, at 90 s instead of 10 minutes (`Config.Match.RepeatRaidSeconds`), cleared at each new match, with the revenge exception.
+**Why:** Every bird starts a match at 0 with level-1 stats, so there is no long-term strength gap to protect against. A rating carried over from earlier matches only blocked fair raids.
+**Trade-off:** A skilled bird can still farm one weaker bird within a match, limited to one banked raid per 90 s per victim. Old profiles keep a PeakNestValue field that nothing reads. This replaces the 30 November entry "Raid Rating decides who may raid whom" for the match branch.
+
 ## 2026-11-30: Experiment: match mode
 
 **Decision:** On branch `experiment/match` (from `experiment/raid`), play is split into server-wide 10-minute matches with a 25 s intermission. Crumbs, stat levels (now in-match upgrades) and trophies belong to the match and reset at its start; score is Crumbs earned this match and spending never lowers it. Only XP (and the Raid Rating peak) is saved. Late joiners get half the median score as Crumbs. Each Lift level is a visible recruited pigeon; a human swat scatters one. Design: [[Match Mode Design]].

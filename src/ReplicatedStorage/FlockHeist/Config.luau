@@ -182,17 +182,7 @@ Config.Raid = {
 	MoveCooldown = 60, -- seconds between "Move nest here" uses (the first move is free)
 	TestStartTrophies = 3, -- unused in match mode (trophies belong to the match). Open-world aid: must be 0 before any public release
 
-	-- Raid Rating (hidden) = the higher of the peak Nest Value in the last RatingWindowDays and
-	-- StatFloorPerLevel x total stat levels. Nest Value = the nest's income per second.
-	RatingWindowDays = 7,
-	StatFloorPerLevel = 0.1, -- Crumbs/s of rating per stat level: 0.4 for a new bird, 6.5 fully upgraded
-	RatingTickSeconds = 1, -- how often Nest Value and Raid Rating are refreshed
-	TooSmallRatio = 0.5, -- you can't raid an owner rated below this x your rating ("Too small to bother")
-	UnderdogRatio = 2, -- raiding an owner rated above this x yours pays an underdog bonus
-	UnderdogBonus = 0.5, -- that bonus, as a share of the trophy's Value, in instant Crumbs when banked
-
-	-- Losing stings, not ruins.
-	SameVictimCooldownSeconds = 600, -- one banked raid per raider per victim this often, unless it is revenge
+	-- Losing stings, not ruins. The repeat-raid lock is Config.Match.RepeatRaidSeconds.
 	InsuranceShare = 0.25, -- the victim gets this share of a stolen trophy's Value when it is banked
 	RecoverySeconds = 60, -- the victim sees a highlight and an arrow on a trophy this long after it leaves their nest
 }
@@ -206,7 +196,6 @@ end
 -- Saving (ProfileStore). Changing StoreName starts everyone from scratch: use it to wipe test data.
 Config.Data = {
 	StoreName = "FlockHeist_Test_v1",
-	SnapshotSeconds = 5, -- how often a player's live state is copied into their profile
 	KickMessage = "Your Flock Heist save could not be loaded, so nothing was changed. Please rejoin in a minute.",
 	SessionEndedMessage = "Your Flock Heist save was opened somewhere else. Please rejoin.",
 	DebugForceLoadFail = false, -- testing aid: true makes every load fail, to see the kick message. Keep false
@@ -221,7 +210,7 @@ Config.Lock = {
 
 -- Announced rare spawns (raid experiment): one-off Golden or Rainbow loot at a random food spot.
 Config.Rare = {
-	MinIntervalSeconds = 120, -- a rare spawns every 120 to 180 seconds
+	MinIntervalSeconds = 120, -- a rare spawns every 120 to 180 seconds (only during a match)
 	MaxIntervalSeconds = 180,
 	GoldenChance = 0.8, -- the rest are Rainbow
 	ArrowSeconds = 15, -- everyone's HUD points at a new rare this long
@@ -267,7 +256,8 @@ Config.Match = {
 	PodiumSeconds = 8,
 	LeaderTickSeconds = 0.5, -- how often the leader and the crown are checked
 	LeaderboardSize = 5, -- rows on the HUD's live leaderboard
-	CatchUpShare = 0.5, -- a late joiner gets this share of the current median score in Crumbs
+	CatchUpShare = 0.5, -- a late joiner gets this share of the current median score in Crumbs (first join in a match only)
+	RepeatRaidSeconds = 90, -- one banked raid per raider per victim this often, unless it is revenge; cleared each match
 	Xp = {
 		Place = { 100, 70, 50 }, -- 1st, 2nd, 3rd
 		Finish = 20, -- everyone still there at the end

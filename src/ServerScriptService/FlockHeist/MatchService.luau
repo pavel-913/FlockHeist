@@ -8,7 +8,7 @@
 --             runs adds to it; spending lowers Crumbs but never the score.
 --   Leader    the highest score wears a crown visible across the map (ties keep the current leader).
 --   End       ranking, XP by placement and actions (saved by DataService), results sent to every client.
---   Late join a player who joins mid-match gets CatchUpShare of the median score in Crumbs. Their nest
+--   Late join a player who first joins mid-match gets CatchUpShare of the median score in Crumbs (once per match). Their nest
 --             already has the join shield (Config.Raid.JoinProtectSeconds).
 --
 -- Match state for clients lives as attributes on ReplicatedStorage.FlockHeist:
@@ -27,9 +27,11 @@ local running = false
 local leader: Player? = nil
 local crown: BillboardGui? = nil
 local actions: { [Player]: { Banks: number, Raids: number } } = {}
+local joinedThisMatch: { [number]: boolean } = {} -- UserIds that already had their chance at catch-up Crumbs
 
 local api = {
 	ResetWorld = function() end, -- empty every nest, send loot home
+	OnMatchEnd = function() end, -- clear what must not last into the break (rare spawns)
 	ResetStats = function(_player: Player) end, -- stat levels back to 1
 	NestOf = function(_player: Player)
 		return nil
@@ -161,6 +163,7 @@ end
 local function startMatch()
 	api.ResetWorld()
 	table.clear(actions)
+	table.clear(joinedThisMatch)
 	for _, player in Players:GetPlayers() do
 		local score, crumbs = stat(player, "Score"), stat(player, "Crumbs")
 		if crumbs then
@@ -170,6 +173,7 @@ local function startMatch()
 			score.Value = 0
 		end
 		api.ResetStats(player)
+		joinedThisMatch[player.UserId] = true
 		task.spawn(player.LoadCharacter, player) -- CharacterAdded puts them on their nest
 	end
 	leader = nil
@@ -183,6 +187,7 @@ end
 
 local function endMatch()
 	running = false
+	api.OnMatchEnd()
 	local xp = Config.Match.Xp
 	local results = {}
 	for rank, player in ranking() do
@@ -235,7 +240,9 @@ local function onPlayerAdded(player: Player)
 		task.spawn(spawnAtNest, player, player.Character)
 	end
 
-	if running then
+	-- Catch-up only on the first join in a match: leaving and rejoining the same match gives none.
+	if running and not joinedThisMatch[player.UserId] then
+		joinedThisMatch[player.UserId] = true
 		local catchUp = math.floor(medianScore(player) * Config.Match.CatchUpShare)
 		if catchUp > 0 then
 			crumbs.Value += catchUp -- counts toward their score, like any Crumbs earned in the match

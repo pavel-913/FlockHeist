@@ -183,7 +183,6 @@ NestService.init({
 		revengeMarkRemote:FireClient(victim, raider, seconds)
 	end,
 	ForceDrop = CargoService.forceDrop,
-	UnderdogBonus = RaidFairness.underdogBonus,
 	OnRaided = function(victim: Player, thieves: { Player }, value: number): number
 		MatchService.onRaided(thieves)
 		return RaidFairness.onRaided(victim, thieves, value)
@@ -215,12 +214,9 @@ RareService.init({
 
 DataService.init({
 	ReleaseNest = NestService.release,
-	GetPeak = RaidFairness.getPeak,
-	SetPeak = RaidFairness.setPeak,
 })
 
 RaidFairness.init({
-	NestValue = NestService.nestValue,
 	HasRevenge = NestService.hasRevenge,
 })
 
@@ -232,7 +228,9 @@ MatchService.init({
 	ResetWorld = function()
 		CargoService.resetForMatch() -- before the nests, so no trophy is left on a cleared slot
 		NestService.resetForMatch()
+		RaidFairness.resetForMatch()
 	end,
+	OnMatchEnd = CargoService.removeRares,
 	ResetStats = function(player: Player)
 		StatService.setLevels(player, {})
 	end,

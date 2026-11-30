@@ -688,10 +688,6 @@ local function blockedReason(prompt: ProximityPrompt): string?
 	if not owner then
 		return nil
 	end
-	local mine = player:GetAttribute("RaidRating") or 0
-	if (owner:GetAttribute("RaidRating") or 0) < mine * Config.Raid.TooSmallRatio then
-		return "Too small to bother"
-	end
 	local left = math.ceil((player:GetAttribute(Config.raidCooldownAttribute(ownerId)) or 0) - Workspace:GetServerTimeNow())
 	if left > 0 and (revengeUntil[ownerId] or 0) < os.clock() then
 		return string.format("Raided recently: %d:%02d", left // 60, left % 60)

@@ -3,7 +3,7 @@
 --
 --   Top left      match timer, live top-5 leaderboard, and your own rank below it if you are not in it.
 --   Centre        at match end: a podium for the top three, then a results list for everyone.
---   Bottom left   a round minimap that turns with the camera: your nest, other nests in owner colours,
+--   Top right     a round minimap that turns with the camera: your nest, other nests in owner colours,
 --                 the leader's crown, rare spawns, and your stolen trophy while it is away from your nest.
 --
 -- Everything here only reads: match state comes from attributes on ReplicatedStorage.FlockHeist,
@@ -219,8 +219,8 @@ end)
 local map = Instance.new("CanvasGroup") -- a CanvasGroup clips its children to the round corner
 map.Name = "Minimap"
 map.Size = UDim2.fromOffset(tuning.MinimapSize, tuning.MinimapSize)
-map.Position = UDim2.new(0, 16, 1, -16)
-map.AnchorPoint = Vector2.new(0, 1)
+map.Position = UDim2.new(1, -16, 0, 8) -- top right: clear of the phone thumbstick (bottom left) and jump button (bottom right)
+map.AnchorPoint = Vector2.new(1, 0)
 map.BackgroundColor3 = Color3.fromRGB(60, 110, 60)
 map.BackgroundTransparency = 0.25
 map.Parent = gui

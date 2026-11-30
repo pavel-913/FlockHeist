@@ -36,18 +36,32 @@ function OrderService.claim(lootId: string, carriers: { Player }): number
 	return Config.Order.Multiplier
 end
 
+-- Orders run only during a match (MatchService sets MatchState).
+local function matchRunning(): boolean
+	return sharedFolder:GetAttribute("MatchState") == "Running"
+end
+
 function OrderService.init(options)
 	notifyAll = options.NotifyAll or notifyAll
 	setOrder(nil)
 	task.spawn(function()
 		while true do
+			while not matchRunning() do
+				task.wait(1)
+			end
 			local pool = Config.Order.Pool
 			local lootId = pool[math.random(#pool)]
 			setOrder(lootId)
 			notifyAll(
 				string.format("ORDER UP! The next %s banked pays x%d!", Config.getLoot(lootId).Name, Config.Order.Multiplier)
 			)
-			task.wait(Config.Order.IntervalSeconds)
+			local nextAt = os.clock() + Config.Order.IntervalSeconds
+			while os.clock() < nextAt and matchRunning() do
+				task.wait(1)
+			end
+			if not matchRunning() then
+				setOrder(nil) -- the break has no order
+			end
 		end
 	end)
 end

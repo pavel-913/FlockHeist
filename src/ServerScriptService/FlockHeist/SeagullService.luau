@@ -19,6 +19,11 @@ local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
 
+-- No attacks between matches (MatchService sets MatchState).
+local function matchRunning(): boolean
+	return sharedFolder:GetAttribute("MatchState") == "Running"
+end
+
 local SeagullService = {}
 
 local CARGO_OFFSET = CFrame.new(0, -3, 0) -- stolen loot dangles below the seagull
@@ -151,7 +156,7 @@ local function step(dt: number)
 		local goal = Vector3.new(math.cos(gull.Angle), 0, math.sin(gull.Angle)) * tuning.CircleRadius
 			+ Vector3.new(0, tuning.CircleHeight, 0)
 		flyToward(goal, tuning.ApproachSpeed, dt) -- fast enough to rejoin the circle after a chase
-		if now - gull.LastSwoop >= tuning.CooldownSeconds then
+		if matchRunning() and now - gull.LastSwoop >= tuning.CooldownSeconds then
 			local target = pickTarget()
 			if target then
 				setState("Approach", target)
@@ -163,8 +168,8 @@ local function step(dt: number)
 	if gull.State == "Approach" or gull.State == "Telegraph" then
 		local target = gull.Target
 		local root = target and getRoot(target)
-		if not root or not isCarrying(target) then
-			setState("Circle") -- it lost interest: no cooldown, nothing happened
+		if not root or not isCarrying(target) or not matchRunning() then
+			setState("Circle") -- it lost interest (or the match ended): no cooldown, nothing happened
 			return
 		end
 		local goal = telegraphPoint(root)

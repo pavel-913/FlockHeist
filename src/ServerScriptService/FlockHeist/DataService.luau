@@ -3,11 +3,12 @@
 --
 -- Match mode: Crumbs, stat levels and trophies belong to the match, so they are no longer loaded or
 -- written. Their old saved values stay in the profile untouched (Crumbs, Stats, Trophies).
--- Saved and loaded: XP (Bird Level comes later) and the peak Nest Value.
+-- Saved and loaded: XP (Bird Level comes later). Old profiles may still hold PeakNestValue from the
+-- dropped Raid Rating; nothing reads it.
 -- Not saved: nest spot, lock, shields and timers.
 --
--- Leaving: the live state is copied into the profile first, then the nest and its trophies leave
--- the server with the player, then the session ends and saves.
+-- Leaving: the nest and its trophies leave the server with the player, then the session ends and saves.
+-- XP is written into the profile the moment it is earned, so there is no live state to copy.
 -- A failed load kicks the player instead of handing out a blank profile that could overwrite
 -- real data.
 
@@ -25,7 +26,6 @@ local TEMPLATE = {
 	Stats = { Lift = 1, Speed = 1, Stamina = 1, Grip = 1 }, -- saved stat levels; kept but not applied in match mode
 	Trophies = {}, -- open-world trophies; kept but unused in match mode
 	Initialized = false,
-	PeakNestValue = { Value = 0, Time = 0 }, -- for Raid Rating; Time is os.time()
 	XP = 0, -- from matches; Bird Level comes later
 }
 
@@ -34,19 +34,7 @@ local profiles: { [Player]: any } = {}
 
 local api = {
 	ReleaseNest = function(_player: Player) end,
-	GetPeak = function(_player: Player)
-		return nil
-	end,
-	SetPeak = function(_player: Player, _peak) end,
 }
-
--- Copies the player's live state into their profile. Safe to call any time after load.
-local function snapshot(player: Player)
-	local profile = profiles[player]
-	if profile then
-		profile.Data.PeakNestValue = api.GetPeak(player) or profile.Data.PeakNestValue
-	end
-end
 
 local function onPlayerAdded(player: Player)
 	local profile = if Config.Data.DebugForceLoadFail
@@ -77,7 +65,6 @@ local function onPlayerAdded(player: Player)
 	profiles[player] = profile
 
 	local data = profile.Data
-	api.SetPeak(player, data.PeakNestValue)
 	data.Initialized = true
 	player:SetAttribute("XP", data.XP)
 	player:SetAttribute("DataLoaded", true) -- for playtest checks and future loading screens
@@ -94,9 +81,8 @@ function DataService.addXp(player: Player, amount: number): boolean
 	return true
 end
 
--- Called by Main when a player leaves: save first, then let the nest go, then end the session.
+-- Called by Main when a player leaves: let the nest go, then end the session (which saves).
 function DataService.onLeave(player: Player)
-	snapshot(player)
 	api.ReleaseNest(player)
 	local profile = profiles[player]
 	profiles[player] = nil
@@ -119,15 +105,6 @@ function DataService.init(options)
 	for _, player in Players:GetPlayers() do
 		task.spawn(onPlayerAdded, player)
 	end
-
-	task.spawn(function()
-		while true do
-			task.wait(Config.Data.SnapshotSeconds)
-			for player in profiles do
-				snapshot(player)
-			end
-		end
-	end)
 end
 
 return DataService

@@ -9,6 +9,9 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-11-30 | Raid.SameVictimCooldownSeconds → Match.RepeatRaidSeconds | 600 | 90, cleared each match | Match fixes: 10 minutes is a whole match. Tested: second raid on Player1 refused with 1:28 left; the RaidCooldown_ attribute was gone at the next match |
+| 2026-11-30 | Raid.RatingWindowDays, StatFloorPerLevel, RatingTickSeconds, TooSmallRatio, UnderdogRatio, UnderdogBonus | 7, 0.1, 1, 0.5, 2, 0.5 | (removed) | Raid Rating dropped: matches reset everyone. See [[Decisions]] |
+| 2026-11-30 | Data.SnapshotSeconds | 5 | (removed) | Nothing left to snapshot: XP is written into the profile when earned |
 | 2026-11-30 | Match.* | (new) | LengthSeconds 600, IntermissionSeconds 25, PodiumSeconds 8, CatchUpShare 0.5, Xp Place 100/70/50, Finish 20, PerBank 2, PerRaid 5, MaxVisiblePigeons 8, MinimapRange 260 | Match mode slice 1, [[Match Mode Design]]. XP values and minimap range are my starting guesses. Tested at LengthSeconds 90, then set back to 600 |
 | 2026-11-30 | Stats.Lift.Effect | "+1 Lift" | "+1 Lift: recruit a pigeon" | Label only: Lift purchases are recruited pigeons now |
 | 2026-11-30 | Data.DebugForceLoadFail | (new) | false | Testing aid. Tested true once: the player was kicked with KickMessage and their save was untouched |

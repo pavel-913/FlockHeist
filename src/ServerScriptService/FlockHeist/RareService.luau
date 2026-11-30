@@ -54,7 +54,9 @@ function RareService.init(options)
 		while true do
 			local tuning = Config.Rare
 			task.wait(tuning.MinIntervalSeconds + math.random() * (tuning.MaxIntervalSeconds - tuning.MinIntervalSeconds))
-			RareService.spawnNow(spawns)
+			if sharedFolder:GetAttribute("MatchState") == "Running" then -- none between matches
+				RareService.spawnNow(spawns)
+			end
 		end
 	end)
 end

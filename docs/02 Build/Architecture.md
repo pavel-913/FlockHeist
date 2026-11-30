@@ -26,7 +26,7 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | DataService | ServerScriptService.FlockHeist.DataService | ModuleScript | Raid/match experiment: loads and saves XP and the peak Nest Value with ProfileStore. Match mode no longer loads or writes Crumbs, stat levels or trophies |
 | StatService | ServerScriptService.FlockHeist.StatService | ModuleScript | Stat ladder (Lift, Speed, Stamina, Grip): levels, purchases, Grip rolls. Match mode: in-match upgrades, reset each match; a human swat scatters one Lift level (pigeon) |
 | MatchService | ServerScriptService.FlockHeist.MatchService | ModuleScript | Match experiment: match loop and intermission, score, leader crown, results and XP, catch-up Crumbs for late joiners |
-| RaidFairness | ServerScriptService.FlockHeist.RaidFairness | ModuleScript | Raid experiment: Nest Value and Raid Rating, raid bands, underdog bonus, repeat-raid lock, insurance |
+| RaidFairness | ServerScriptService.FlockHeist.RaidFairness | ModuleScript | Raid/match experiment: repeat-raid lock (90 s, cleared each match, revenge exception) and insurance. Raid Rating was removed |
 | ProfileStore | ServerStorage.ProfileStore | ModuleScript | Third-party saving library, see "How saving works". Do not edit |
 | FlightClient | StarterPlayer.StarterPlayerScripts.FlockHeist.FlightClient | LocalScript | Flight (with Speed and Stamina levels), input, on-screen status, Lock and Upgrades buttons and panel, swat knockback, dive FOV, wind |
 | MatchClient | StarterPlayer.StarterPlayerScripts.FlockHeist.MatchClient | LocalScript | Match experiment: timer, live top-5 leaderboard and your rank, podium and results screens, rotating minimap |
@@ -82,7 +82,7 @@ flowchart LR
   DS -- "stat levels" --> ST
   DS --> PS
   CS -- "may raider take this trophy?" --> RF
-  NS -- "underdog bonus, insurance and repeat-raid timers on a raid" --> RF
+  NS -- "insurance and repeat-raid timers on a raid" --> RF
   RF -- "nest value, has revenge" --> NS
   MS[MatchService]
   MC[MatchClient]
@@ -92,7 +92,7 @@ flowchart LR
   ST -- "LiftLevel (pigeon count)" --> PC
   CS -- "banked, raided (via Main)" --> MS
   DS -- "peak Nest Value" --> RF
-  RF -- "RaidRating, NestValue, RaidCooldown_* (player attributes)" --> FC
+  RF -- "RaidCooldown_* (player attributes)" --> FC
   M -- "TrophyTaken (RemoteEvent)" --> FC
   M --> CS
   M --> HS
@@ -127,7 +127,6 @@ flowchart LR
 | Player attribute | LiftLevel, SpeedLevel, StaminaLevel, GripLevel | Server sets | Raid experiment: stat levels, 1 to the cap in Config.Stats. The client applies Speed and Stamina to flight |
 | Player attribute | DataLoaded | Server sets | Raid experiment: true once the save has loaded. Purchases wait for it |
 | RemoteEvent | TrophyTaken | Server to the owner | Raid experiment: this trophy part left your nest; highlight it and point the orange arrow at it for this many seconds |
-| Player attribute | NestValue, RaidRating | Server sets | Raid experiment: income per second of your nest, and your hidden Raid Rating (debugging; the client uses it only to label trophy prompts) |
 | Player attribute | RaidCooldown_<UserId> | Server sets | Raid experiment: server time until you may raid that player again (`n` before a negative test UserId; see Config.raidCooldownAttribute) |
 | Part attribute | TrophyOwner | Server sets | Raid experiment: UserId of the trophy's owner, so the client can label its prompt |
 | Player attribute | LockedUntil, LockReadyAt | Server sets | Raid experiment: server time the lock ends and the button is ready again |
@@ -175,24 +174,25 @@ Round 2 additions:
 - **Shields:** two timers. ProtectedUntil is the join shield; RaidShieldUntil is the post-raid shield. Only resting trophies are shielded.
 - **Rarity:** cargo.Rarity (Golden/Rainbow) multiplies the bank payout (rounded) and the trophy's Income (Golden x1.5, Rainbow x2), adds the label prefix, neon colour, light and beam, and is copied onto the trophy. A rare spawn is OneOff: removed after banking instead of respawning.
 - **Revenge:** NestService.onRaided pays avengers 2x the trophy Value, then marks the thieves for the victim for 60 s (RevengeMark, drawn client-side so only the victim sees it). An avenger ignores the raider's RaidShieldUntil, not their join shield or lock.
-- **Toast order:** a raider's "Raided" toast is sent before onRaided, and onRaided sends one combined toast for revenge and underdog bonuses, so the bonus is the last one they see.
+- **Toast order:** a raider's "Raided" toast is sent before onRaided, so the revenge bonus toast is the last one they see. (The underdog bonus went with Raid Rating.)
 
 ## How matches work (experiment/match branch)
 
 Design: [[Match Mode Design]]. MatchService runs a loop: match of `Config.Match.LengthSeconds` (600), then `IntermissionSeconds` (25), forever. The first match starts when the server starts.
 
-- **Start:** Main's ResetWorld runs CargoService.resetForMatch (removes every trophy and leftover rare spawn, sends other loot home) then NestService.resetForMatch (clears slots, locks, raid shields, lock recharge, revenge marks; owners keep their spots and join shields). Every player's Crumbs and Score go to 0, StatService.setLevels(player, {}) puts all stats at level 1, and LoadCharacter respawns them; CharacterAdded always pivots a character onto its owner's nest.
+- **Start:** Main's ResetWorld runs CargoService.resetForMatch (removes every trophy and leftover rare spawn, sends other loot home) then NestService.resetForMatch (clears slots, locks, raid shields, lock recharge, revenge marks; owners keep their spots and join shields), then RaidFairness.resetForMatch (repeat-raid timers). Every player's Crumbs and Score go to 0, StatService.setLevels(player, {}) puts all stats at level 1, and LoadCharacter respawns them; CharacterAdded always pivots a character onto its owner's nest.
 - **Score:** leaderstats.Score. MatchService watches each player's Crumbs: any rise while a match runs is added to the score, a drop (spending, the reset) is ignored. So every earning path (banking, income, bonuses, insurance, catch-up) counts with no hook in each service.
 - **Leader:** every `LeaderTickSeconds` the highest score above 0 becomes leader (a tie keeps the current one); the `MatchLeader` folder attribute is set and a BillboardGui crown (AlwaysOnTop, fixed pixel size, no max distance) is kept on the leader's Head, rebuilt after respawns.
 - **End:** ranking by score, ties by UserId (the same order the HUD uses). XP per player, only if their score is above 0: `Xp.Place[rank]` + `Xp.Finish` + banks x `PerBank` + raids x `PerRaid`. Banks and raids are counted from CargoService's OnBanked and NestService's OnRaided callbacks in Main. DataService.addXp adds it to the profile. The ranking goes to every client on MatchResults: MatchClient shows the podium for `PodiumSeconds`, then the full list until the next match starts.
-- **Late join:** a player who joins while a match runs gets `CatchUpShare` x the median score of the others, as Crumbs (so it also counts toward their score). Their nest has the normal 60 s join shield.
+- **Late join:** a player whose first join in this match comes while it runs gets `CatchUpShare` x the median score of the others, as Crumbs (so it also counts toward their score). MatchService remembers UserIds that joined this match (everyone present at the start included), so leaving and rejoining gives nothing. Their nest has the normal 60 s join shield.
+- **The break:** OrderService, RareService and SeagullService read the `MatchState` folder attribute: no new order, rare spawn or seagull approach unless it is "Running"; an open order is cleared and an approaching seagull gives up when the break starts. MatchService calls OnMatchEnd (CargoService.removeRares) as the match ends, so no rare spawn lasts into the break.
 - **Pigeons:** each Lift level above 1 is a recruited pigeon. PigeonClient draws them on every client from the LiftLevel attribute (up to `MaxVisiblePigeons`, then "xN" on the last one). A human swat calls StatService.scatterPigeon (-1 Lift level); clients see the level drop and fly one pigeon away.
-- **Minimap:** MatchClient, bottom left, a CanvasGroup with a round corner so blips clip to the circle. Up is the camera's look direction. Blips: your nest (⌂), owned nests in `NestColors[NestIndex]`, the leader (👑), loose rares (★), and your trophies more than NestRadius from your nest (!). Things beyond `MinimapRange` are pinned to the rim.
+- **Minimap:** MatchClient, top right (clear of the phone thumbstick and jump button), a CanvasGroup with a round corner so blips clip to the circle. Up is the camera's look direction. Blips: your nest (⌂), owned nests in `NestColors[NestIndex]`, the leader (👑), loose rares (★), and your trophies more than NestRadius from your nest (!). Things beyond `MinimapRange` are pinned to the rim.
 - **Test aid:** MatchService.endNow() ends the current match early (only from code running in the server's own scripts).
 
 ## How saving works (experiment/raid branch)
 
-**Match branch:** DataService loads and saves only XP and PeakNestValue. The saved Crumbs, Stats and Trophies fields stay in each profile untouched; nothing reads or writes them. TestStartTrophies is unused. The rest of this section describes the raid branch.
+**Match branch:** DataService loads and saves only XP; there is no periodic snapshot (XP is written when earned) and SnapshotSeconds is gone. Old profiles may still hold PeakNestValue; nothing reads it. The saved Crumbs, Stats and Trophies fields stay in each profile untouched; nothing reads or writes them. TestStartTrophies is unused. The rest of this section describes the raid branch.
 
 DataService uses **ProfileStore 1.0.3** by loleris (MadStudioRoblox), Apache 2.0. Source: the official repository `MadStudioRoblox/ProfileStore`, commit `45c9847cbcf1fc260369c50eb335aba7c35aecdd` (the repository has no tagged releases). The file is `src/ServerStorage/ProfileStore.luau` with its licence beside it; Rojo maps it to ServerStorage.ProfileStore. Upgrade by replacing the file from a newer commit and updating this line.
 
@@ -209,14 +209,14 @@ DataService uses **ProfileStore 1.0.3** by loleris (MadStudioRoblox), Apache 2.0
 
 StatService keeps each stat's level in a player attribute. Every stat starts at level 1; the next level costs `BaseCost * 1.35^(level - 1)` Crumbs, rounded (Config.Stats). Effects: Lift +1 per level (also written to the `Lift` attribute that cargo reads), Speed +3% cruise and dive speed, Stamina +8 max stamina, Grip +5% chance per level above 1 that a human's swat does not knock the loot loose. Speed and Stamina are applied by FlightClient. Grip is rolled in CargoService.forceDrop only when the caller passes gripApplies (the human swat in Main); a nest owner's swat and a plain drop never roll. The Upgrades button (U) opens a panel with each stat's level, effect and next cost; usable anywhere.
 
-## How raid fairness works (experiment/raid branch)
+## How raid fairness works (experiment/match branch)
 
-RaidFairness refreshes every player once a second: `NestValue` = NestService.nestValue (resting trophies' Income x IncomeUnit x spot multiplier), and `RaidRating` = the higher of the saved peak Nest Value (kept while younger than 7 days) and `StatFloorPerLevel` x total stat levels.
+Raid Rating, its bands ("Too small to bother") and the underdog bonus were removed: matches reset everyone (see [[Decisions]]).
 
-- **On every grab of someone else's trophy** (resting, loose, already carried or in the seagull's beak), CargoService asks RaidFairness.check first: owner rated below `TooSmallRatio` x yours gives "Too small to bother"; a banked raid on that victim less than `SameVictimCooldownSeconds` ago gives "You raided X recently. Again in m:ss", unless you hold a revenge mark on them. The lock and shield checks come after, as before.
-- **On a banked raid**, NestService.onRaided pays revenge and underdog bonuses in one toast, then RaidFairness.onRaided starts each thief's repeat-raid timer on that victim and pays the victim `InsuranceShare` of the Value, which goes into the victim's toast.
+- **On every grab of someone else's trophy** (resting, loose, already carried or in the seagull's beak), CargoService asks RaidFairness.check first: a banked raid on that victim less than `Config.Match.RepeatRaidSeconds` (90) ago gives "You raided X recently. Again in m:ss", unless you hold a revenge mark on them. The lock and shield checks come after. RaidFairness.resetForMatch clears every timer and RaidCooldown_ attribute at match start.
+- **On a banked raid**, NestService.onRaided pays the revenge bonus, then RaidFairness.onRaided starts each thief's repeat-raid timer on that victim and pays the victim `InsuranceShare` of the Value, which goes into the victim's toast.
 - **Recovery window:** lifting a resting trophy that isn't yours fires TrophyTaken to its owner. FlightClient adds a client-only Highlight to the part and points the orange recovery arrow at it for `RecoverySeconds`.
-- **Prompt labels:** FlightClient tracks shown prompts (ProximityPromptService) and rewrites the ActionText of trophy prompts locally from the RaidRating attributes, its own RaidCooldown_ attribute and the revenge marks it was sent. The server checks everything again on the grab.
+- **Prompt labels:** FlightClient tracks shown prompts (ProximityPromptService) and rewrites the ActionText of trophy prompts locally from its own RaidCooldown_ attribute and the revenge marks it was sent. The server checks everything again on the grab.
 
 ## How the seagull works
 
@@ -234,7 +234,6 @@ Client-side. After the first flap the Humanoid is held in the Physics state (wit
 | Humans are blocks with no pathfinding | Phase 1 |
 | Park is rebuilt from code at every start | When Pigeon Park is built by hand |
 | Client controls its own flight with no server checks (Speed and Stamina levels are applied client-side too) | Before public launch (Backlog: server-side speed check) |
-| Raid Rating keeps one saved peak, not a rolling 7-day maximum; when it expires the rating drops to today's Nest Value | If ratings feel jumpy after a week away |
 | Repeat-raid timers live in server memory: a new server forgets them | If players hop servers to dodge them |
 | Saves go to the test store FlockHeist_Test_v1 | Before public launch: pick the real store name |
 | Saving exists only on experiment/raid; main saves nothing | If raid mode is kept and merged |
@@ -243,7 +242,5 @@ Client-side. After the first flap the Humanoid is held in the Physics state (wit
 | Seagull hits are judged on the server's lagged view of the bird | If dodging feels unfair on phones or high ping |
 | ProximityPrompts only show for loot on screen; big cargo must be looked at to grab | Fine for players; tests must aim the camera |
 | Match: the crown is an emoji BillboardGui, pigeons are two grey parts, the podium is a 2D panel | After match mode is kept |
-| Match: Raid Rating peaks and repeat-raid timers carry over between matches | If they block raids in a fresh match |
-| Match: the minimap sits bottom left, where the mobile thumbstick is | Before the phone test |
 
 Related: [[Prototype 0 Plan]], [[Core Loop and Mechanics]]
