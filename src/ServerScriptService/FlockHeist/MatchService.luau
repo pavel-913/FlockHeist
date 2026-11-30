@@ -41,6 +41,7 @@ local api = {
 	end,
 	Notify = function(_player: Player, _text: string) end,
 	NotifyAll = function(_text: string) end,
+	Feed = function(_text: string) end,
 	SendResults = function(_results) end,
 }
 
@@ -138,7 +139,7 @@ local function updateLeader()
 		leader = best
 		sharedFolder:SetAttribute("MatchLeader", if best then best.UserId else nil)
 		if best then
-			api.NotifyAll(string.format("%s takes the lead!", best.DisplayName))
+			api.Feed(string.format("%s takes the crown!", best.DisplayName))
 		end
 	end
 	-- The crown sits on the leader's head; it dies with the character, so make a new one when needed.

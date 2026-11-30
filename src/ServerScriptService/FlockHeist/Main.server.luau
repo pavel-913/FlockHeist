@@ -86,6 +86,10 @@ local matchResultsRemote = Instance.new("RemoteEvent")
 matchResultsRemote.Name = "MatchResults" -- server -> every client: the ranking at the end of a match (podium, results)
 matchResultsRemote.Parent = remotes
 
+local feedRemote = Instance.new("RemoteEvent")
+feedRemote.Name = "Feed" -- server -> every client: one line for the event feed under the leaderboard
+feedRemote.Parent = remotes
+
 remotes.Parent = sharedFolder
 
 local function notify(player: Player, text: string)
@@ -138,6 +142,10 @@ local function notifyAll(text: string)
 	notifyRemote:FireAllClients(text)
 end
 
+local function feed(text: string)
+	feedRemote:FireAllClients(text)
+end
+
 Celebration.init({
 	Layout = layout,
 	NotifyAll = notifyAll,
@@ -151,8 +159,11 @@ CargoService.init({
 	Layout = layout,
 	Notify = notify,
 	Nests = NestService,
-	OnBanked = function(def, carriers: { Player }, value: number, position: Vector3)
+	OnBanked = function(def, carriers: { Player }, value: number, position: Vector3, rarity: string?)
 		Celebration.celebrate(def, carriers, value, position)
+		if rarity and carriers[1] then
+			feed(string.format("%s banked a %s %s!", carriers[1].DisplayName, Config.Rare.Kinds[rarity].Label, def.Name))
+		end
 		MatchService.onBanked(carriers)
 	end,
 	OnRobbed = function(guardId: string, player: Player)
@@ -184,6 +195,7 @@ NestService.init({
 	end,
 	OnRaided = function(victim: Player, thieves: { Player }, value: number): number
 		MatchService.onRaided(thieves)
+		feed(string.format("%s raided %s's nest!", thieves[1].DisplayName, victim.DisplayName))
 		return RaidFairness.onRaided(victim, thieves, value)
 	end,
 	RaidAlert = function(player: Player, nestPosition: Vector3)
@@ -194,6 +206,7 @@ NestService.init({
 CombatService.init({
 	NestOf = NestService.nestOf,
 	Snatch = CargoService.snatch,
+	Feed = feed,
 	Knockback = function(player: Player, from: Vector3, scale: number)
 		swattedRemote:FireClient(player, from, scale)
 	end,
@@ -243,6 +256,7 @@ MatchService.init({
 	AddXp = DataService.addXp,
 	Notify = notify,
 	NotifyAll = notifyAll,
+	Feed = feed,
 	SendResults = function(results)
 		matchResultsRemote:FireAllClients(results)
 	end,

@@ -1,7 +1,7 @@
 --!nonstrict
 -- MatchClient (match experiment): the match HUD.
 --
---   Top left      match timer, live top-5 leaderboard, and your own rank below it if you are not in it.
+--   Top left      match timer, live top-5 leaderboard and your own rank, then the event feed below it.
 --   Centre        at match end: a podium for the top three, then a results list for everyone.
 --   Top right     a round minimap that turns with the camera: your nest, other nests in owner colours,
 --                 the leader's crown, rare spawns, and your stolen trophy while it is away from your nest.
@@ -13,6 +13,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
@@ -129,6 +130,52 @@ local function updateBoard()
 		youRow.Text = ""
 	end
 end
+
+-- Event feed ---------------------------------------------------------------
+
+local feedFrame = Instance.new("Frame")
+feedFrame.Name = "Feed"
+feedFrame.BackgroundTransparency = 1
+feedFrame.Size = UDim2.fromOffset(320, 26 * Config.Combat.FeedLines)
+feedFrame.Position = UDim2.new(0, 16, 0, board.Position.Y.Offset + board.Size.Y.Offset + 6)
+feedFrame.Parent = gui
+local feedLayout = Instance.new("UIListLayout")
+feedLayout.SortOrder = Enum.SortOrder.LayoutOrder
+feedLayout.Padding = UDim.new(0, 2)
+feedLayout.Parent = feedFrame
+
+local feedCount = 0
+remotes:WaitForChild("Feed").OnClientEvent:Connect(function(text: string)
+	local combat = Config.Combat
+	feedCount += 1
+	local line = label(feedFrame, text, UDim2.new(1, 0, 0, 24), UDim2.new())
+	line.Name = "Line" .. feedCount
+	line.LayoutOrder = feedCount
+	line.TextXAlignment = Enum.TextXAlignment.Left
+	line.TextScaled = false
+	line.TextSize = 18
+	line.TextTruncate = Enum.TextTruncate.AtEnd
+	local lines = {}
+	for _, child in feedFrame:GetChildren() do
+		if child:IsA("TextLabel") then
+			table.insert(lines, child)
+		end
+	end
+	table.sort(lines, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	for index = 1, #lines - combat.FeedLines do
+		lines[index]:Destroy()
+	end
+	task.delay(combat.FeedSeconds, function()
+		if line.Parent then
+			local fade = TweenInfo.new(combat.FeedFadeSeconds)
+			TweenService:Create(line, fade, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			task.wait(combat.FeedFadeSeconds)
+			line:Destroy()
+		end
+	end)
+end)
 
 -- Podium and results -------------------------------------------------------
 

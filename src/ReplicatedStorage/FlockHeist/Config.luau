@@ -292,6 +292,11 @@ Config.Combat = {
 	DizzySeconds = 1, -- a bird that was carrying loot is dizzy this long
 	KnockbackScale = 0.4, -- a peck's knockback, as a share of Config.Knockback (a human swat)
 	WhiffSeconds = 0.6, -- how long "whiff" shows after a miss
+
+	-- Event feed under the leaderboard: raids, peck snatches, rare banks, crown changes, shutdowns.
+	FeedLines = 4, -- the oldest line goes when a fifth arrives
+	FeedSeconds = 6, -- each line fades out after this long
+	FeedFadeSeconds = 0.5,
 }
 
 -- Order Up: a server-wide order for one loot type, paying extra.
