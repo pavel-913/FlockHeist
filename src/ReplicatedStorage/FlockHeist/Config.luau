@@ -329,6 +329,14 @@ Config.Timeline = {
 	Rainstorm = {
 		Seconds = 45, -- every human shelters this long; their food is unguarded
 	},
+	GoldenHour = {
+		CrumbMultiplier = 2, -- every Crumb earned x2
+		RareEverySeconds = 30, -- a rare spawn this often until the end
+		ClockTime = 17.8, -- the sun drops to a warm late afternoon
+		TintColor = Color3.fromRGB(255, 214, 150), -- golden colour correction over everything
+		Saturation = 0.15, -- a little richer colour
+		TweenSeconds = 3, -- how long the light takes to change
+	},
 	PestControl = {
 		Seconds = 45, -- how long the exterminator works on the leader's nest
 		FlingEverySeconds = 8, -- one of the leader's trophies thrown to the ground this often

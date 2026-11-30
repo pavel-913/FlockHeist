@@ -274,6 +274,11 @@ MatchTimeline.init({
 	SpawnRare = RareService.spawnNow,
 	StartWorldEvent = WorldEvents.start,
 	StartPestControl = PestControl.start,
+	SetCrumbMultiplier = MatchService.setCrumbMultiplier,
+	SetLocksOff = function(reason: string?)
+		NestService.setLockOff(nil, reason)
+	end,
+	Announce = feed,
 	StopAll = function()
 		WorldEvents.stop()
 		PestControl.stop()

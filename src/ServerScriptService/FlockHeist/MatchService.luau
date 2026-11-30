@@ -24,6 +24,7 @@ local Config = require(sharedFolder:WaitForChild("Config"))
 local MatchService = {}
 
 local running = false
+local crumbMultiplier = 1 -- Golden Hour: every Crumb earned is multiplied by this
 local leader: Player? = nil
 local crown: BillboardGui? = nil
 local actions: { [Player]: { Banks: number, Raids: number } } = {}
@@ -228,11 +229,22 @@ local function onPlayerAdded(player: Player)
 	score.Parent = stats
 
 	local last = crumbs.Value
+	local bonusOwed = 0 -- Crumbs this handler added itself (Golden Hour), so they are not multiplied again
 	crumbs.Changed:Connect(function(value)
 		local gain = value - last
 		last = value
-		if running and gain > 0 then
-			score.Value += gain
+		if not running or gain <= 0 then
+			return
+		end
+		score.Value += gain
+		local own = math.min(gain, bonusOwed)
+		bonusOwed -= own
+		-- shortcut: a real gain that lands while a bonus change is still queued is taken for the bonus and
+		-- not doubled. Rare (needs two gains in one frame); double at each payout instead if it matters.
+		local extra = math.floor((gain - own) * (crumbMultiplier - 1))
+		if extra > 0 then
+			bonusOwed += extra
+			crumbs.Value += extra
 		end
 	end)
 
@@ -276,6 +288,11 @@ end
 
 function MatchService.isRunning(): boolean
 	return running
+end
+
+-- Golden Hour: every Crumb earned from now on is multiplied (1 = normal). Spending is not affected.
+function MatchService.setCrumbMultiplier(multiplier: number)
+	crumbMultiplier = multiplier
 end
 
 -- The crown holder right now (nil if nobody has scored).

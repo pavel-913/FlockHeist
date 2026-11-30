@@ -11,7 +11,9 @@
 -- MatchService calls start() when a match starts and stop() when it ends. stop() cancels every
 -- event still waiting and ends the ones running, so nothing happens in the intermission.
 
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("FlockHeist"):WaitForChild("Config"))
 
@@ -19,28 +21,57 @@ local MatchTimeline = {}
 
 local runId = 0 -- bumps on every start and stop; a waiting event fires only if its run is still current
 local startedAt = 0
+local golden = nil -- { Tint, ClockTime } while Golden Hour runs
 
 local api = {
 	SpawnRare = function() end,
 	StartWorldEvent = function() end,
 	StartPestControl = function() end,
-	StartGoldenHour = function() end,
+	SetCrumbMultiplier = function(_multiplier: number) end,
+	SetLocksOff = function(_reason: string?) end,
+	Announce = function(_text: string) end,
 	StartCountdown = function(_seconds: number) end,
 	StopAll = function() end, -- ends anything still running (world event, Pest Control, Golden Hour)
 }
 
--- True while the run that scheduled something is still the current match.
-function MatchTimeline.isCurrent(id: number): boolean
-	return id == runId
-end
-
-function MatchTimeline.runId(): number
-	return runId
-end
-
 -- Seconds since this match started.
 function MatchTimeline.elapsed(): number
 	return os.clock() - startedAt
+end
+
+-- Golden Hour, until the match ends: Crumbs x CrumbMultiplier, every lock off, a rare every
+-- RareEverySeconds, and a warm golden light. (No music track exists yet, so no faster music.)
+function MatchTimeline.startGoldenHour()
+	local id = runId
+	local tuning = Config.Timeline.GoldenHour
+	api.SetCrumbMultiplier(tuning.CrumbMultiplier)
+	api.SetLocksOff("Golden Hour: every lock is off!")
+	api.Announce(string.format("GOLDEN HOUR! All Crumbs x%d, locks off, rares everywhere!", tuning.CrumbMultiplier))
+	local tint = Instance.new("ColorCorrectionEffect")
+	tint.Name = "GoldenHour"
+	tint.TintColor = Color3.new(1, 1, 1)
+	tint.Parent = Lighting
+	golden = { Tint = tint, ClockTime = Lighting.ClockTime }
+	local fade = TweenInfo.new(tuning.TweenSeconds)
+	TweenService:Create(tint, fade, { TintColor = tuning.TintColor, Saturation = tuning.Saturation }):Play()
+	TweenService:Create(Lighting, fade, { ClockTime = tuning.ClockTime }):Play()
+	task.spawn(function()
+		while id == runId do
+			api.SpawnRare()
+			task.wait(tuning.RareEverySeconds)
+		end
+	end)
+end
+
+function MatchTimeline.stopGoldenHour()
+	if not golden then
+		return
+	end
+	api.SetCrumbMultiplier(1)
+	api.SetLocksOff(nil)
+	golden.Tint:Destroy()
+	Lighting.ClockTime = golden.ClockTime
+	golden = nil
 end
 
 function MatchTimeline.start()
@@ -52,7 +83,7 @@ function MatchTimeline.start()
 		{ Name = "Rare", At = tuning.RareAt, Run = api.SpawnRare },
 		{ Name = "WorldEvent", At = tuning.WorldEventAt, Run = api.StartWorldEvent },
 		{ Name = "PestControl", At = tuning.PestControlAt, Run = api.StartPestControl },
-		{ Name = "GoldenHour", At = tuning.GoldenHourAt, Run = api.StartGoldenHour },
+		{ Name = "GoldenHour", At = tuning.GoldenHourAt, Run = MatchTimeline.startGoldenHour },
 		{
 			Name = "Countdown",
 			At = Config.Match.LengthSeconds - tuning.CountdownSeconds,
@@ -74,6 +105,7 @@ end
 function MatchTimeline.stop()
 	runId += 1
 	api.StopAll()
+	MatchTimeline.stopGoldenHour()
 end
 
 function MatchTimeline.init(options)
