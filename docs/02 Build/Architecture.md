@@ -21,17 +21,21 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | SeagullService | ServerScriptService.FlockHeist.SeagullService | ModuleScript | The seagull bandit: circle, approach, telegraph, swoop, flee with stolen cargo |
 | OrderService | ServerScriptService.FlockHeist.OrderService | ModuleScript | Order Up: a new ordered loot type every 60 s, pays x3 once |
 | NestService | ServerScriptService.FlockHeist.NestService | ModuleScript | Raid experiment: 8 nest spots, move prompt, signs, trophy income with spot multipliers, shields, Lock, raid alerts, revenge marks (the owner swat became the peck) |
-| RareService | ServerScriptService.FlockHeist.RareService | ModuleScript | Raid experiment: times and announces Golden and Rainbow rare spawns |
+| RareService | ServerScriptService.FlockHeist.RareService | ModuleScript | Raid/match experiment: spawns and announces a Golden or Rainbow rare when MatchTimeline calls it |
 | HumanService | ServerScriptService.FlockHeist.HumanService | ModuleScript | Vendor, Chef, Guard and Snackers: chase, swat, distraction, shouts |
 | DataService | ServerScriptService.FlockHeist.DataService | ModuleScript | Raid/match experiment: loads and saves XP and the peak Nest Value with ProfileStore. Match mode no longer loads or writes Crumbs, stat levels or trophies |
 | StatService | ServerScriptService.FlockHeist.StatService | ModuleScript | Stat ladder (Lift, Speed, Stamina, Grip): levels, purchases, Grip rolls. Match mode: in-match upgrades, reset each match; a human swat scatters one Lift level (pigeon) |
 | MatchService | ServerScriptService.FlockHeist.MatchService | ModuleScript | Match experiment: match loop and intermission, score, leader crown, results and XP, catch-up Crumbs for late joiners |
 | CombatService | ServerScriptService.FlockHeist.CombatService | ModuleScript | Match experiment: the peck (wind-up, hit, snatch, whiff, cooldown, join-shield and defender reach), streaks and shutdowns, leader bounties |
+| MatchTimeline | ServerScriptService.FlockHeist.MatchTimeline | ModuleScript | Match experiment: the match arc. Fires the 2:00 rare, world event, Pest Control, Golden Hour and the final countdown at fixed times; runs Golden Hour; stops everything at match end |
+| WorldEvents | ServerScriptService.FlockHeist.WorldEvents | ModuleScript | Match experiment: the 4:00 world event, Bread Lady (scatters bread) or Rainstorm (humans shelter) |
+| PestControl | ServerScriptService.FlockHeist.PestControl | ModuleScript | Match experiment: the 6:00 van and exterminator at the leader's nest: lock off, flings trophies, peckable stun |
 | RaidFairness | ServerScriptService.FlockHeist.RaidFairness | ModuleScript | Raid/match experiment: repeat-raid lock (90 s, cleared each match, revenge exception) and insurance. Raid Rating was removed |
 | ProfileStore | ServerStorage.ProfileStore | ModuleScript | Third-party saving library, see "How saving works". Do not edit |
 | FlightClient | StarterPlayer.StarterPlayerScripts.FlockHeist.FlightClient | LocalScript | Flight (with Speed and Stamina levels), input (R: peck wind-up lean and dash), on-screen status, Lock and Upgrades buttons and panel, swat knockback, dive FOV, wind |
 | MatchClient | StarterPlayer.StarterPlayerScripts.FlockHeist.MatchClient | LocalScript | Match experiment: timer, live top-5 leaderboard and your rank, event feed, podium and results screens, rotating minimap |
 | PigeonClient | StarterPlayer.StarterPlayerScripts.FlockHeist.PigeonClient | LocalScript | Match experiment: draws every bird's recruited pigeons in a V (max 8, then a count) and flies scattered ones away |
+| HypeClient | StarterPlayer.StarterPlayerScripts.FlockHeist.HypeClient | LocalScript | Match experiment: rain around the camera, event banners with a fanfare, the final countdown with ticks, the crown ding |
 
 Source files live in `src/` with the same folder layout. Rojo syncs `src/` into Studio through `default.project.json`.
 
@@ -62,6 +66,13 @@ flowchart LR
   CFG[(Config)]
   FC -- "Drop, Squawk (RemoteEvents)" --> M
   M -- "Notify, Swatted, Jolt (RemoteEvents)" --> FC
+  MT[MatchTimeline] -- "rare, world event, Pest Control" --> RS
+  MT --> WE[WorldEvents]
+  MT --> PC[PestControl]
+  PC -- "fling trophy" --> CS
+  PC -- "lock off" --> NS
+  WE -- "shelter" --> HS
+  M -- "Banner, Countdown (RemoteEvents); Weather" --> HC[HypeClient]
   OS -- "Order* attributes on ReplicatedStorage.FlockHeist" --> FC
   CS -- "label, payout, step" --> CQ
   CS -- "payout multiplier" --> OS
@@ -124,6 +135,10 @@ flowchart LR
 | RemoteEvent | Jolt | Server to client | Fizzing soda: add this sideways push to the bird |
 | RemoteEvent | Peck | Client to server | Match experiment: peck (R, gamepad R1 or the Peck button). The server checks cooldown and dizziness, times the wind-up and dash, and judges the hit |
 | RemoteEvent | Feed | Server to every client | Match experiment: one line for the event feed (raids, peck snatches, rare banks, crown changes, rolls and shutdowns) |
+| RemoteEvent | Banner | Server to every client | Match experiment: a big centre-screen banner for a match event (HypeClient plays the fanfare) |
+| RemoteEvent | Countdown | Server to every client | Match experiment: the final countdown runs until this server time |
+| Folder attribute | Weather | Server sets | Match experiment: "Rain" during the Rainstorm, otherwise unset |
+| Player attribute | LockOff | Server sets | Match experiment: true while this player's lock is off (Pest Control or Golden Hour); the HUD shows LOCK OFF |
 | Player attribute | PeckReadyAt, OnRoll | Server sets | Match experiment: server time the next peck is allowed; true while the bird is on a roll |
 | RemoteEvent | RaidAlert | Server to client | Raid experiment: your nest at this position is being raided |
 | RemoteEvent | LockNest | Client to server | Raid experiment: lock my nest (HUD button or L) |
@@ -191,10 +206,24 @@ Design: [[Match Mode Design]]. MatchService runs a loop: match of `Config.Match.
 - **Leader:** every `LeaderTickSeconds` the highest score above 0 becomes leader (a tie keeps the current one); the `MatchLeader` folder attribute is set and a BillboardGui crown (AlwaysOnTop, fixed pixel size, no max distance) is kept on the leader's Head, rebuilt after respawns.
 - **End:** ranking by score, ties by UserId (the same order the HUD uses). XP per player, only if their score is above 0: `Xp.Place[rank]` + `Xp.Finish` + banks x `PerBank` + raids x `PerRaid`. Banks and raids are counted from CargoService's OnBanked and NestService's OnRaided callbacks in Main. DataService.addXp adds it to the profile. The ranking goes to every client on MatchResults: MatchClient shows the podium for `PodiumSeconds`, then the full list until the next match starts.
 - **Late join:** a player whose first join in this match comes while it runs gets `CatchUpShare` x the median score of the others, as Crumbs (so it also counts toward their score). MatchService remembers UserIds that joined this match (everyone present at the start included), so leaving and rejoining gives nothing. Their nest has the normal 60 s join shield.
-- **The break:** OrderService, RareService and SeagullService read the `MatchState` folder attribute: no new order, rare spawn or seagull approach unless it is "Running"; an open order is cleared and an approaching seagull gives up when the break starts. MatchService calls OnMatchEnd (CargoService.removeRares) as the match ends, so no rare spawn lasts into the break.
+- **The break:** OrderService and SeagullService read the `MatchState` folder attribute (rares now come only from MatchTimeline, which stops at match end): no new order, rare spawn or seagull approach unless it is "Running"; an open order is cleared and an approaching seagull gives up when the break starts. MatchService calls OnMatchEnd (CargoService.removeRares) as the match ends, so no rare spawn lasts into the break.
 - **Pigeons:** each Lift level above 1 is a recruited pigeon. PigeonClient draws them on every client from the LiftLevel attribute (up to `MaxVisiblePigeons`, then "xN" on the last one). A human swat calls StatService.scatterPigeon (-1 Lift level); clients see the level drop and fly one pigeon away.
 - **Minimap:** MatchClient, top right (clear of the phone thumbstick and jump button; Roblox's player list is hidden so it does not cover it), a CanvasGroup with a round corner so blips clip to the circle. Up is the camera's look direction. Blips: your nest (⌂), owned nests in `NestColors[NestIndex]`, the leader (👑), loose rares (★), and your trophies more than NestRadius from your nest (!). Things beyond `MinimapRange` are pinned to the rim.
 - **Test aid:** MatchService.endNow() ends the current match early (only from code running in the server's own scripts).
+
+## How the match arc works (experiment/match branch)
+
+Design: [[Match Mode Design]] section 4. All numbers in `Config.Timeline`.
+
+- **Schedule:** MatchService calls MatchTimeline.start (OnMatchStart) and MatchTimeline.stop (OnMatchEnd). start() schedules each event with task.delay at its time from the match start; stop() bumps a run id so a waiting event does nothing, then ends whatever is running (WorldEvents.stop, PestControl.stop, Golden Hour). Each event logs one "[FlockHeist] Timeline:" line.
+- **2:00 rare:** RareService no longer has its own timer; spawnNow is called at `RareAt`, then every `GoldenHour.RareEverySeconds` during Golden Hour. Nothing spawns rares in between.
+- **4:00 world event:** WorldEvents.start picks Bread Lady or Rainstorm (`ForceWorldEvent` forces one for tests). Bread Lady: an anchored NPC walks Greybox's `BreadLadyPath` over `Seconds`, dropping one-off Bread loot (Config.Loot "Bread"; `GoldenChance` Golden) via CargoService.spawnOneOff. Rainstorm: `Weather = "Rain"` on the folder (HypeClient draws rain), a RainGloom ColorCorrection in Lighting, and HumanService.setRaining: every human enters the Shelter state, runs to the nearest of Greybox's three shelters and ignores theft, squawks and robberies until the rain stops, then walks back.
+- **6:00 Pest Control:** PestControl.start takes MatchService.leader() at that moment (no leader: nothing happens). A van tweens in to the foot of the nest; the exterminator stands on the nest's edge and is a CombatService target (any peck that reaches him stuns him `StunSeconds`). NestService.setLockOff(leader, reason) turns the leader's lock off. Every `FlingEverySeconds`, unless stunned, CargoService.flingTrophy moves one resting trophy in an anchored arc onto the solid surface below a random spot near the foot (raycast with RespectCanCollide), where it lies loose: anyone can grab it, and it returns to its slot after Cargo.AbandonSeconds.
+- **8:00 Golden Hour:** MatchService.setCrumbMultiplier(2): the score watcher adds the extra Crumbs itself (tracked so they are not multiplied again; see the shortcut note in MatchService). NestService.setLockOff(nil, reason) turns every lock off (LockOff attribute, LOCK OFF on the HUD). A GoldenHour ColorCorrection and ClockTime 17.8 tween in. There is no music track, so there is no faster music.
+- **Final countdown:** at `LengthSeconds - CountdownSeconds` the Countdown remote sends the end time; HypeClient shows the number and ticks each second.
+- **Banners:** Main's announce(text, big) always feeds; big ones also fire Banner. Big: the 2:00 rare, Bread Lady, Rainstorm, Pest Control, Golden Hour. HypeClient shows the line for `BannerSeconds` with the Banner fanfare, then fades it.
+- **Crown ding:** HypeClient plays Crown whenever MatchLeader changes to someone.
+- **Awards:** MatchService counts PeckHits (CombatService.OnPeckHit), BiggestBank (Weight, from OnBanked) and Raids per player; pigeons are LiftLevel - 1 at the end. Config.Match.Awards are given in order, each to the best player without an award (ties to the higher rank), each +`AwardXp`. Results carry `Award`; MatchClient adds "★ <award>" to the results list.
 
 ## How combat works (experiment/match branch)
 

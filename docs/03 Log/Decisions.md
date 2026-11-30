@@ -7,6 +7,12 @@ updated: 2026-11-29
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-11-30: Every match follows a fixed arc
+
+**Decision:** On `experiment/match`, events run on a fixed timeline from the match start (MatchTimeline): a rare at 2:00, a random world event at 4:00, Pest Control on the leader at 6:00, Golden Hour from 8:00 (Crumbs x2, locks off, rares every 30 s) and a 10-second countdown. Rare spawns no longer run on their own random timer. The leader is targeted on purpose (Pest Control, bounties), and every player gets at most one end-of-match award.
+**Why:** A predictable rhythm gives each match a beginning, middle and finale, and the comeback tools (Pest Control on the leader, Golden Hour doubling) keep the race open to the end. Players learn when to be where.
+**Trade-off:** Fixed times can feel scripted after many matches; random variety lives only in the world event pick for now. Fewer rares mid-match (none between 2:00 and 8:00). A leader can lose trophies to Pest Control through no mistake of their own; pecking the exterminator is the counterplay.
+
 ## 2026-11-30: Birds can peck each other anywhere
 
 **Decision:** On `experiment/match`, the nest-only owner swat is replaced by a peck any bird can use anywhere (R or the Peck button): a visible 0.25 s wind-up, a dash, 7-stud reach, 4 s cooldown. A hit knocks loot loose (Grip never applies) and lets the pecker grab it at once. Around it: an event feed, streaks with shutdown bonuses, and bounties on the crown holder. See [[Match Mode Design]] section 11.

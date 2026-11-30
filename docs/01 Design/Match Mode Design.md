@@ -94,7 +94,7 @@ Cosmetics (skins, flock trails, nest themes, podium poses, squawks), Feast for A
 Experiment branch from `experiment/raid`.
 
 1. **Slice 1, the match:** round timer, reset, score, leaderboard, crown, podium, intermission, mid-match joining, in-match upgrades with visible recruited pigeons, minimap.
-2. **Slice 2, the arc:** the match timeline events.
+2. **Slice 2, the arc:** the match timeline events. **Built 30 November 2026** on `experiment/match`: 2:00 rare, 4:00 world event (Bread Lady or Rainstorm), 6:00 Pest Control, 8:00 Golden Hour, the final countdown, banners and sounds, and end-of-match awards. Not built yet: Order Up and the seagull starting at 0:30, the other world events (hawk, health inspector, garbage day, leaf blower), map vote. See [[Architecture]] "How the match arc works".
 3. **Slice 3, permanent progress:** Bird Level and XP, one skill branch, then species.
 
 Playtest after each slice. Slices 2 and 3 only if slice 1 is fun.
