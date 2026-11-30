@@ -758,6 +758,11 @@ function CargoService.spawnRare(entry, rarity: string): Vector3
 	return cargo.Part.Position
 end
 
+-- One-off loot lying loose on a surface (the Bread Lady's bread). Gone once banked or when the match ends.
+function CargoService.spawnOneOff(lootId: string, surface: Vector3, rarity: string?)
+	createCargo({ Id = lootId, Surface = surface, Rarity = rarity, OneOff = true }, lootFolder)
+end
+
 -- The nest's owner left: the trophies sitting on it go with them.
 -- Trophies already in the air keep going; if they are dropped they disappear (see resetHome).
 function CargoService.removeTrophies(nest)

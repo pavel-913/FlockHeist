@@ -24,6 +24,7 @@ local RaidFairness = require(script.Parent:WaitForChild("RaidFairness"))
 local MatchService = require(script.Parent:WaitForChild("MatchService"))
 local CombatService = require(script.Parent:WaitForChild("CombatService"))
 local MatchTimeline = require(script.Parent:WaitForChild("MatchTimeline"))
+local WorldEvents = require(script.Parent:WaitForChild("WorldEvents"))
 
 -- Remotes ------------------------------------------------------------------
 
@@ -249,8 +250,19 @@ StatService.init({
 	Notify = notify,
 })
 
+WorldEvents.init({
+	Layout = layout,
+	SpawnOneOff = CargoService.spawnOneOff,
+	SetRaining = HumanService.setRaining,
+	Announce = feed,
+})
+
 MatchTimeline.init({
 	SpawnRare = RareService.spawnNow,
+	StartWorldEvent = WorldEvents.start,
+	StopAll = function()
+		WorldEvents.stop()
+	end,
 })
 
 MatchService.init({

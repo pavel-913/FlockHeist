@@ -12,6 +12,8 @@
 --   Return      walking back to the post.
 --   Walk        snackers only: strolling their loop around the picnic lawn, food in hand.
 --   Shocked     snackers only: just robbed. Frozen and flailing, then they chase briefly.
+--   Shelter     Rainstorm event: running to the nearest rain shelter and standing there. Ignores
+--               theft and squawks, so the food they guard is up for grabs.
 --
 -- Humans never hurt birds. A swat makes the bird drop its loot and leaves it dizzy.
 -- They cannot fly, so altitude is safety: grab, then climb.
@@ -27,6 +29,8 @@ local Sfx = require(sharedFolder:WaitForChild("Sfx"))
 local HumanService = {}
 
 local humans = {}
+local shelters: { Vector3 } = {} -- Greybox's rain shelters
+local raining = false
 local getGuardedCarriers = function(_guardId: string): { Player }
 	return {}
 end
@@ -169,6 +173,11 @@ end
 local function stepHuman(human, dt: number, now: number)
 	local tuning = Config.Human
 	local elapsed = now - human.StateSince
+
+	if human.State == "Shelter" then
+		moveToward(human, human.ShelterSpot, tuning.ChaseSpeed, dt) -- run for cover, then stand there
+		return
+	end
 
 	if human.State == "Idle" or human.State == "Return" then
 		-- Theft always wins their attention, unless they just gave up.
@@ -407,6 +416,9 @@ end
 
 -- A squawk pulls every nearby human toward the squawker for a few seconds.
 function HumanService.onSquawk(player: Player)
+	if raining then
+		return -- nobody leaves the shelter for a bird
+	end
 	local root = getRoot(player)
 	if not root then
 		return
@@ -422,6 +434,9 @@ end
 
 -- A bird snatched the snack out of this human's hand.
 function HumanService.onRobbed(guardId: string, player: Player)
+	if raining then
+		return -- a sheltering snacker stays put
+	end
 	for _, human in humans do
 		if human.Id == guardId and human.Loop then
 			setState(human, "Shocked", player)
@@ -432,8 +447,34 @@ function HumanService.onRobbed(guardId: string, player: Player)
 	end
 end
 
+-- Rainstorm: every human runs to the nearest shelter (on) or walks back to their post (off).
+function HumanService.setRaining(on: boolean)
+	raining = on
+	for index, human in humans do
+		if on then
+			local best, bestDistance = nil, math.huge
+			for _, spot in shelters do
+				local distance = (spot - human.Body.Position).Magnitude
+				if distance < bestDistance then
+					best, bestDistance = spot, distance
+				end
+			end
+			if best then
+				local angle = index * 2.4 -- spread out under the roof instead of stacking
+				human.ShelterSpot = best + Vector3.new(math.cos(angle) * 2.5, 0, math.sin(angle) * 2)
+				setState(human, "Shelter")
+				setMark(human, "")
+				shout(human, "Rain")
+			end
+		elseif human.State == "Shelter" then
+			setState(human, "Return")
+		end
+	end
+end
+
 function HumanService.init(options)
 	local layout = options.Layout
+	shelters = layout.Shelters or shelters
 	getGuardedCarriers = options.GetGuardedCarriers or getGuardedCarriers
 	swat = options.Swat or swat
 	addHeldLoot = options.AddHeldLoot or addHeldLoot

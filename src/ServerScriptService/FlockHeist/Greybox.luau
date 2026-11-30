@@ -193,6 +193,21 @@ function Greybox.build()
 	sign("WEDDING", stand, 16)
 	addLoot("Cake", standBase + Vector3.new(0, stand.Size.Y, 0), "Guard", "the bandstand")
 
+	-- Rain shelters (Rainstorm event): a roof on four posts. Humans run under the nearest one.
+	local shelters = {}
+	local function shelter(name: string, x: number, z: number)
+		local base = Vector3.new(x, GROUND_Y, z)
+		for _, corner in { Vector3.new(-5, 0, -4), Vector3.new(5, 0, -4), Vector3.new(-5, 0, 4), Vector3.new(5, 0, 4) } do
+			block(name .. "Post", Vector3.new(0.8, 9, 0.8), base + corner, wood, map)
+		end
+		local roof = block(name .. "Roof", Vector3.new(13, 0.8, 11), base + Vector3.new(0, 9, 0), Color3.fromRGB(70, 110, 160), map)
+		sign(string.upper(name), roof, 3)
+		table.insert(shelters, base)
+	end
+	shelter("Awning", -74, 76) -- by the cafe
+	shelter("Bus shelter", 110, 60) -- by the hot dog cart
+	shelter("Gazebo", 40, 130) -- by the bandstand
+
 	local humanPosts = {
 		{ Id = "Vendor", Name = "Vendor", Position = cartBase + Vector3.new(0, 0, 9), Color = Color3.fromRGB(90, 130, 220) },
 		{ Id = "Chef", Name = "Chef", Position = Vector3.new(-74, GROUND_Y, 49), Color = Color3.fromRGB(245, 245, 245) },
@@ -231,6 +246,8 @@ function Greybox.build()
 		NestSpots = nestSpots, -- { Id, Name, Top } for each player nest spot
 		LootSpawns = lootSpawns,
 		HumanPosts = humanPosts,
+		Shelters = shelters, -- ground points under each rain shelter
+		BreadLadyPath = { Vector3.new(-200, GROUND_Y, -10), Vector3.new(200, GROUND_Y, 10) }, -- she walks in, scattering bread, and out
 		GroundY = GROUND_Y,
 	}
 end
