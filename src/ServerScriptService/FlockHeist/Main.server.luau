@@ -70,10 +70,6 @@ local lockNestRemote = Instance.new("RemoteEvent")
 lockNestRemote.Name = "LockNest" -- client -> server: lock my nest (Lock button or L)
 lockNestRemote.Parent = remotes
 
-local rareSpawnRemote = Instance.new("RemoteEvent")
-rareSpawnRemote.Name = "RareSpawn" -- server -> every client: a rare appeared here, point at it
-rareSpawnRemote.Parent = remotes
-
 local revengeMarkRemote = Instance.new("RemoteEvent")
 revengeMarkRemote.Name = "RevengeMark" -- server -> victim only: mark this raider for this many seconds
 revengeMarkRemote.Parent = remotes
@@ -252,9 +248,6 @@ RareService.init({
 	Layout = layout,
 	SpawnRare = CargoService.spawnRare,
 	NotifyAll = notifyAll,
-	ArrowAll = function(position: Vector3)
-		rareSpawnRemote:FireAllClients(position)
-	end,
 })
 
 DataService.init({

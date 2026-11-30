@@ -13,6 +13,7 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | --- | --- | --- | --- |
 | Config | ReplicatedStorage.FlockHeist.Config | ModuleScript | Every tuning number, the loot table, shout lines and sound ids |
 | Sfx | ReplicatedStorage.FlockHeist.Sfx | ModuleScript | Plays a sound from Config.Sounds at a part (server or client) |
+| UIStyle | ReplicatedStorage.FlockHeist.UIStyle | ModuleScript | The UI kit from [[UI Design Spec]]: colour tokens, Fredoka One, text sizes, layout sizes, and builders for a lipped button, info chip, panel and toast; phone detection and the PC scale. All UI uses it |
 | Main | ServerScriptService.FlockHeist.Main | Script | Players, remotes, squawk, wiring the services together |
 | Greybox | ServerScriptService.FlockHeist.Greybox | ModuleScript | Builds the test park from code at server start |
 | CargoService | ServerScriptService.FlockHeist.CargoService | ModuleScript | Grab, combined Lift, carrying, banking, respawn, snacks held by Snackers |
@@ -32,8 +33,9 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | PestControl | ServerScriptService.FlockHeist.PestControl | ModuleScript | Match experiment: the 6:00 van and exterminator at the leader's nest: lock off, flings trophies, peckable stun |
 | RaidFairness | ServerScriptService.FlockHeist.RaidFairness | ModuleScript | Raid/match experiment: repeat-raid lock (90 s, cleared each match, revenge exception) and insurance. Raid Rating was removed |
 | ProfileStore | ServerStorage.ProfileStore | ModuleScript | Third-party saving library, see "How saving works". Do not edit |
-| FlightClient | StarterPlayer.StarterPlayerScripts.FlockHeist.FlightClient | LocalScript | Flight (with Speed and Stamina levels), input (R: peck wind-up lean and dash), on-screen status, Lock and Upgrades buttons and panel, swat knockback, dive FOV, wind |
-| MatchClient | StarterPlayer.StarterPlayerScripts.FlockHeist.MatchClient | LocalScript | Match experiment: timer, live top-5 leaderboard and your rank, event feed, podium and results screens, rotating minimap |
+| FlightClient | StarterPlayer.StarterPlayerScripts.FlockHeist.FlightClient | LocalScript | Flight (with Speed and Stamina levels), input (R: peck wind-up lean and dash), the action buttons (Flap, Dive, Squawk, Peck, Grab/Drop with the trophy hold bar), the stamina ring, the raid and recovery pointers, swat knockback, dive FOV, wind |
+| HudClient | StarterPlayer.StarterPlayerScripts.FlockHeist.HudClient | LocalScript | The HUD: score chip and top 5, Upgrades button and panel, Lock button, timer, Order Up chip, toasts, event feed; landscape lock and PC chat position |
+| MatchClient | StarterPlayer.StarterPlayerScripts.FlockHeist.MatchClient | LocalScript | Match experiment: podium and results screens, rotating minimap |
 | PigeonClient | StarterPlayer.StarterPlayerScripts.FlockHeist.PigeonClient | LocalScript | Match experiment: draws every bird's recruited pigeons in a V (max 8, then a count) and flies scattered ones away |
 | HypeClient | StarterPlayer.StarterPlayerScripts.FlockHeist.HypeClient | LocalScript | Match experiment: rain around the camera, event banners with a fanfare, the final countdown with ticks, the crown ding |
 
@@ -65,7 +67,7 @@ flowchart LR
   SFX[(Sfx)]
   CFG[(Config)]
   FC -- "Drop, Squawk (RemoteEvents)" --> M
-  M -- "Notify, Swatted, Jolt (RemoteEvents)" --> FC
+  M -- "Swatted, Jolt (RemoteEvents)" --> FC
   MT[MatchTimeline] -- "rare, world event, Pest Control" --> RS
   MT --> WE[WorldEvents]
   MT --> PC[PestControl]
@@ -73,7 +75,7 @@ flowchart LR
   PC -- "lock off" --> NS
   WE -- "shelter" --> HS
   M -- "Banner, Countdown (RemoteEvents); Weather" --> HC[HypeClient]
-  OS -- "Order* attributes on ReplicatedStorage.FlockHeist" --> FC
+  OS -- "Order* attributes on ReplicatedStorage.FlockHeist" --> HUD
   CS -- "label, payout, step" --> CQ
   CS -- "payout multiplier" --> OS
   SG -- "airborne carriers, steal, release" --> CS
@@ -83,13 +85,14 @@ flowchart LR
   FC -- "Peck (RemoteEvent)" --> M
   M --> CB[CombatService]
   CB -- "snatch (force drop + grab)" --> CS
-  CB -- "Feed (RemoteEvent, via Main); OnRoll, PeckReadyAt (player attributes)" --> MC
-  M -- "RaidAlert, RareSpawn, RevengeMark (RemoteEvents)" --> FC
-  FC -- "LockNest (RemoteEvent)" --> M
+  CB -- "Feed (RemoteEvent, via Main)" --> HUD
+  CB -- "OnRoll, PeckReadyAt (player attributes)" --> FC
+  M -- "RaidAlert, RevengeMark (RemoteEvents)" --> FC
+  M -- "Notify, Feed, RaidAlert (RemoteEvents); Income, LockOff (player attributes)" --> HUD[HudClient]
+  HUD -- "LockNest, BuyStat (RemoteEvents)" --> M
   RS -- "spawn rare" --> CS
   NS -- "knock loose, move trophies, add trophy" --> CS
   CS -- "Lift, CarrySpeed, DizzyUntil, Carrying (player attributes)" --> FC
-  FC -- "BuyStat (RemoteEvent)" --> M
   M --> ST
   ST -- "LiftLevel, SpeedLevel, StaminaLevel, GripLevel (player attributes)" --> FC
   CS -- "grip holds?" --> ST
@@ -103,7 +106,8 @@ flowchart LR
   MC[MatchClient]
   PC[PigeonClient]
   MS -- "reset world, reset stats, add XP" --> M
-  MS -- "MatchResults; Match* folder attributes; leaderstats.Score" --> MC
+  MS -- "MatchResults; MatchLeader" --> MC
+  MS -- "Match* folder attributes; leaderstats.Score" --> HUD
   ST -- "LiftLevel (pigeon count)" --> PC
   CS -- "banked, raided (via Main)" --> MS
   DS -- "peak Nest Value" --> RF
@@ -138,11 +142,11 @@ flowchart LR
 | RemoteEvent | Banner | Server to every client | Match experiment: a big centre-screen banner for a match event (HypeClient plays the fanfare) |
 | RemoteEvent | Countdown | Server to every client | Match experiment: the final countdown runs until this server time |
 | Folder attribute | Weather | Server sets | Match experiment: "Rain" during the Rainstorm, otherwise unset |
-| Player attribute | LockOff | Server sets | Match experiment: true while this player's lock is off (Pest Control or Golden Hour); the HUD shows LOCK OFF |
+| Player attribute | Income | Server sets | Match experiment: this player's nest income per second (NestService), for the score chip |
+| Player attribute | LockOff | Server sets | Match experiment: true while this player's lock is off (Pest Control or Golden Hour); the Lock button shows grey "Off" |
 | Player attribute | PeckReadyAt, OnRoll | Server sets | Match experiment: server time the next peck is allowed; true while the bird is on a roll |
 | RemoteEvent | RaidAlert | Server to client | Raid experiment: your nest at this position is being raided |
 | RemoteEvent | LockNest | Client to server | Raid experiment: lock my nest (HUD button or L) |
-| RemoteEvent | RareSpawn | Server to every client | Raid experiment: a rare appeared at this position; point the gold arrow at it |
 | RemoteEvent | RevengeMark | Server to the victim only | Raid experiment: mark this raider for this many seconds |
 | RemoteEvent | BuyStat | Client to server | Raid experiment: buy one level of this stat (Upgrades panel). The server checks the name, cap and Crumbs |
 | Player attribute | LiftLevel, SpeedLevel, StaminaLevel, GripLevel | Server sets | Raid experiment: stat levels, 1 to the cap in Config.Stats. The client applies Speed and Stamina to flight |
@@ -219,7 +223,7 @@ Design: [[Match Mode Design]] section 4. All numbers in `Config.Timeline`.
 - **2:00 rare:** RareService no longer has its own timer; spawnNow is called at `RareAt`, then every `GoldenHour.RareEverySeconds` during Golden Hour. Nothing spawns rares in between.
 - **4:00 world event:** WorldEvents.start picks Bread Lady or Rainstorm (`ForceWorldEvent` forces one for tests). Bread Lady: an anchored NPC walks Greybox's `BreadLadyPath` over `Seconds`, dropping one-off Bread loot (Config.Loot "Bread"; `GoldenChance` Golden) via CargoService.spawnOneOff. Rainstorm: `Weather = "Rain"` on the folder (HypeClient draws rain), a RainGloom ColorCorrection in Lighting, and HumanService.setRaining: every human enters the Shelter state, runs to the nearest of Greybox's three shelters and ignores theft, squawks and robberies until the rain stops, then walks back.
 - **6:00 Pest Control:** PestControl.start takes MatchService.leader() at that moment (no leader: nothing happens). A van tweens in to the foot of the nest; the exterminator stands on the nest's edge and is a CombatService target (any peck that reaches him stuns him `StunSeconds`). NestService.setLockOff(leader, reason) turns the leader's lock off. Every `FlingEverySeconds`, unless stunned, CargoService.flingTrophy moves one resting trophy in an anchored arc onto the solid surface below a random spot near the foot (raycast with RespectCanCollide), where it lies loose: anyone can grab it, and it returns to its slot after Cargo.AbandonSeconds.
-- **8:00 Golden Hour:** MatchService.setCrumbMultiplier(2): the score watcher adds the extra Crumbs itself (tracked so they are not multiplied again; see the shortcut note in MatchService). NestService.setLockOff(nil, reason) turns every lock off (LockOff attribute, LOCK OFF on the HUD). A GoldenHour ColorCorrection and ClockTime 17.8 tween in. There is no music track, so there is no faster music.
+- **8:00 Golden Hour:** MatchService.setCrumbMultiplier(2): the score watcher adds the extra Crumbs itself (tracked so they are not multiplied again; see the shortcut note in MatchService). NestService.setLockOff(nil, reason) turns every lock off (LockOff attribute; the Lock button shows grey "Off"). A GoldenHour ColorCorrection and ClockTime 17.8 tween in. There is no music track, so there is no faster music.
 - **Final countdown:** at `LengthSeconds - CountdownSeconds` the Countdown remote sends the end time; HypeClient shows the number and ticks each second.
 - **Banners:** Main's announce(text, big) always feeds; big ones also fire Banner. Big: the 2:00 rare, Bread Lady, Rainstorm, Pest Control, Golden Hour. HypeClient shows the line for `BannerSeconds` with the Banner fanfare, then fades it.
 - **Crown ding:** HypeClient plays Crown whenever MatchLeader changes to someone.
@@ -229,9 +233,9 @@ Design: [[Match Mode Design]] section 4. All numbers in `Config.Timeline`.
 
 Design: [[Match Mode Design]] section 11. All numbers in `Config.Combat`.
 
-- **Peck:** FlightClient binds R, gamepad R1 and an on-screen Peck button (ContextActionService) to one action. It checks `PeckReadyAt` and dizziness locally, fires Peck, leans the bird back for `WindupSeconds`, then dashes it forward at `DashSpeed` for `DashSeconds` (starting flight if it was on the ground). CombatService.peck checks the cooldown and dizziness again, sets `PeckReadyAt`, adds a white Highlight to the pecker for the wind-up (everyone sees the flash), and resolves after wind-up + dash on the server's view of positions.
+- **Peck:** FlightClient binds R and gamepad R1 (ContextActionService) and the Peck button to one action. It checks `PeckReadyAt` and dizziness locally, fires Peck, leans the bird back for `WindupSeconds`, then dashes it forward at `DashSpeed` for `DashSeconds` (starting flight if it was on the ground). CombatService.peck checks the cooldown and dizziness again, sets `PeckReadyAt`, adds a white Highlight to the pecker for the wind-up (everyone sees the flash), and resolves after wind-up + dash on the server's view of positions.
 - **Hit:** every other bird within `HitRange` (or `DefenderRange` while the pecker is within `DefenderRadius` of their own nest) of the beak (`BeakOffset` in front of the root, on the level) and not inside their nest's join shield. Pecking ends the pecker's own join shield at once (NestService.dropJoinShield, toast "Shield dropped."); the lock and the post-raid shield protect the nest, not the bird, and stay. CargoService.snatch force-drops the victim's loot with `DizzySeconds` (never a Grip roll) and runs the normal grab for the pecker if their claws are free; a victim carrying nothing gets knockback only. Knockback is the Swatted remote with `KnockbackScale`. A miss shows "whiff" over the pecker.
-- **Feed:** Main's `feed(text)` fires the Feed remote; MatchClient keeps at most `FeedLines` lines under the leaderboard, each fading after `FeedSeconds`. Sources: Main (nest raids, rare banks via OnBanked's rarity), CombatService (snatches, rolls, shutdowns), MatchService (crown changes, which replaced the old "takes the lead" toast).
+- **Feed:** Main's `feed(text)` fires the Feed remote; HudClient keeps at most `FeedLines` lines (`FeedLinesTouch` on phones) under the Lock button, each fading after `FeedSeconds`. Sources: Main (nest raids, rare banks via OnBanked's rarity), CombatService (snatches, rolls, shutdowns), MatchService (crown changes, which replaced the old "takes the lead" toast).
 - **Streaks:** CombatService.onBanked (from OnBanked in Main, after the payout) keeps each bird's bank times; `StreakBanks` inside `StreakWindowSeconds` sets `OnRoll`, a RollGlow Highlight (put back after respawns) and a feed line. While on a roll each fresh-loot bank pays `RollBonus` of its payout on top. A peck hit or a human swat (CombatService.onSwatted from Main) clears the count and the roll. Hitting a bird on a roll pays the pecker `ShutdownBonus`. Trophy raids do not count as banks. Streaks reset at match start.
 - **Leader bounty:** MatchService.leader() is the crown holder. A peck hit on them pays `LeaderPeckBounty`; shutdown and leader peck bounties pay once per pecker-victim pair every `BountyPairCooldown` (the peck still lands; the pecker gets a "No bounty" toast); a trophy from their nest banked by a raider pays `LeaderRaidBonus` of its Value (rounded) on top, checked at the moment it is banked. All bonuses are Crumbs, so they count toward the score.
 
@@ -261,11 +265,23 @@ Raid Rating, its bands ("Too small to bother") and the underdog bonus were remov
 - **On every grab of someone else's trophy** (resting, loose, already carried or in the seagull's beak), CargoService asks RaidFairness.check first: a banked raid on that victim less than `Config.Match.RepeatRaidSeconds` (90) ago gives "You raided X recently. Again in m:ss", unless you hold a revenge mark on them. The lock and shield checks come after. RaidFairness.resetForMatch clears every timer and RaidCooldown_ attribute at match start.
 - **On a banked raid**, NestService.onRaided pays the revenge bonus, then RaidFairness.onRaided starts each thief's repeat-raid timer on that victim and pays the victim `InsuranceShare` of the Value, which goes into the victim's toast.
 - **Recovery window:** lifting a resting trophy that isn't yours fires TrophyTaken to its owner. FlightClient adds a client-only Highlight to the part and points the orange recovery arrow at it for `RecoverySeconds`.
-- **Prompt labels:** FlightClient tracks shown prompts (ProximityPromptService) and rewrites the ActionText of trophy prompts locally from its own RaidCooldown_ attribute and the revenge marks it was sent. The server checks everything again on the grab.
+- **Prompt labels:** FlightClient tracks the shown prompt (ProximityPromptService); when its RaidCooldown_ attribute blocks a trophy (and no revenge mark it was sent allows it), the Grab button turns grey with "Wait" and the time left. The server checks everything again on the grab.
 
 ## How the seagull works
 
 One anchored part with welded wings, moved by the server. It circles at 75 studs. When cooldown allows, it picks the nearest bird whose cargo is in the air, flies to a point behind and above it, glows and screeches for 1 s, then swoops in a straight line aimed where the bird is heading (lead aim). A pass within HitRadius steals the cargo. Dodging means changing course after the swoop starts: a hard turn or a dive. The server judges the hit on the bird's replicated position, which lags; SwoopSpeed and HitRadius are tuned so a real dodge still registers.
+
+## How the HUD works (experiment/match branch)
+
+Built from code to [[UI Design Spec]] with UIStyle; no image assets. Three ScreenGuis share one layout: FlockHeistHud (HudClient), FlockHeistControls (FlightClient) and FlockHeistMatch (MatchClient), all DisplayOrder 2; FlockHeistHype (HypeClient) sits above at 5.
+
+- **Layout:** phone first, landscape only (HudClient sets `LandscapeSensor`). Top left: score chip (rank, score, income), then Upgrades and Lock, then the feed. Top right: minimap, timer under it, Order Up chip left of the timer. Bottom right: Flap (80), Dive, Squawk above Dive, Peck left of Dive, and Grab/Drop above Flap in one fixed spot. Bottom left stays empty for the move stick. Roblox's jump button is hidden (`JumpHeight` 0); Space still flies.
+- **PC:** the same layout, scaled by `UIStyle.attachScale` (UIScale = min(height / 560, width / 1000), clamped 1 to 1.6). Buttons show their key on a second line. Chat moves to bottom left. E is the one grab/drop key.
+- **Phone detection:** `UIStyle.isTouch()` reads `UserInputService.PreferredInput`, because the Studio simulator also reports a keyboard.
+- **Grabbing:** FlightClient switches every ProximityPrompt to the Custom style with unused keys (F15, ButtonL3; not Unknown, which matches every tap), so only the Grab button and E grab. Food has HoldDuration 0. Another player's trophy has `Config.Cargo.TrophyHoldSeconds` (0.6 s, set by CargoService); the Grab button shows "Hold" and fills while held. The hold follows the touch itself, so lifting the finger off the button also ends it. Your own trophy is instant.
+- **Toasts:** one at a time, top centre. Danger beats reward beats hint; a higher one cuts in, others queue (max 3). The kind is guessed from keywords in the text. A message's second line (after "\n") shows only the first 3 times for each hint. Toasts wait while a banner or the final countdown shows.
+- **The 12-thing budget:** the feed hides while a toast or pointer shows; the Order Up chip hides while a toast or banner shows; only one pointer (raid, then recovery) at a time; the stamina ring hides when full. Busiest measured: 12 on PC, iPhone 17 Pro and Galaxy A06.
+- **Banners:** 380 x 60 at 55% height, in the band between the top-left buttons and the action buttons (fits the Galaxy A06).
 
 ## How flight works
 
@@ -287,5 +303,7 @@ Client-side. After the first flap the Humanoid is held in the Physics state (wit
 | Seagull hits are judged on the server's lagged view of the bird | If dodging feels unfair on phones or high ping |
 | ProximityPrompts only show for loot on screen; big cargo must be looked at to grab | Fine for players; tests must aim the camera |
 | Match: the crown is an emoji BillboardGui, pigeons are two grey parts, the podium is a 2D panel | After match mode is kept |
+| HUD: toast kind (danger, reward, hint) is guessed from keywords in the text | If a toast shows the wrong colour: send the kind with Notify |
+| HUD: text only, no icons; the results and podium screens are not restyled yet | UI pass part 2 |
 
 Related: [[Prototype 0 Plan]], [[Core Loop and Mechanics]]

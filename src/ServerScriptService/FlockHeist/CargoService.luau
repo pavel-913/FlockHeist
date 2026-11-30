@@ -410,7 +410,8 @@ local function tryGrab(cargo, player: Player)
 	if lift < cargo.Def.Weight then
 		notify(
 			player,
-			string.format("Too heavy! Lift %d of %d. Bring more birds or upgrade Lift at the nest.", lift, cargo.Def.Weight)
+			-- Headline, then a hint line the HUD shows only the first few times.
+			string.format("Too heavy! Need %d more Lift\nBring more birds or recruit pigeons in Upgrades.", cargo.Def.Weight - lift)
 		)
 	end
 end
@@ -474,7 +475,7 @@ function createCargo(entry, folder: Instance)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Grab / let go"
 	prompt.ObjectText = def.Name
-	prompt.HoldDuration = 0
+	prompt.HoldDuration = if entry.Trophy then Config.Cargo.TrophyHoldSeconds else 0 -- food is instant; a trophy needs a hold (its owner's client makes it instant)
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.MaxActivationDistance = Config.Cargo.GrabDistance + reach
 	prompt.RequiresLineOfSight = false

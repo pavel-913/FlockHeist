@@ -129,7 +129,7 @@ function MatchTimeline.start()
 			At = tuning.RareAt,
 			Run = function()
 				api.SpawnRare()
-				api.Announce("RARE SPAWN! Follow the gold arrow!", true)
+				api.Announce("RARE SPAWN! Find the star on your map!", true)
 			end,
 		},
 		{

@@ -1,9 +1,8 @@
 --!nonstrict
 -- MatchClient (match experiment): the match HUD.
 --
---   Top left      match timer, live top-5 leaderboard and your own rank, then the event feed below it.
 --   Centre        at match end: a podium for the top three, then a results list for everyone.
---   Top right     a round minimap that turns with the camera: your nest, other nests in owner colours,
+--   Top right     a rounded-square minimap that turns with the camera: your nest, other nests in owner colours,
 --                 the leader's crown, rare spawns, and your stolen trophy while it is away from your nest.
 --
 -- Everything here only reads: match state comes from attributes on ReplicatedStorage.FlockHeist,
@@ -13,17 +12,17 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
+local UIStyle = require(sharedFolder:WaitForChild("UIStyle"))
 local remotes = sharedFolder:WaitForChild("Remotes")
 
 local tuning = Config.Match
-local DARK = Color3.fromRGB(20, 24, 32)
-local GOLD = Color3.fromRGB(255, 210, 60)
+local DARK = UIStyle.Colors.Charcoal
+local GOLD = UIStyle.Colors.Yellow
 
 -- Roblox's player list sits top right on PC, over the minimap; our leaderboard replaces it.
 game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
@@ -32,6 +31,7 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "FlockHeistMatch"
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
+UIStyle.attachScale(gui)
 
 local function corner(parent: Instance, radius: UDim)
 	local c = Instance.new("UICorner")
@@ -44,7 +44,7 @@ local function label(parent: Instance, text: string, size: UDim2, position: UDim
 	l.Size = size
 	l.Position = position
 	l.BackgroundTransparency = 1
-	l.Font = Enum.Font.GothamBold
+	l.Font = UIStyle.Font
 	l.TextScaled = true
 	l.TextColor3 = Color3.new(1, 1, 1)
 	l.TextStrokeTransparency = 0.5
@@ -52,130 +52,6 @@ local function label(parent: Instance, text: string, size: UDim2, position: UDim
 	l.Parent = parent
 	return l
 end
-
-local function scoreOf(p: Player): number
-	local stats = p:FindFirstChild("leaderstats")
-	local score = stats and stats:FindFirstChild("Score")
-	return if score then score.Value else 0
-end
-
-local function clock(seconds: number): string
-	seconds = math.max(0, math.ceil(seconds))
-	return string.format("%d:%02d", seconds // 60, seconds % 60)
-end
-
--- Timer and leaderboard ----------------------------------------------------
-
-local board = Instance.new("Frame")
-board.Name = "Leaderboard"
-board.Size = UDim2.fromOffset(230, 34 + 26 * (tuning.LeaderboardSize + 1))
-board.Position = UDim2.fromOffset(16, 8)
-board.BackgroundColor3 = DARK
-board.BackgroundTransparency = 0.35
-board.Parent = gui
-corner(board, UDim.new(0, 8))
-
-local timerLabel = label(board, "", UDim2.new(1, -16, 0, 30), UDim2.fromOffset(8, 2))
-timerLabel.TextColor3 = GOLD
-
-local rows = {}
-for index = 1, tuning.LeaderboardSize + 1 do -- the extra row is "you", when you are outside the top 5
-	local row = label(board, "", UDim2.new(1, -16, 0, 24), UDim2.fromOffset(8, 34 + 26 * (index - 1)))
-	row.TextXAlignment = Enum.TextXAlignment.Left
-	rows[index] = row
-end
-
-local function ranked(): { Player }
-	local list = Players:GetPlayers()
-	table.sort(list, function(a, b)
-		local sa, sb = scoreOf(a), scoreOf(b)
-		if sa ~= sb then
-			return sa > sb
-		end
-		return a.UserId < b.UserId
-	end)
-	return list
-end
-
-local function updateBoard()
-	local now = Workspace:GetServerTimeNow()
-	local state = sharedFolder:GetAttribute("MatchState")
-	if state == "Running" then
-		timerLabel.Text = "MATCH " .. clock((sharedFolder:GetAttribute("MatchEndsAt") or now) - now)
-	elseif state == "Intermission" then
-		timerLabel.Text = "NEXT MATCH IN " .. clock((sharedFolder:GetAttribute("NextMatchAt") or now) - now)
-	else
-		timerLabel.Text = "Waiting for a match"
-	end
-
-	local list = ranked()
-	local leaderId = sharedFolder:GetAttribute("MatchLeader")
-	local myRank = table.find(list, player)
-	for index = 1, tuning.LeaderboardSize do
-		local p = list[index]
-		local row = rows[index]
-		if p then
-			local crown = if p.UserId == leaderId then " 👑" else ""
-			row.Text = string.format("%d. %s%s   %d", index, p.DisplayName, crown, scoreOf(p))
-			row.TextColor3 = if p == player then GOLD else Color3.new(1, 1, 1)
-		else
-			row.Text = ""
-		end
-	end
-	local youRow = rows[tuning.LeaderboardSize + 1]
-	if myRank and myRank > tuning.LeaderboardSize then
-		youRow.Text = string.format("You: #%d   %d", myRank, scoreOf(player))
-		youRow.TextColor3 = GOLD
-	else
-		youRow.Text = ""
-	end
-end
-
--- Event feed ---------------------------------------------------------------
-
-local feedFrame = Instance.new("Frame")
-feedFrame.Name = "Feed"
-feedFrame.BackgroundTransparency = 1
-feedFrame.Size = UDim2.fromOffset(320, 26 * Config.Combat.FeedLines)
-feedFrame.Position = UDim2.new(0, 16, 0, board.Position.Y.Offset + board.Size.Y.Offset + 6)
-feedFrame.Parent = gui
-local feedLayout = Instance.new("UIListLayout")
-feedLayout.SortOrder = Enum.SortOrder.LayoutOrder
-feedLayout.Padding = UDim.new(0, 2)
-feedLayout.Parent = feedFrame
-
-local feedCount = 0
-remotes:WaitForChild("Feed").OnClientEvent:Connect(function(text: string)
-	local combat = Config.Combat
-	feedCount += 1
-	local line = label(feedFrame, text, UDim2.new(1, 0, 0, 24), UDim2.new())
-	line.Name = "Line" .. feedCount
-	line.LayoutOrder = feedCount
-	line.TextXAlignment = Enum.TextXAlignment.Left
-	line.TextScaled = false
-	line.TextSize = 18
-	line.TextTruncate = Enum.TextTruncate.AtEnd
-	local lines = {}
-	for _, child in feedFrame:GetChildren() do
-		if child:IsA("TextLabel") then
-			table.insert(lines, child)
-		end
-	end
-	table.sort(lines, function(a, b)
-		return a.LayoutOrder < b.LayoutOrder
-	end)
-	for index = 1, #lines - combat.FeedLines do
-		lines[index]:Destroy()
-	end
-	task.delay(combat.FeedSeconds, function()
-		if line.Parent then
-			local fade = TweenInfo.new(combat.FeedFadeSeconds)
-			TweenService:Create(line, fade, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-			task.wait(combat.FeedFadeSeconds)
-			line:Destroy()
-		end
-	end)
-end)
 
 -- Podium and results -------------------------------------------------------
 
@@ -269,16 +145,16 @@ end)
 
 local map = Instance.new("CanvasGroup") -- a CanvasGroup clips its children to the round corner
 map.Name = "Minimap"
-map.Size = UDim2.fromOffset(tuning.MinimapSize, tuning.MinimapSize)
-map.Position = UDim2.new(1, -16, 0, 8) -- top right: clear of the phone thumbstick (bottom left) and jump button (bottom right)
+map.Size = UDim2.fromOffset(UIStyle.Size.Minimap, UIStyle.Size.Minimap)
+map.Position = UDim2.new(1, -UIStyle.Size.Margin, 0, UIStyle.Size.Margin) -- top right; HudClient puts the timer under it
 map.AnchorPoint = Vector2.new(1, 0)
 map.BackgroundColor3 = Color3.fromRGB(60, 110, 60)
 map.BackgroundTransparency = 0.25
 map.Parent = gui
-corner(map, UDim.new(0.5, 0))
+corner(map, UDim.new(0, UIStyle.Size.ChipCorner))
 local rim = Instance.new("UIStroke")
 rim.Thickness = 3
-rim.Color = DARK
+rim.Color = UIStyle.Colors.Charcoal
 rim.Parent = map
 
 local me = label(map, "▲", UDim2.fromOffset(18, 18), UDim2.fromScale(0.5, 0.5))
@@ -332,7 +208,7 @@ local function updateMap()
 	end
 	forward = forward.Unit
 	local right = Vector3.new(-forward.Z, 0, forward.X)
-	local radius = tuning.MinimapSize / 2
+	local radius = UIStyle.Size.Minimap / 2
 	local scale = radius / tuning.MinimapRange
 	local center = root.Position
 
@@ -405,9 +281,3 @@ RunService.RenderStepped:Connect(function()
 	updateMap()
 end)
 
-task.spawn(function()
-	while true do
-		updateBoard()
-		task.wait(0.25)
-	end
-end)

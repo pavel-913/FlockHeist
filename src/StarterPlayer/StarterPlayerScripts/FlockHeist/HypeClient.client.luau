@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
+local UIStyle = require(sharedFolder:WaitForChild("UIStyle"))
 local remotes = sharedFolder:WaitForChild("Remotes")
 
 -- Rain ---------------------------------------------------------------------
@@ -65,6 +66,7 @@ gui.Name = "FlockHeistHype"
 gui.ResetOnSpawn = false
 gui.DisplayOrder = 5 -- above the HUD
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+UIStyle.attachScale(gui)
 
 local function bigLabel(name: string, size: UDim2, y: number, color: Color3): TextLabel
 	local label = Instance.new("TextLabel")
@@ -73,17 +75,18 @@ local function bigLabel(name: string, size: UDim2, y: number, color: Color3): Te
 	label.Position = UDim2.fromScale(0.5, y)
 	label.AnchorPoint = Vector2.new(0.5, 0.5)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
+	label.Font = UIStyle.Font
 	label.TextScaled = true
 	label.TextColor3 = color
 	label.TextStrokeTransparency = 0
-	label.TextStrokeColor3 = Color3.fromRGB(40, 25, 0)
+	label.TextStrokeColor3 = UIStyle.Colors.Charcoal
 	label.Visible = false
 	label.Parent = gui
 	return label
 end
 
-local banner = bigLabel("Banner", UDim2.new(0.8, 0, 0, 80), 0.3, Color3.fromRGB(255, 215, 70))
+-- In the free band between the top-left buttons and the action buttons; 380 wide fits the Galaxy A06.
+local banner = bigLabel("Banner", UDim2.fromOffset(380, 60), 0.55, UIStyle.Colors.Yellow)
 local countdown = bigLabel("Countdown", UDim2.fromOffset(200, 160), 0.45, Color3.new(1, 1, 1))
 
 local bannerToken = 0

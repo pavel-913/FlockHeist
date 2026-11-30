@@ -38,6 +38,7 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 | --- | --- | --- |
 | `ReplicatedStorage/FlockHeist/Config.luau` | `ReplicatedStorage.FlockHeist.Config` | ModuleScript |
 | `ReplicatedStorage/FlockHeist/Sfx.luau` | `ReplicatedStorage.FlockHeist.Sfx` | ModuleScript |
+| `ReplicatedStorage/FlockHeist/UIStyle.luau` | `ReplicatedStorage.FlockHeist.UIStyle` | ModuleScript (experiment/match branch) |
 | `ServerScriptService/FlockHeist/Main.server.luau` | `ServerScriptService.FlockHeist.Main` | Script |
 | `ServerScriptService/FlockHeist/Greybox.luau` | `ServerScriptService.FlockHeist.Greybox` | ModuleScript |
 | `ServerScriptService/FlockHeist/CargoService.luau` | `ServerScriptService.FlockHeist.CargoService` | ModuleScript |
@@ -61,6 +62,7 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/MatchClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.MatchClient` | LocalScript (experiment/match branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/PigeonClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.PigeonClient` | LocalScript (experiment/match branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/HypeClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.HypeClient` | LocalScript (experiment/match branch) |
+| `StarterPlayer/StarterPlayerScripts/FlockHeist/HudClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.HudClient` | LocalScript (experiment/match branch) |
 
 `FlockHeist` in each service is a Folder.
 

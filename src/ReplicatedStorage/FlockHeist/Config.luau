@@ -48,6 +48,7 @@ end
 
 Config.Cargo = {
 	GrabDistance = 12, -- how close you must be to grab
+	TrophyHoldSeconds = 0.6, -- grabbing someone else's trophy takes a hold this long (food is instant)
 	HoldLeash = 16, -- holding cargo you cannot lift yet: let go beyond this distance
 	DropLeash = 34, -- carrying: fly further than this from the cargo and you lose your grip
 	HangOffset = 5, -- how far below the flock the cargo hangs
@@ -211,7 +212,6 @@ Config.Lock = {
 Config.Rare = {
 	-- When rares spawn is Config.Timeline: one at RareAt, then every GoldenHour.RareEverySeconds.
 	GoldenChance = 0.8, -- the rest are Rainbow
-	ArrowSeconds = 15, -- everyone's HUD points at a new rare this long
 	BeamHeight = 60, -- the light beam above a rare item (studs)
 	SpawnOffset = Vector3.new(3, 0, 0), -- placed beside the normal item at that food spot
 	Kinds = {
@@ -275,7 +275,6 @@ Config.Match = {
 	PigeonSpacing = 2.6, -- studs between pigeons in the V
 	PigeonFollow = 6, -- how tightly pigeons follow (higher = stiffer)
 	PigeonScatterSeconds = 2, -- a scattered pigeon flies off this long, then disappears
-	MinimapSize = 190, -- pixels
 	MinimapRange = 260, -- studs from the centre to the rim
 	NestColors = { -- owner colour per nest spot, in Greybox's nest order (HUD minimap)
 		Color3.fromRGB(230, 80, 80),
@@ -305,7 +304,8 @@ Config.Combat = {
 	WhiffSeconds = 0.6, -- how long "whiff" shows after a miss
 
 	-- Event feed under the leaderboard: raids, peck snatches, rare banks, crown changes, shutdowns.
-	FeedLines = 4, -- the oldest line goes when a fifth arrives
+	FeedLines = 4, -- on PC; the oldest line goes when a new one arrives
+	FeedLinesTouch = 2, -- on a phone (UI spec: the phone budget)
 	FeedSeconds = 6, -- each line fades out after this long
 	FeedFadeSeconds = 0.5,
 

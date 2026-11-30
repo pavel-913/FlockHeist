@@ -1,14 +1,14 @@
 --!nonstrict
--- Flock Heist prototype: flight controller and a minimal HUD.
+-- Flock Heist: flight controller, the action buttons, stamina ring, pointers and grab/drop.
+-- (Score, Upgrades, Lock, toasts and the feed are HudClient's.) Buttons from UIStyle.
 --
--- Controls
---   Space / jump button   flap (hold to keep flapping). First flap takes off.
+-- Controls (spec section 6), each also an on-screen button bottom right
+--   Space / Flap button   flap (hold to keep flapping). First flap takes off.
 --   Move stick / WASD     steer, relative to the camera
---   Left Ctrl or C        dive
---   E                     grab or let go (the on-screen prompt)
---   F                     drop cargo
---   Q                     squawk (distracts humans)
---   U                     Upgrades panel (also a HUD button)
+--   Left Ctrl / C / Dive  dive (hold)
+--   E / Grab-Drop button  grab what is in reach, or drop what you carry (hold for a rival's trophy)
+--   Q / Squawk            squawk (distracts humans)
+--   R / Peck              peck
 --
 -- Model: once airborne the bird always glides (slow fall). Flaps add height and cost
 -- stamina; diving trades height for speed. The server only sees the resulting motion,
@@ -25,6 +25,7 @@ local Workspace = game:GetService("Workspace")
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
+local UIStyle = require(sharedFolder:WaitForChild("UIStyle"))
 local remotes = sharedFolder:WaitForChild("Remotes")
 local F = Config.Flight
 
@@ -87,267 +88,61 @@ local function speedBonus(): number
 	return 1 + (statLevel("Speed") - 1) * Config.Stats.Speed.PerLevel
 end
 
--- HUD ----------------------------------------------------------------------
+-- HUD: pointers, action buttons, stamina ring, grab and drop ---------------
+-- The information layer (score, Upgrades, Lock, toasts, feed, timer) is HudClient's.
+
+local C = UIStyle.Colors
+local S = UIStyle.Size
+local touch = UIStyle.isTouch()
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "FlockHeistHud"
+gui.Name = "FlockHeistControls"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = false
+gui.DisplayOrder = 2 -- above Roblox's invisible move-stick touch area
+UIStyle.attachScale(gui)
 
-local function makeLabel(name: string, size: UDim2, position: UDim2, anchor: Vector2): TextLabel
-	local label = Instance.new("TextLabel")
-	label.Name = name
-	label.Size = size
-	label.Position = position
-	label.AnchorPoint = anchor
-	label.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
-	label.BackgroundTransparency = 0.35
-	label.BorderSizePixel = 0
-	label.Font = Enum.Font.GothamBold
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextScaled = true
-	label.Text = ""
-	label.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
-	corner.Parent = label
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 10)
-	padding.PaddingRight = UDim.new(0, 10)
-	padding.PaddingTop = UDim.new(0, 4)
-	padding.PaddingBottom = UDim.new(0, 4)
-	padding.Parent = label
-	return label
-end
-
-local statusLabel = makeLabel("Status", UDim2.new(0, 420, 0, 34), UDim2.new(0.5, 0, 0, 8), Vector2.new(0.5, 0))
-local toastLabel = makeLabel("Toast", UDim2.new(0, 520, 0, 38), UDim2.new(0.5, 0, 0, 50), Vector2.new(0.5, 0))
-local orderLabel = makeLabel("Order", UDim2.new(0, 420, 0, 30), UDim2.new(0.5, 0, 0, 96), Vector2.new(0.5, 0))
-orderLabel.TextColor3 = Color3.fromRGB(255, 220, 90)
-orderLabel.Visible = false
-toastLabel.Visible = false
-local helpLabel = makeLabel("Help", UDim2.new(0, 700, 0, 30), UDim2.new(0.5, 0, 1, -44), Vector2.new(0.5, 1))
-helpLabel.Text = "Space: flap   Ctrl/C: dive   E: grab   F: drop   Q: squawk   R: peck   L: lock nest   U: upgrades"
-
--- HUD arrows that point at a place in the world for a while:
--- red at your nest while it is raided, gold at a rare spawn.
+-- Pointers sit on a ring around the bird, never in the corners: red at your raided nest, orange at your
+-- stolen trophy (the spec's threat and tracking pointers). Rare spawns are on the minimap and in a banner.
+-- One pointer at a time, the stolen trophy first: the phone budget allows one.
+local POINTER_RING = 120 -- layout points from the screen centre
 local function makeArrow(name: string, color: Color3)
-	local label = Instance.new("TextLabel")
-	label.Name = name
-	label.Size = UDim2.fromOffset(60, 60)
-	label.AnchorPoint = Vector2.new(0.5, 0.5)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
-	label.TextScaled = true
-	label.Text = ">"
-	label.TextColor3 = color
-	label.TextStrokeTransparency = 0
-	label.Visible = false
-	label.Parent = gui
-	return { Label = label, Target = nil :: Vector3?, Until = 0 }
+	local chip = UIStyle.chip({ Name = name, Size = UDim2.fromOffset(S.MinTouch, S.MinTouch), AnchorPoint = Vector2.new(0.5, 0.5), Parent = gui, Visible = false })
+	local label = UIStyle.label({ Name = "Arrow", Text = "\u{25B6}", TextSize = UIStyle.TextSize.Heading, Color = color, Parent = chip })
+	return { Label = chip, Arrow = label, Target = nil :: Vector3?, Until = 0 }
 end
-local raidArrow = makeArrow("RaidArrow", Color3.fromRGB(255, 90, 80))
-local rareArrow = makeArrow("RareArrow", Color3.fromRGB(255, 210, 60))
-local recoveryArrow = makeArrow("RecoveryArrow", Color3.fromRGB(255, 150, 40)) -- follows a part, not a point
+local raidArrow = makeArrow("RaidArrow", C.Red)
+local recoveryArrow = makeArrow("RecoveryArrow", C.Amber) -- follows a part, not a point
 
--- Lock button: seals your nest for a while, then recharges. Shows the time left either way.
-local lockButton = Instance.new("TextButton")
-lockButton.Name = "LockButton"
-lockButton.Size = UDim2.fromOffset(170, 44)
-lockButton.Position = UDim2.new(1, -16, 1, -110)
-lockButton.AnchorPoint = Vector2.new(1, 1)
-lockButton.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
-lockButton.BackgroundTransparency = 0.2
-lockButton.Font = Enum.Font.GothamBold
-lockButton.TextScaled = true
-lockButton.TextColor3 = Color3.new(1, 1, 1)
-lockButton.Text = "LOCK NEST [L]"
-lockButton.Parent = gui
-local lockCorner = Instance.new("UICorner")
-lockCorner.CornerRadius = UDim.new(0, 8)
-lockCorner.Parent = lockButton
-lockButton.Activated:Connect(function()
-	remotes:WaitForChild("LockNest"):FireServer()
-end)
-
--- Upgrades: a button above Lock (or U) opens a panel to buy stat levels anywhere.
--- Costs and caps come from Config.Stats; the server checks every purchase again.
-local function makeButton(name: string, text: string, size: UDim2, position: UDim2, anchor: Vector2, parent: Instance): TextButton
-	local button = Instance.new("TextButton")
-	button.Name = name
-	button.Size = size
-	button.Position = position
-	button.AnchorPoint = anchor
-	button.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
-	button.BackgroundTransparency = 0.2
-	button.Font = Enum.Font.GothamBold
-	button.TextScaled = true
-	button.TextColor3 = Color3.new(1, 1, 1)
-	button.Text = text
-	button.Parent = parent
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
-	corner.Parent = button
-	return button
+-- Stamina ring beside the bird: 12 dots, hidden when full, red under 25%.
+local RING_DOTS = 12
+local staminaRing = Instance.new("BillboardGui")
+staminaRing.Name = "StaminaRing"
+staminaRing.Size = UDim2.fromOffset(40, 40)
+staminaRing.StudsOffset = Vector3.new(2.6, 1.2, 0)
+staminaRing.AlwaysOnTop = true
+staminaRing.Enabled = false
+local ringDots = {}
+for index = 1, RING_DOTS do
+	local angle = (index - 1) / RING_DOTS * 2 * math.pi
+	local dot = Instance.new("Frame")
+	dot.Size = UDim2.fromOffset(8, 8)
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.new(0.5, math.sin(angle) * 14, 0.5, -math.cos(angle) * 14)
+	dot.BorderSizePixel = 0
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = dot
+	local outline = Instance.new("UIStroke")
+	outline.Color = C.Charcoal
+	outline.Thickness = 1.5
+	outline.Parent = dot
+	dot.Parent = staminaRing
+	ringDots[index] = dot
 end
-
-local upgradesButton =
-	makeButton("UpgradesButton", "UPGRADES [U]", UDim2.fromOffset(170, 44), UDim2.new(1, -16, 1, -162), Vector2.new(1, 1), gui)
-
-local upgradePanel = Instance.new("Frame")
-upgradePanel.Name = "UpgradePanel"
-upgradePanel.Size = UDim2.fromOffset(460, 52 + 56 * #Config.Stats.Order)
-upgradePanel.Position = UDim2.fromScale(0.5, 0.5)
-upgradePanel.AnchorPoint = Vector2.new(0.5, 0.5)
-upgradePanel.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
-upgradePanel.BackgroundTransparency = 0.1
-upgradePanel.Visible = false
-upgradePanel.Parent = gui
-local panelCorner = Instance.new("UICorner")
-panelCorner.CornerRadius = UDim.new(0, 10)
-panelCorner.Parent = upgradePanel
-
-local panelTitle = Instance.new("TextLabel")
-panelTitle.Size = UDim2.new(1, -60, 0, 36)
-panelTitle.Position = UDim2.fromOffset(14, 8)
-panelTitle.BackgroundTransparency = 1
-panelTitle.Font = Enum.Font.GothamBlack
-panelTitle.TextScaled = true
-panelTitle.TextXAlignment = Enum.TextXAlignment.Left
-panelTitle.TextColor3 = Color3.fromRGB(255, 220, 90)
-panelTitle.Text = "Upgrades"
-panelTitle.Parent = upgradePanel
-
-local closeButton = makeButton("Close", "X", UDim2.fromOffset(36, 36), UDim2.new(1, -8, 0, 8), Vector2.new(1, 0), upgradePanel)
-closeButton.Activated:Connect(function()
-	upgradePanel.Visible = false
-end)
-
-local upgradeRows = {}
-for index, stat in Config.Stats.Order do
-	local def = Config.Stats[stat]
-	local y = 52 + 56 * (index - 1)
-	local info = Instance.new("TextLabel")
-	info.Size = UDim2.new(1, -170, 0, 46)
-	info.Position = UDim2.fromOffset(14, y)
-	info.BackgroundTransparency = 1
-	info.Font = Enum.Font.GothamBold
-	info.TextScaled = true
-	info.TextXAlignment = Enum.TextXAlignment.Left
-	info.TextColor3 = Color3.new(1, 1, 1)
-	info.Parent = upgradePanel
-	local buy = makeButton("Buy" .. stat, "", UDim2.fromOffset(140, 42), UDim2.new(1, -14, 0, y + 2), Vector2.new(1, 0), upgradePanel)
-	buy.BackgroundColor3 = Color3.fromRGB(60, 130, 70)
-	buy.Activated:Connect(function()
-		remotes:WaitForChild("BuyStat"):FireServer(stat)
-	end)
-	upgradeRows[stat] = { Info = info, Buy = buy, Def = def }
-end
-
-local function refreshUpgrades()
-	for stat, row in upgradeRows do
-		local level = statLevel(stat)
-		row.Info.Text = string.format("%s  Lv %d/%d\n%s per level", row.Def.Label, level, row.Def.MaxLevel, row.Def.Effect)
-		if level >= row.Def.MaxLevel then
-			row.Buy.Text = "MAX"
-			row.Buy.AutoButtonColor = false
-		else
-			row.Buy.Text = string.format("Buy %d", Config.statCost(stat, level))
-			row.Buy.AutoButtonColor = true
-		end
-	end
-end
-
-local function toggleUpgrades()
-	upgradePanel.Visible = not upgradePanel.Visible
-	if upgradePanel.Visible then
-		refreshUpgrades()
-	end
-end
-upgradesButton.Activated:Connect(toggleUpgrades)
-
-local staminaBack = Instance.new("Frame")
-staminaBack.Name = "Stamina"
-staminaBack.Size = UDim2.new(0, 260, 0, 12)
-staminaBack.Position = UDim2.new(0.5, 0, 1, -24)
-staminaBack.AnchorPoint = Vector2.new(0.5, 1)
-staminaBack.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
-staminaBack.BackgroundTransparency = 0.35
-staminaBack.BorderSizePixel = 0
-staminaBack.Parent = gui
-
-local staminaFill = Instance.new("Frame")
-staminaFill.Name = "Fill"
-staminaFill.Size = UDim2.fromScale(1, 1)
-staminaFill.BackgroundColor3 = Color3.fromRGB(120, 220, 255)
-staminaFill.BorderSizePixel = 0
-staminaFill.Parent = staminaBack
+staminaRing.Parent = player:WaitForChild("PlayerGui")
 
 gui.Parent = player:WaitForChild("PlayerGui")
-
-local toastToken = 0
-local function toast(text: string)
-	toastToken += 1
-	local token = toastToken
-	toastLabel.Text = text
-	toastLabel.Visible = true
-	task.delay(3.5, function()
-		if token == toastToken then
-			toastLabel.Visible = false
-		end
-	end)
-end
-
-remotes:WaitForChild("Notify").OnClientEvent:Connect(toast)
-
-local function updateHud()
-	local stats = player:FindFirstChild("leaderstats")
-	local crumbs = stats and stats:FindFirstChild("Crumbs")
-	local carried = player:GetAttribute("Carrying")
-	statusLabel.Text = string.format(
-		"Crumbs %d   |   Lift %d   |   %s",
-		if crumbs then crumbs.Value else 0,
-		player:GetAttribute("Lift") or Config.Lift.Base,
-		if carried then "Carrying " .. tostring(carried) else "Empty beak"
-	)
-	staminaFill.Size = UDim2.fromScale(math.clamp(bird.Stamina / staminaMax(), 0, 1), 1)
-	if upgradePanel.Visible then
-		refreshUpgrades()
-	end
-	staminaFill.BackgroundColor3 = if isDizzy() then Color3.fromRGB(255, 120, 110) else Color3.fromRGB(120, 220, 255)
-
-	-- Order Up: the live order with a countdown, or who just filled it.
-	local now = Workspace:GetServerTimeNow()
-
-	-- Lock button state.
-	local lockedFor = (player:GetAttribute("LockedUntil") or 0) - now
-	local readyIn = (player:GetAttribute("LockReadyAt") or 0) - now
-	if player:GetAttribute("LockOff") then
-		lockButton.Text = "LOCK OFF" -- Pest Control or Golden Hour
-		lockButton.TextColor3 = Color3.fromRGB(150, 150, 150)
-	elseif lockedFor > 0 then
-		lockButton.Text = string.format("LOCKED %ds", math.ceil(lockedFor))
-		lockButton.TextColor3 = Color3.fromRGB(255, 200, 90)
-	elseif readyIn > 0 then
-		lockButton.Text = string.format("Recharging %ds", math.ceil(readyIn))
-		lockButton.TextColor3 = Color3.fromRGB(150, 150, 150)
-	else
-		lockButton.Text = "LOCK NEST [L]"
-		lockButton.TextColor3 = Color3.new(1, 1, 1)
-	end
-	local orderName = sharedFolder:GetAttribute("OrderLoot")
-	local endsAt = sharedFolder:GetAttribute("OrderEndsAt")
-	local filledAt = sharedFolder:GetAttribute("OrderFilledAt")
-	if orderName and endsAt and now < endsAt then
-		orderLabel.Text = string.format("ORDER UP: %s pays x%d - %ds", orderName, Config.Order.Multiplier, math.ceil(endsAt - now))
-		orderLabel.Visible = true
-	elseif filledAt and now - filledAt < Config.Order.FilledShowSeconds then
-		orderLabel.Text = string.format("Order filled by %s!", tostring(sharedFolder:GetAttribute("OrderFilledBy")))
-		orderLabel.Visible = true
-	else
-		orderLabel.Visible = false
-	end
-end
 
 -- Flight -------------------------------------------------------------------
 
@@ -426,7 +221,7 @@ local function step(dt: number)
 	end
 
 	-- Hold to keep flapping: JumpRequest stops repeating in Physics, but Humanoid.Jump stays true while held.
-	if humanoid.Jump then
+	if humanoid.Jump or bird.FlapHeld then
 		flap()
 	end
 
@@ -494,6 +289,11 @@ local function onCharacter(character: Model)
 	local root = character:WaitForChild("HumanoidRootPart") :: BasePart
 	bird.Humanoid = humanoid
 	bird.Root = root
+	-- No jumping: flight starts with a flap. Jump height 0 also hides Roblox's own jump button on phones,
+	-- whose spot the Flap button takes.
+	humanoid.UseJumpPower = false
+	humanoid.JumpHeight = 0
+	staminaRing.Adornee = root
 
 	local attachment = Instance.new("Attachment")
 	attachment.Name = "FlightAttachment"
@@ -551,41 +351,41 @@ end
 
 -- Input --------------------------------------------------------------------
 
--- JumpRequest covers Space, the mobile jump button and gamepad A, and repeats while held.
+-- JumpRequest covers Space and gamepad A; the Flap button sets FlapHeld while pressed.
 UserInputService.JumpRequest:Connect(flap)
 
-ContextActionService:BindAction("FlockDive", function(_name, inputState)
-	bird.Diving = inputState == Enum.UserInputState.Begin
-	return Enum.ContextActionResult.Pass
-end, true, Enum.KeyCode.LeftControl, Enum.KeyCode.C, Enum.KeyCode.ButtonB)
-ContextActionService:SetTitle("FlockDive", "Dive")
+local function setDiving(on: boolean)
+	bird.Diving = on
+end
 
-ContextActionService:BindAction("FlockDrop", function(_name, inputState)
-	if inputState == Enum.UserInputState.Begin then
-		remotes:WaitForChild("Drop"):FireServer()
-	end
+ContextActionService:BindAction("FlockDive", function(_name, inputState)
+	setDiving(inputState == Enum.UserInputState.Begin)
 	return Enum.ContextActionResult.Pass
-end, true, Enum.KeyCode.F, Enum.KeyCode.ButtonX)
-ContextActionService:SetTitle("FlockDrop", "Drop")
+end, false, Enum.KeyCode.LeftControl, Enum.KeyCode.C, Enum.KeyCode.ButtonB)
+
+local lastSquawk = 0
+local function squawk()
+	lastSquawk = os.clock()
+	remotes:WaitForChild("Squawk"):FireServer()
+end
 
 ContextActionService:BindAction("FlockSquawk", function(_name, inputState)
 	if inputState == Enum.UserInputState.Begin then
-		remotes:WaitForChild("Squawk"):FireServer()
+		squawk()
 	end
 	return Enum.ContextActionResult.Pass
-end, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonY)
-ContextActionService:SetTitle("FlockSquawk", "Squawk")
+end, false, Enum.KeyCode.Q, Enum.KeyCode.ButtonY)
 
 -- Peck: the server judges the hit; this client only leans the bird back for the wind-up, then dashes it.
 local function peck()
-	local C = Config.Combat
+	local Combat = Config.Combat
 	local root = bird.Root
 	if not root or isDizzy() or (player:GetAttribute("PeckReadyAt") or 0) > Workspace:GetServerTimeNow() then
 		return
 	end
 	remotes:WaitForChild("Peck"):FireServer()
-	bird.WindupUntil = os.clock() + C.WindupSeconds
-	task.delay(C.WindupSeconds, function()
+	bird.WindupUntil = os.clock() + Combat.WindupSeconds
+	task.delay(Combat.WindupSeconds, function()
 		if not bird.Root or isDizzy() then
 			return
 		end
@@ -595,7 +395,7 @@ local function peck()
 		local look = bird.Root.CFrame.LookVector
 		local flat = Vector3.new(look.X, 0, look.Z)
 		bird.DashDir = if flat.Magnitude > 0.01 then flat.Unit else bird.Facing
-		bird.DashUntil = os.clock() + C.DashSeconds
+		bird.DashUntil = os.clock() + Combat.DashSeconds
 		bird.LastFlap = os.clock() -- counts as airborne: no instant landing mid-dash
 	end)
 end
@@ -605,22 +405,237 @@ ContextActionService:BindAction("FlockPeck", function(_name, inputState)
 		peck()
 	end
 	return Enum.ContextActionResult.Pass
-end, true, Enum.KeyCode.R, Enum.KeyCode.ButtonR1)
-ContextActionService:SetTitle("FlockPeck", "Peck")
+end, false, Enum.KeyCode.R, Enum.KeyCode.ButtonR1)
 
-ContextActionService:BindAction("FlockLockNest", function(_name, inputState)
+-- Grab and drop ------------------------------------------------------------
+-- The server's ProximityPrompts still decide what is in reach. Their own UI and keys are switched off
+-- here (Custom style, no key code); the Grab button and E press whichever prompt is showing.
+-- Food is instant. Someone else's trophy has the server's TrophyHoldSeconds hold; your own is instant.
+
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local shownPrompt: ProximityPrompt? = nil
+local holdStart: number? = nil
+local holdInput: InputObject? = nil -- the touch or click holding the Grab button; its end ends the hold even off the button
+local revengeUntil: { [number]: number } = {} -- [raider UserId] = os.clock() the mark runs out
+
+local function adoptPrompt(prompt: ProximityPrompt)
+	prompt.Style = Enum.ProximityPromptStyle.Custom
+	prompt.ClickablePrompt = false
+	-- Keys nobody presses, so only the Grab button and E grab. Not Unknown: that is KeyCode.None, which a
+	-- tap or click also has, so every tap on the screen would start a grab.
+	prompt.KeyboardKeyCode = Enum.KeyCode.F15
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonL3
+end
+for _, descendant in Workspace:GetDescendants() do
+	if descendant:IsA("ProximityPrompt") then
+		adoptPrompt(descendant)
+	end
+end
+Workspace.DescendantAdded:Connect(function(descendant)
+	if descendant:IsA("ProximityPrompt") then
+		adoptPrompt(descendant)
+	end
+end)
+ProximityPromptService.PromptShown:Connect(function(prompt)
+	shownPrompt = prompt
+end)
+ProximityPromptService.PromptHidden:Connect(function(prompt)
+	if prompt == shownPrompt then
+		shownPrompt = nil
+		holdStart = nil
+	end
+end)
+ProximityPromptService.PromptTriggered:Connect(function()
+	holdStart = nil
+end)
+
+-- Why this trophy can't be raided right now, if it can't (only a label: the server checks every grab).
+local function blockedReason(prompt: ProximityPrompt): string?
+	local ownerId = prompt.Parent and prompt.Parent:GetAttribute("TrophyOwner")
+	local owner = ownerId and ownerId ~= player.UserId and Players:GetPlayerByUserId(ownerId)
+	if not owner then
+		return nil
+	end
+	local left = math.ceil((player:GetAttribute(Config.raidCooldownAttribute(ownerId)) or 0) - Workspace:GetServerTimeNow())
+	if left > 0 and (revengeUntil[ownerId] or 0) < os.clock() then
+		return string.format("%d:%02d", left // 60, left % 60)
+	end
+	return nil
+end
+
+local function grabPress()
+	if player:GetAttribute("Carrying") then
+		remotes:WaitForChild("Drop"):FireServer()
+		return
+	end
+	local prompt = shownPrompt
+	if not prompt or blockedReason(prompt) then
+		return
+	end
+	if prompt.Parent and prompt.Parent:GetAttribute("TrophyOwner") == player.UserId then
+		prompt.HoldDuration = 0 -- carrying your own trophy back is instant
+	end
+	prompt:InputHoldBegin()
+	if prompt.HoldDuration <= 0 then
+		prompt:InputHoldEnd()
+	else
+		holdStart = os.clock()
+	end
+end
+
+local function grabRelease()
+	if holdStart and shownPrompt then
+		shownPrompt:InputHoldEnd()
+	end
+	holdStart = nil
+	holdInput = nil
+end
+
+ContextActionService:BindAction("FlockGrab", function(_name, inputState)
 	if inputState == Enum.UserInputState.Begin then
-		remotes:WaitForChild("LockNest"):FireServer()
+		grabPress()
+	elseif inputState == Enum.UserInputState.End then
+		grabRelease()
 	end
 	return Enum.ContextActionResult.Pass
-end, false, Enum.KeyCode.L) -- phones use the on-screen Lock button instead
+end, false, Enum.KeyCode.E, Enum.KeyCode.ButtonX)
 
-ContextActionService:BindAction("FlockUpgrades", function(_name, inputState)
-	if inputState == Enum.UserInputState.Begin then
-		toggleUpgrades()
+-- Action buttons (bottom right) ---------------------------------------------
+-- Flap is the largest, in the corner. Dive to its left, Squawk above Dive, Peck left of Dive, and
+-- Grab or Drop above Flap, always in that one spot. All clear of the move stick (bottom left).
+
+local function isPress(input: InputObject): boolean
+	return input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1
+end
+
+local function actionButton(name: string, text: string, key: string, size: Vector2, right: number, bottom: number, color: string)
+	return UIStyle.button({
+		Name = name,
+		Size = UDim2.fromOffset(size.X, size.Y),
+		Position = UDim2.new(1, -right, 1, -bottom),
+		AnchorPoint = Vector2.new(1, 1),
+		Text = text,
+		Sub = if touch then nil else key,
+		TextSize = UIStyle.TextSize.Label,
+		Color = color,
+		Parent = gui,
+	})
+end
+
+local M, G, A, FL = S.Margin, S.Gap, S.Action, S.Flap
+local flapButton = actionButton("Flap", "Flap", "Space", Vector2.new(FL, FL), M, M, "Yellow")
+flapButton.Label.TextSize = UIStyle.TextSize.Heading
+local diveButton = actionButton("Dive", "Dive", "Ctrl", Vector2.new(A, A), M + FL + G, M, "Cream")
+local squawkButton = actionButton("Squawk", "Squawk", "Q", Vector2.new(A, A), M + FL + G, M + A + G, "Cream")
+local peckButton = actionButton("Peck", "Peck", "R", Vector2.new(A, A), M + FL + G + A + G, M, "Cream")
+local grabButton = actionButton("Grab", "Grab", "E", Vector2.new(FL, S.GrabHeight), M, M + FL + G, "Yellow")
+grabButton.Button.Visible = false
+
+-- Hold progress for a trophy grab, drawn across the Grab button's face.
+local holdFill = Instance.new("Frame")
+holdFill.Name = "HoldFill"
+holdFill.BackgroundColor3 = C.Amber
+holdFill.BorderSizePixel = 0
+holdFill.Size = UDim2.fromScale(0, 1)
+holdFill.ZIndex = 0
+holdFill.Interactable = false
+local holdCorner = Instance.new("UICorner")
+holdCorner.CornerRadius = UDim.new(0, S.ButtonCorner)
+holdCorner.Parent = holdFill
+holdFill.Parent = grabButton.Face
+
+flapButton.Button.InputBegan:Connect(function(input)
+	if isPress(input) then
+		bird.FlapHeld = true
+		flap()
 	end
-	return Enum.ContextActionResult.Pass
-end, false, Enum.KeyCode.U) -- phones use the on-screen Upgrades button
+end)
+flapButton.Button.InputEnded:Connect(function(input)
+	if isPress(input) then
+		bird.FlapHeld = false
+	end
+end)
+diveButton.Button.InputBegan:Connect(function(input)
+	if isPress(input) then
+		setDiving(true)
+	end
+end)
+diveButton.Button.InputEnded:Connect(function(input)
+	if isPress(input) then
+		setDiving(false)
+	end
+end)
+squawkButton.Button.Activated:Connect(squawk)
+peckButton.Button.Activated:Connect(peck)
+grabButton.Button.InputBegan:Connect(function(input)
+	if isPress(input) then
+		holdInput = input
+		grabPress()
+	end
+end)
+grabButton.Button.InputEnded:Connect(function(input)
+	if isPress(input) then
+		grabRelease()
+	end
+end)
+
+local function updateControls()
+	local now = Workspace:GetServerTimeNow()
+
+	-- Grab or Drop: only when it can be used, always in the same spot.
+	if holdInput and holdInput.UserInputState == Enum.UserInputState.End then
+		grabRelease() -- the finger came up somewhere else
+	end
+	local carried = player:GetAttribute("Carrying")
+	local prompt = shownPrompt
+	if carried then
+		grabButton.Button.Visible = true
+		grabButton:setColor("Cream")
+		grabButton:setText("Drop", if touch then tostring(carried) else "E  " .. tostring(carried))
+		holdFill.Size = UDim2.fromScale(0, 1)
+	elseif prompt and prompt.Parent then
+		grabButton.Button.Visible = true
+		local blocked = blockedReason(prompt)
+		local isCargo = prompt.Parent:GetAttribute("Weight") ~= nil
+		local verb = if isCargo then "Grab" else prompt.ActionText
+		if blocked then
+			grabButton:setColor("Grey")
+			grabButton:setText("Wait", blocked)
+		elseif holdStart then
+			grabButton:setColor("Yellow")
+			grabButton:setText("Hold", prompt.ObjectText)
+			local fraction = math.clamp((os.clock() - holdStart) / math.max(prompt.HoldDuration, 0.01), 0, 1)
+			holdFill.Size = UDim2.fromScale(fraction, 1)
+		else
+			grabButton:setColor("Yellow")
+			grabButton:setText(verb, if touch then prompt.ObjectText else "E  " .. prompt.ObjectText)
+			holdFill.Size = UDim2.fromScale(0, 1)
+		end
+	else
+		grabButton.Button.Visible = false
+	end
+
+	-- Peck and Squawk show their cooldowns.
+	local peckLeft = (player:GetAttribute("PeckReadyAt") or 0) - now
+	if peckLeft > 0 then
+		peckButton:setColor("Grey")
+		peckButton:setText(string.format("%ds", math.ceil(peckLeft)), if touch then nil else "R")
+	else
+		peckButton:setColor("Cream")
+		peckButton:setText("Peck", if touch then nil else "R")
+	end
+	local squawkLeft = lastSquawk + Config.Human.SquawkCooldown - os.clock()
+	squawkButton:setColor(if squawkLeft > 0 then "Grey" else "Cream")
+
+	-- Stamina ring: hidden when full, red under 25%.
+	local fraction = math.clamp(bird.Stamina / staminaMax(), 0, 1)
+	staminaRing.Enabled = fraction < 0.999 and bird.Root ~= nil
+	local lit = math.ceil(fraction * RING_DOTS)
+	local color = if fraction < 0.25 or isDizzy() then C.Red else C.Blue
+	for index, dot in ringDots do
+		dot.BackgroundColor3 = if index <= lit then color else C.Charcoal
+	end
+end
 
 -- Swat knockback: thrown away from the human and upward, tumbling for a moment.
 remotes:WaitForChild("Swatted").OnClientEvent:Connect(function(fromPosition: Vector3, scale: number?)
@@ -649,11 +664,6 @@ remotes:WaitForChild("RaidAlert").OnClientEvent:Connect(function(nestPosition: V
 	raidArrow.Until = os.clock() + Config.Raid.AlertSeconds
 end)
 
-remotes:WaitForChild("RareSpawn").OnClientEvent:Connect(function(position: Vector3)
-	rareArrow.Target = position
-	rareArrow.Until = os.clock() + Config.Rare.ArrowSeconds
-end)
-
 -- Recovery window: one of your trophies left your nest. Highlight it and point at it wherever it goes.
 remotes:WaitForChild("TrophyTaken").OnClientEvent:Connect(function(part: BasePart, seconds: number)
 	local glow = Instance.new("Highlight")
@@ -670,7 +680,6 @@ end)
 
 -- Revenge mark: a red marker over the bird who raided you. It is made here, on your own client,
 -- so only you see it.
-local revengeUntil: { [number]: number } = {} -- [raider UserId] = os.clock() the mark runs out
 remotes:WaitForChild("RevengeMark").OnClientEvent:Connect(function(raider: Player, seconds: number)
 	revengeUntil[raider.UserId] = os.clock() + seconds
 	local head = raider.Character and raider.Character:FindFirstChild("Head")
@@ -691,8 +700,8 @@ remotes:WaitForChild("RevengeMark").OnClientEvent:Connect(function(raider: Playe
 	text.Size = UDim2.fromScale(1, 1)
 	text.BackgroundTransparency = 1
 	text.TextScaled = true
-	text.Font = Enum.Font.GothamBlack
-	text.TextColor3 = Color3.fromRGB(255, 60, 60)
+	text.Font = UIStyle.Font
+	text.TextColor3 = UIStyle.Colors.Red
 	text.TextStrokeTransparency = 0
 	text.Text = "REVENGE"
 	text.Parent = marker
@@ -702,68 +711,39 @@ remotes:WaitForChild("RevengeMark").OnClientEvent:Connect(function(raider: Playe
 	end)
 end)
 
--- Trophy prompts say why you can't raid that nest. Only a label: the server checks every grab itself.
-local shownPrompts: { [ProximityPrompt]: string } = {} -- [prompt] = the server's own ActionText
-local ProximityPromptService = game:GetService("ProximityPromptService")
-ProximityPromptService.PromptShown:Connect(function(prompt)
-	shownPrompts[prompt] = shownPrompts[prompt] or prompt.ActionText
-end)
-ProximityPromptService.PromptHidden:Connect(function(prompt)
-	local original = shownPrompts[prompt]
-	shownPrompts[prompt] = nil
-	if original then
-		prompt.ActionText = original
-	end
-end)
-
-local function blockedReason(prompt: ProximityPrompt): string?
-	local ownerId = prompt.Parent and prompt.Parent:GetAttribute("TrophyOwner")
-	local owner = ownerId and ownerId ~= player.UserId and Players:GetPlayerByUserId(ownerId)
-	if not owner then
-		return nil
-	end
-	local left = math.ceil((player:GetAttribute(Config.raidCooldownAttribute(ownerId)) or 0) - Workspace:GetServerTimeNow())
-	if left > 0 and (revengeUntil[ownerId] or 0) < os.clock() then
-		return string.format("Raided recently: %d:%02d", left // 60, left % 60)
-	end
-	return nil
-end
-
-local function updatePrompts()
-	for prompt, original in shownPrompts do
-		prompt.ActionText = blockedReason(prompt) or original
-	end
-end
-
--- Points an arrow at its target: over it when on screen, at the screen edge when not.
+-- Points a pointer chip at its target from a ring around the bird (the screen centre), never a corner.
+local GuiService = game:GetService("GuiService")
 local function updateArrow(arrow)
-	local label = arrow.Label
+	local chip = arrow.Label
 	local camera = Workspace.CurrentCamera
 	local part = arrow.Part
 	local target = if part then (if part.Parent then part.Position else nil) else arrow.Target
 	if not target or os.clock() > arrow.Until or not camera then
-		label.Visible = false
+		chip.Visible = false
 		return
 	end
 	local viewport = camera.ViewportSize
-	local point, onScreen = camera:WorldToViewportPoint(target)
-	if onScreen then
-		label.Position = UDim2.fromOffset(point.X, point.Y - 50)
-		label.Rotation = 90 -- pointing down at it
-	else
-		local centre = viewport / 2
-		local direction = Vector2.new(point.X, point.Y) - centre
-		if point.Z < 0 then
-			direction = -direction -- behind the camera: flip so the arrow points the right way
-		end
-		if direction.Magnitude < 1 then
-			direction = Vector2.new(0, 1)
-		end
-		local edge = centre + direction.Unit * (math.min(viewport.X, viewport.Y) / 2 - 50)
-		label.Position = UDim2.fromOffset(edge.X, edge.Y)
-		label.Rotation = math.deg(math.atan2(direction.Y, direction.X))
+	local point = camera:WorldToViewportPoint(target)
+	local centre = viewport / 2
+	local direction = Vector2.new(point.X, point.Y) - centre
+	if point.Z < 0 then
+		direction = -direction -- behind the camera: flip so the pointer points the right way
 	end
-	label.Visible = true
+	if direction.Magnitude < 1 then
+		direction = Vector2.new(0, 1)
+	end
+	-- The gui sits below the top bar inset and is drawn at UIStyle's scale: convert pixels to layout points.
+	local inset = GuiService:GetGuiInset()
+	local scale = UIStyle.scaleFor(viewport)
+	local middle = (centre - inset) / scale
+	-- An ellipse that fits the screen: below the toast row, clear of the side columns.
+	local rx = math.min(POINTER_RING * 1.4, middle.X - 250) -- 250: clear of the Lock button and the right-hand buttons
+	local ry = math.min(POINTER_RING, middle.Y - 76)
+	local unit = direction.Unit
+	local at = middle + Vector2.new(unit.X * rx, unit.Y * ry)
+	chip.Position = UDim2.fromOffset(at.X, at.Y)
+	arrow.Arrow.Rotation = math.deg(math.atan2(direction.Y, direction.X))
+	chip.Visible = true
 end
 
 -- Fizzing soda: a sideways shove while flying.
@@ -794,14 +774,11 @@ end
 
 RunService.PreSimulation:Connect(step)
 RunService.RenderStepped:Connect(function()
-	updateHud()
+	updateControls()
 	updateFeel()
-	updateArrow(raidArrow)
-	updateArrow(rareArrow)
 	updateArrow(recoveryArrow)
-	updatePrompts()
-end)
-
-task.delay(25, function()
-	helpLabel.Visible = false
+	updateArrow(raidArrow)
+	if recoveryArrow.Label.Visible then
+		raidArrow.Label.Visible = false -- one pointer at a time
+	end
 end)

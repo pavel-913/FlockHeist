@@ -9,6 +9,9 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-11-30 | Cargo.TrophyHoldSeconds | (new) | 0.6 | Grabbing another player's trophy needs a hold; food stays instant. Tested on the A06: the fill took 0.6 s, then carrying |
+| 2026-11-30 | Combat.FeedLinesTouch | (new) | 2 | Phone feed under the Lock button; PC keeps FeedLines 4 |
+| 2026-11-30 | Match.MinimapSize, Rare.ArrowSeconds | 88, (set) | removed | The minimap size lives in UIStyle (80); the rare arrow is gone |
 | 2026-11-30 | Timeline.MidRareMinSeconds, MidRareMaxSeconds, MidRareEventGap | (new) | 75, 105, 30 | Mid-match rares between 2:00 and Golden Hour. A 10,000-run simulation of the real values gives 3 rares 61% of the time, 4 the rest. Tested at 0.2x (15 to 21 s, gap 6): rares at 38.1, 57.4, 76.2, 96.3, 111.4 s, at least 6.3 s from the world event (50) and Pest Control (90), none in the break |
 | 2026-11-30 | Timeline.CalmSeconds | (new) | 30 | Order Up and the seagull start at 0:30, as in [[Match Mode Design]]. Tested at 10: CalmOver and the first order at 10.0 and 10.7 s, cleared in the break, again at 10.0 and 10.3 s in the next match |
 | 2026-11-30 | Timeline.RareAt, WorldEventAt, PestControlAt, GoldenHourAt, CountdownSeconds | (new) | 120, 240, 360, 480, 10 | Slice 2, from [[Match Mode Design]]. Tested scaled down (90 s match: 10, 20, 35, 60, 80): each fired within 0.1 s, nothing in the break, the next match restarted at 10 s |

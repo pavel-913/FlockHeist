@@ -503,6 +503,7 @@ function NestService.init(options)
 		for _, nest in nests do
 			local owner = nest.Owner
 			if owner then
+				owner:SetAttribute("Income", valueOf(nest)) -- Crumbs per second, for the HUD's score chip
 				nest.IncomeCarry += valueOf(nest) * elapsed
 				local whole = math.floor(nest.IncomeCarry)
 				if whole > 0 then
