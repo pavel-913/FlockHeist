@@ -651,6 +651,39 @@ remotes:WaitForChild("RevengeMark").OnClientEvent:Connect(function(raider: Playe
 	end)
 end)
 
+-- Trophy prompts say why you can't raid that nest. Only a label: the server checks every grab itself.
+local shownPrompts: { [ProximityPrompt]: string } = {} -- [prompt] = the server's own ActionText
+local ProximityPromptService = game:GetService("ProximityPromptService")
+ProximityPromptService.PromptShown:Connect(function(prompt)
+	shownPrompts[prompt] = shownPrompts[prompt] or prompt.ActionText
+end)
+ProximityPromptService.PromptHidden:Connect(function(prompt)
+	local original = shownPrompts[prompt]
+	shownPrompts[prompt] = nil
+	if original then
+		prompt.ActionText = original
+	end
+end)
+
+local function blockedReason(prompt: ProximityPrompt): string?
+	local ownerId = prompt.Parent and prompt.Parent:GetAttribute("TrophyOwner")
+	local owner = ownerId and ownerId ~= player.UserId and Players:GetPlayerByUserId(ownerId)
+	if not owner then
+		return nil
+	end
+	local mine = player:GetAttribute("RaidRating") or 0
+	if (owner:GetAttribute("RaidRating") or 0) < mine * Config.Raid.TooSmallRatio then
+		return "Too small to bother"
+	end
+	return nil
+end
+
+local function updatePrompts()
+	for prompt, original in shownPrompts do
+		prompt.ActionText = blockedReason(prompt) or original
+	end
+end
+
 -- Points an arrow at its target: over it when on screen, at the screen edge when not.
 local function updateArrow(arrow)
 	local label = arrow.Label
@@ -712,6 +745,7 @@ RunService.RenderStepped:Connect(function()
 	updateFeel()
 	updateArrow(raidArrow)
 	updateArrow(rareArrow)
+	updatePrompts()
 end)
 
 task.delay(25, function()

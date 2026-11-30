@@ -52,6 +52,9 @@ local api = {
 	MoveTrophies = function(_from, _to) end,
 	KnockLoose = function(_nest) end,
 	RevengeMark = function(_victim: Player, _raider: Player, _seconds: number) end,
+	UnderdogBonus = function(_raider: Player, _owner: Player, _value: number): number
+		return 0
+	end,
 }
 
 local function getRoot(player: Player): BasePart?
@@ -75,18 +78,30 @@ local function hasRevenge(avenger: Player, raider: Player?, now: number): boolea
 	return raider ~= nil and marks ~= nil and (marks[raider] or 0) > now
 end
 
+-- Nest Value: what the nest earns per second right now, spot multiplier included.
+local function valueOf(nest): number
+	return api.TrophyIncome(nest) * Config.Raid.IncomeUnit * nest.Multiplier
+end
+
+local function addCrumbs(player: Player, amount: number)
+	local stats = player:FindFirstChild("leaderstats")
+	local crumbs = stats and stats:FindFirstChild("Crumbs")
+	if crumbs then
+		crumbs.Value += amount
+	end
+end
+
 local function updateSign(nest, now: number)
 	if not nest.Owner then
 		nest.Sign.Text = string.format("%s\nFree nest spot\nx%.3g income", nest.Name, nest.Multiplier)
 		nest.Sign.TextColor3 = Color3.fromRGB(200, 200, 200)
 		return
 	end
-	local rate = api.TrophyIncome(nest) * Config.Raid.IncomeUnit * nest.Multiplier
 	local text = string.format(
-		"%s: %s's nest\n+%.1f Crumbs/s (x%.3g)",
+		"%s: %s's nest\nNest Value %.1f Crumbs/s (x%.3g)",
 		nest.Name,
 		nest.Owner.DisplayName,
-		rate,
+		valueOf(nest),
 		nest.Multiplier
 	)
 	local shield = protectedFor(nest, now)
@@ -271,6 +286,12 @@ function NestService.nestOf(player: Player)
 	return byPlayer[player]
 end
 
+-- The player's Nest Value (income per second), or 0 without a nest.
+function NestService.nestValue(player: Player): number
+	local nest = byPlayer[player]
+	return if nest then valueOf(nest) else 0
+end
+
 function NestService.ownerName(nest): string
 	return if nest.Owner then nest.Owner.DisplayName else "Nobody"
 end
@@ -371,21 +392,29 @@ end
 
 -- A trophy from this nest was banked in someone else's nest: shield it for a while.
 -- `value` is the stolen trophy's Value (rarity included).
--- Pays revenge bonuses to thieves who were avenging, then marks the thieves for the victim.
+-- Pays revenge and underdog bonuses (one toast per thief, so neither hides the other),
+-- then marks the thieves for the victim.
 function NestService.onRaided(nest, thieves: { Player }, value: number)
 	local now = os.clock()
 	local victim = nest.Owner
 	nest.RaidShieldUntil = now + Config.Raid.RaidProtectSeconds
 	local tuning = Config.Revenge
 	for _, thief in thieves do
-		if victim and hasRevenge(thief, victim, now) then
-			local bonus = math.floor(value * tuning.BonusMultiplier)
-			local stats = thief:FindFirstChild("leaderstats")
-			local crumbs = stats and stats:FindFirstChild("Crumbs")
-			if crumbs then
-				crumbs.Value += bonus
+		if victim and thief ~= victim then
+			local total, title = 0, ""
+			if hasRevenge(thief, victim, now) then
+				total += math.floor(value * tuning.BonusMultiplier)
+				title ..= string.format("REVENGE on %s! ", victim.DisplayName)
 			end
-			api.Notify(thief, string.format("REVENGE on %s! +%d bonus Crumbs", victim.DisplayName, bonus))
+			local underdog = api.UnderdogBonus(thief, victim, value)
+			if underdog > 0 then
+				total += underdog
+				title ..= "UNDERDOG! "
+			end
+			if total > 0 then
+				addCrumbs(thief, total)
+				api.Notify(thief, string.format("%s+%d bonus Crumbs", title, total))
+			end
 		end
 	end
 	if victim and thieves[1] then
@@ -495,15 +524,11 @@ function NestService.init(options)
 		for _, nest in nests do
 			local owner = nest.Owner
 			if owner then
-				nest.IncomeCarry += api.TrophyIncome(nest) * tuning.IncomeUnit * nest.Multiplier * elapsed
+				nest.IncomeCarry += valueOf(nest) * elapsed
 				local whole = math.floor(nest.IncomeCarry)
 				if whole > 0 then
 					nest.IncomeCarry -= whole
-					local stats = owner:FindFirstChild("leaderstats")
-					local crumbs = stats and stats:FindFirstChild("Crumbs")
-					if crumbs then
-						crumbs.Value += whole
-					end
+					addCrumbs(owner, whole)
 				end
 			end
 			updateSign(nest, now)

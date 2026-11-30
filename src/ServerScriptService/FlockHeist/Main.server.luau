@@ -20,6 +20,7 @@ local NestService = require(script.Parent:WaitForChild("NestService"))
 local RareService = require(script.Parent:WaitForChild("RareService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local StatService = require(script.Parent:WaitForChild("StatService"))
+local RaidFairness = require(script.Parent:WaitForChild("RaidFairness"))
 
 -- Remotes ------------------------------------------------------------------
 
@@ -149,6 +150,7 @@ CargoService.init({
 	end,
 	PayoutMultiplier = OrderService.claim,
 	GripHolds = StatService.gripHolds,
+	CanTakeTrophy = RaidFairness.check,
 	Jolt = function(player: Player, push: Vector3)
 		joltRemote:FireClient(player, push)
 	end,
@@ -166,6 +168,7 @@ NestService.init({
 		revengeMarkRemote:FireClient(victim, raider, seconds)
 	end,
 	ForceDrop = CargoService.forceDrop,
+	UnderdogBonus = RaidFairness.underdogBonus,
 	Knockback = function(player: Player, from: Vector3)
 		swattedRemote:FireClient(player, from)
 	end,
@@ -199,6 +202,12 @@ DataService.init({
 	ReleaseNest = NestService.release,
 	GetStatLevels = StatService.getLevels,
 	SetStatLevels = StatService.setLevels,
+	GetPeak = RaidFairness.getPeak,
+	SetPeak = RaidFairness.setPeak,
+})
+
+RaidFairness.init({
+	NestValue = NestService.nestValue,
 })
 
 StatService.init({

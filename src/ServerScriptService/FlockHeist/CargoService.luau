@@ -35,6 +35,9 @@ end
 local gripHolds = function(_player: Player): boolean
 	return false
 end
+local canTakeTrophy = function(_raider: Player, _owner: Player): (boolean, string?)
+	return true, nil
+end
 
 local COLOR_IDLE = Color3.new(1, 1, 1)
 local COLOR_READY = Color3.fromRGB(120, 235, 130)
@@ -259,6 +262,7 @@ local function moveTrophy(cargo, nest)
 	Nests.freeSlot(oldNest, trophy.Slot)
 	local slot, home = Nests.claimSlot(nest, cargo.Part.Size)
 	cargo.Trophy = { Nest = nest, Slot = slot, Owner = nest.Owner }
+	cargo.Part:SetAttribute("TrophyOwner", nest.Owner.UserId)
 	cargo.Home = home
 	resetHome(cargo) -- drops the carriers and sets it down on its new nest
 	if oldNest ~= nest then
@@ -348,8 +352,16 @@ local function tryGrab(cargo, player: Player)
 	if (root.Position - cargo.Part.Position).Magnitude > reach then
 		return
 	end
-	-- A trophy nobody is carrying: a locked nest keeps all of its trophies, a shield the resting ones.
+	-- Someone else's trophy, carried or not: raid fairness decides first (rating bands, repeat raids).
 	local trophy = cargo.Trophy
+	if trophy and player ~= trophy.Owner then
+		local ok, reason = canTakeTrophy(player, trophy.Owner)
+		if not ok then
+			notify(player, reason .. ".")
+			return
+		end
+	end
+	-- A trophy nobody is carrying: a locked nest keeps all of its trophies, a shield the resting ones.
 	if trophy and #cargo.Carriers == 0 and not cargo.Thief then
 		local resting = not cargo.DroppedAt
 		local ok, left, reason = Nests.canRaid(player, trophy.Nest, resting)
@@ -426,6 +438,9 @@ function createCargo(entry, folder: Instance)
 	part.CFrame = home
 	part:SetAttribute("Weight", def.Weight)
 	part:SetAttribute("Value", def.Value)
+	if entry.Trophy then
+		part:SetAttribute("TrophyOwner", entry.Trophy.Owner.UserId) -- lets the client label raid prompts
+	end
 
 	local ropePoint = Instance.new("Attachment")
 	ropePoint.Name = "RopePoint"
@@ -816,6 +831,7 @@ function CargoService.init(options)
 	onRecovered = options.OnRecovered or onRecovered
 	payoutMultiplier = options.PayoutMultiplier or payoutMultiplier
 	gripHolds = options.GripHolds or gripHolds
+	canTakeTrophy = options.CanTakeTrophy or canTakeTrophy
 	CargoQuirks.init({ Jolt = options.Jolt })
 
 	for _, entry in layout.LootSpawns do

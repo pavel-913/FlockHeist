@@ -1,7 +1,7 @@
 --!nonstrict
 -- DataService: saves and loads each player's progress with ProfileStore (session-locked).
 --
--- Saved: Crumbs, stat levels, and the trophies they own (loot id plus rarity).
+-- Saved: Crumbs, stat levels, the trophies they own (loot id plus rarity) and their peak Nest Value.
 -- Not saved: nest spot, lock, shields and timers. A player gets whatever free spot is open when
 -- they join, and their trophies are rebuilt there.
 --
@@ -24,6 +24,7 @@ local TEMPLATE = {
 	Stats = { Lift = 1, Speed = 1, Stamina = 1, Grip = 1 }, -- stat levels; level 1 is the starting value
 	Trophies = {}, -- { { Id = "Fry", Rarity = nil or "Golden" }, ... }
 	Initialized = false, -- false until the first join has been set up (TestStartTrophies)
+	PeakNestValue = { Value = 0, Time = 0 }, -- for Raid Rating; Time is os.time()
 }
 
 local store = nil
@@ -43,6 +44,10 @@ local api = {
 		return {}
 	end,
 	SetStatLevels = function(_player: Player, _levels: { [string]: number }) end,
+	GetPeak = function(_player: Player)
+		return nil
+	end,
+	SetPeak = function(_player: Player, _peak) end,
 }
 
 local function getCrumbs(player: Player): IntValue?
@@ -62,6 +67,7 @@ local function snapshot(player: Player)
 		data.Crumbs = crumbs.Value
 	end
 	data.Stats = api.GetStatLevels(player)
+	data.PeakNestValue = api.GetPeak(player) or data.PeakNestValue
 	if trophiesPlaced[player] then
 		data.Trophies = api.OwnedTrophies(player)
 	end
@@ -101,6 +107,7 @@ local function onPlayerAdded(player: Player)
 		crumbs.Value = data.Crumbs
 	end
 	api.SetStatLevels(player, data.Stats)
+	api.SetPeak(player, data.PeakNestValue)
 
 	local nest = api.NestOf(player)
 	if nest then

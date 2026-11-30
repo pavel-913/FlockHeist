@@ -180,6 +180,15 @@ Config.Raid = {
 	AlertCooldown = 8, -- at most one raid alert per nest this often
 	MoveCooldown = 60, -- seconds between "Move nest here" uses (the first move is free)
 	TestStartTrophies = 3, -- testing aid: each new nest starts with this many fry trophies. Must be 0 before any public release
+
+	-- Raid Rating (hidden) = the higher of the peak Nest Value in the last RatingWindowDays and
+	-- StatFloorPerLevel x total stat levels. Nest Value = the nest's income per second.
+	RatingWindowDays = 7,
+	StatFloorPerLevel = 0.1, -- Crumbs/s of rating per stat level: 0.4 for a new bird, 6.5 fully upgraded
+	RatingTickSeconds = 1, -- how often Nest Value and Raid Rating are refreshed
+	TooSmallRatio = 0.5, -- you can't raid an owner rated below this x your rating ("Too small to bother")
+	UnderdogRatio = 2, -- raiding an owner rated above this x yours pays an underdog bonus
+	UnderdogBonus = 0.5, -- that bonus, as a share of the trophy's Value, in instant Crumbs when banked
 }
 
 -- Saving (ProfileStore). Changing StoreName starts everyone from scratch: use it to wipe test data.
