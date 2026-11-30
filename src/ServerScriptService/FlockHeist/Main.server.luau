@@ -222,7 +222,7 @@ HumanService.init({
 	GetGuardedCarriers = CargoService.getGuardedCarriers,
 	AddHeldLoot = CargoService.addHeldCargo,
 	Swat = function(player: Player, human)
-		local dropped = CargoService.forceDrop(player, Config.Human.DizzySeconds)
+		local dropped = CargoService.forceDrop(player, Config.Human.DizzySeconds, true) -- Grip applies to human swats only
 		swattedRemote:FireClient(player, human.Body.Position)
 		local character = player.Character
 		Sfx.play("Dizzy", character and character:FindFirstChild("HumanoidRootPart"))

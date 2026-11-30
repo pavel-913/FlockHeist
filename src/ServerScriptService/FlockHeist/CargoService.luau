@@ -618,10 +618,11 @@ end
 -- Public API ---------------------------------------------------------------
 
 -- Makes `player` let go of whatever they hold. Returns true if they let go of something.
--- A swat (any call with dizzySeconds) fails to knock loot loose if the player's Grip holds.
-function CargoService.forceDrop(player: Player, dizzySeconds: number?): boolean
+-- `gripApplies` is set only for a human's swat: then the player's Grip may hold on.
+-- A nest owner's swat on a raider always knocks the loot loose.
+function CargoService.forceDrop(player: Player, dizzySeconds: number?, gripApplies: boolean?): boolean
 	local cargo = carrying[player]
-	if cargo and dizzySeconds and gripHolds(player) then
+	if cargo and gripApplies and gripHolds(player) then
 		cargo = nil
 	end
 	if cargo then

@@ -36,7 +36,7 @@ Config.Stats = {
 	Lift = { BaseCost = 40, MaxLevel = 25, PerLevel = 1, Label = "Lift", Effect = "+1 Lift" },
 	Speed = { BaseCost = 30, MaxLevel = 15, PerLevel = 0.03, Label = "Speed", Effect = "+3% flight speed" },
 	Stamina = { BaseCost = 30, MaxLevel = 15, PerLevel = 8, Label = "Stamina", Effect = "+8 max stamina" },
-	Grip = { BaseCost = 60, MaxLevel = 10, PerLevel = 0.05, Label = "Grip", Effect = "+5% chance to keep loot when swatted" },
+	Grip = { BaseCost = 60, MaxLevel = 10, PerLevel = 0.05, Label = "Grip", Effect = "+5% chance to keep loot when a human swats" },
 }
 
 -- Crumbs to go from `level` to `level + 1`, rounded to a whole Crumb.
