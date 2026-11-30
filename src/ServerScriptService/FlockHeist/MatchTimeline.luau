@@ -2,7 +2,9 @@
 -- MatchTimeline (match experiment): the arc of one match. Events fire at fixed times after the
 -- match starts (Config.Timeline):
 --
+--   CalmSeconds                Order Up and the seagull may start (CalmOver folder attribute)
 --   RareAt                     the first announced rare spawn
+--   then every 75 to 105 s     a mid-match rare, kept MidRareEventGap from the world event and Pest Control
 --   WorldEventAt               a world event (WorldEvents)
 --   PestControlAt              Pest Control raids the leader's nest (PestControl)
 --   GoldenHourAt               Golden Hour until the end
@@ -15,13 +17,55 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local Config = require(ReplicatedStorage:WaitForChild("FlockHeist"):WaitForChild("Config"))
+local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
+local Config = require(sharedFolder:WaitForChild("Config"))
 
 local MatchTimeline = {}
 
 local runId = 0 -- bumps on every start and stop; a waiting event fires only if its run is still current
 local startedAt = 0
 local golden = nil -- { Tint, ClockTime } while Golden Hour runs
+
+-- The mid-match rare times: from RareAt, a step of MidRareMinSeconds to MidRareMaxSeconds each, moved out
+-- of the MidRareEventGap window around the world event and Pest Control (earlier if that keeps the
+-- minimum step from the previous rare, otherwise later), stopping before Golden Hour.
+local function midRareTimes(tuning, random: Random): { number }
+	local times, previous = {}, tuning.RareAt
+	while true do
+		local at = previous + random:NextNumber(tuning.MidRareMinSeconds, tuning.MidRareMaxSeconds)
+		for _ = 1, 2 do -- a shift away from one event can land near the other; a second pass settles it
+			for _, eventAt in { tuning.WorldEventAt, tuning.PestControlAt } do
+				if math.abs(at - eventAt) < tuning.MidRareEventGap then
+					local before = eventAt - tuning.MidRareEventGap
+					at = if at < eventAt and before >= previous + tuning.MidRareMinSeconds
+						then before
+						else eventAt + tuning.MidRareEventGap
+				end
+			end
+		end
+		if at >= tuning.GoldenHourAt then
+			return times
+		end
+		table.insert(times, at)
+		previous = at
+	end
+end
+
+-- Self-check on the real settings: every schedule keeps its distance from both events and from the
+-- previous rare, and ends before Golden Hour.
+do
+	local tuning = Config.Timeline
+	for seed = 1, 200 do
+		local previous = tuning.RareAt
+		for _, at in midRareTimes(tuning, Random.new(seed)) do
+			assert(at - previous >= tuning.MidRareMinSeconds - 1e-6, "mid rare too soon after the last")
+			assert(math.abs(at - tuning.WorldEventAt) >= tuning.MidRareEventGap - 1e-6, "mid rare near the world event")
+			assert(math.abs(at - tuning.PestControlAt) >= tuning.MidRareEventGap - 1e-6, "mid rare near Pest Control")
+			assert(at < tuning.GoldenHourAt, "mid rare in Golden Hour")
+			previous = at
+		end
+	end
+end
 
 local api = {
 	SpawnRare = function() end,
@@ -88,6 +132,13 @@ function MatchTimeline.start()
 				api.Announce("RARE SPAWN! Follow the gold arrow!", true)
 			end,
 		},
+		{
+			Name = "Calm over",
+			At = tuning.CalmSeconds,
+			Run = function()
+				sharedFolder:SetAttribute("CalmOver", true) -- Order Up and the seagull may start
+			end,
+		},
 		{ Name = "WorldEvent", At = tuning.WorldEventAt, Run = api.StartWorldEvent },
 		{ Name = "PestControl", At = tuning.PestControlAt, Run = api.StartPestControl },
 		{ Name = "GoldenHour", At = tuning.GoldenHourAt, Run = MatchTimeline.startGoldenHour },
@@ -99,6 +150,9 @@ function MatchTimeline.start()
 			end,
 		},
 	}
+	for _, at in midRareTimes(tuning, Random.new()) do
+		table.insert(events, { Name = "MidRare", At = at, Run = api.SpawnRare })
+	end
 	for _, event in events do
 		task.delay(event.At, function()
 			if id == runId then
@@ -111,6 +165,7 @@ end
 
 function MatchTimeline.stop()
 	runId += 1
+	sharedFolder:SetAttribute("CalmOver", nil)
 	api.StopAll()
 	MatchTimeline.stopGoldenHour()
 end

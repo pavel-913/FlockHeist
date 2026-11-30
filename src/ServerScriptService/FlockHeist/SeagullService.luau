@@ -19,9 +19,9 @@ local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
 
--- No attacks between matches (MatchService sets MatchState).
+-- No attacks between matches or in the calm opening (MatchTimeline sets CalmOver at CalmSeconds).
 local function matchRunning(): boolean
-	return sharedFolder:GetAttribute("MatchState") == "Running"
+	return sharedFolder:GetAttribute("MatchState") == "Running" and sharedFolder:GetAttribute("CalmOver") == true
 end
 
 local SeagullService = {}
