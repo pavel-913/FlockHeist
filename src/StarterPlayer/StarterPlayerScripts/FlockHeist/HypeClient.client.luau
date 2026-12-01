@@ -107,9 +107,12 @@ fit.MinTextSize = UIStyle.TextSize.Body
 fit.MaxTextSize = UIStyle.TextSize.Heading
 fit.Parent = bannerText
 
--- Countdown: a round badge with the seconds; it turns red for the last three.
-local countdown, countdownPop = plate("Countdown", UDim2.fromOffset(110, 110), 0.45, UDim.new(1, 0))
-local countdownText = UIStyle.label({ Name = "Text", TextSize = 64, Size = UDim2.fromScale(1, 1), Parent = countdown })
+-- Countdown: a small round badge with the seconds, top centre. Toasts wait while it shows (HudClient), so
+-- it takes their slot; any lower and it covers the bird on a 280-point-tall phone. Red for the last three.
+local countdown, countdownPop = plate("Countdown", UDim2.fromOffset(56, 56), 0, UDim.new(1, 0))
+countdown.AnchorPoint = Vector2.new(0.5, 0)
+countdown.Position = UDim2.new(0.5, 0, 0, UIStyle.Size.Margin)
+local countdownText = UIStyle.label({ Name = "Text", TextSize = 32, Size = UDim2.fromScale(1, 1), Parent = countdown })
 
 local bannerToken = 0
 remotes:WaitForChild("Banner").OnClientEvent:Connect(function(text: string, iconName: string?)

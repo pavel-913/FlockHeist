@@ -3,9 +3,9 @@
 --
 --   Centre        at match end: a podium for the top three (medals), then a results list for everyone with
 --                 score, XP and awards. A cream panel that fits a 280-point-tall phone screen.
---   Top right     a rounded-square minimap that turns with the camera: you, your nest, other nests in owner
---                 colours, the leader's crown, rare spawns, and a trophy you are tracking (after tapping the
---                 "stolen" banner: its TrackUntil attribute, set on this client only).
+--   Top right     a rounded-square minimap that turns with the camera: faint outlines of the landmarks (tree,
+--                 bandstand, cafe, cart, the path loop), free nest spots, you, your nest, other nests in owner colours,
+--                 the crown, rare spawns, and a trophy you track (its local TrackUntil attribute, after the "stolen" banner).
 --
 -- Everything here only reads: match state comes from attributes on ReplicatedStorage.FlockHeist,
 -- scores from leaderstats.Score, and world things from CollectionService tags the server sets.
@@ -35,7 +35,7 @@ game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, fal
 local gui = Instance.new("ScreenGui")
 gui.Name = "FlockHeistMatch"
 gui.ResetOnSpawn = false
-gui.DisplayOrder = 2
+gui.DisplayOrder = 4 -- the results panel covers the HUD (2); banners (5) stay above it
 gui.Parent = player:WaitForChild("PlayerGui")
 UIStyle.attachScale(gui)
 
@@ -237,6 +237,33 @@ local function makeBlip(key: Instance, image: string?, color: Color3, size: numb
 	return blip
 end
 
+-- Landmark outlines (parts Greybox tags FlockHeistMapShape): faint, under everything else, turned with the
+-- camera like the rest of the map. Made once per part.
+local MIN_SHAPE = 4 -- points: small landmarks stay visible
+local shapes: { [BasePart]: Frame } = {}
+local function shapeFor(part: BasePart): Frame
+	local shape = shapes[part]
+	if shape then
+		return shape
+	end
+	shape = Instance.new("Frame")
+	shape.Name = "Shape_" .. part.Name
+	shape.AnchorPoint = Vector2.new(0.5, 0.5)
+	shape.BackgroundTransparency = 1
+	shape.ZIndex = 1
+	shape.Parent = map
+	if part:GetAttribute("MapRound") then
+		corner(shape, UDim.new(1, 0))
+	end
+	local line = Instance.new("UIStroke")
+	line.Color = C.White
+	line.Transparency = 0.55
+	line.Thickness = 1
+	line.Parent = shape
+	shapes[part] = shape
+	return shape
+end
+
 local function updateMap()
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -258,6 +285,15 @@ local function updateMap()
 	-- Your own heading, relative to the camera (the map is turned so "up" is where the camera looks).
 	local facing = root.CFrame.LookVector
 	me.Rotation = math.deg(math.atan2(facing:Dot(right), facing:Dot(forward)))
+
+	for _, part in CollectionService:GetTagged("FlockHeistMapShape") do
+		local shape = shapeFor(part)
+		local offset = part.Position - center
+		shape.Position = UDim2.new(0.5, offset:Dot(right) * scale, 0.5, -offset:Dot(forward) * scale)
+		shape.Size = UDim2.fromOffset(math.max(MIN_SHAPE, part.Size.X * scale), math.max(MIN_SHAPE, part.Size.Z * scale))
+		local axis = part.CFrame.RightVector -- the part's X axis, as the map shows it
+		shape.Rotation = math.deg(math.atan2(-axis:Dot(forward), axis:Dot(right)))
+	end
 
 	local seen = {}
 	local function place(key: Instance, position: Vector3, image: string?, color: Color3, size: number, z: number)
@@ -281,6 +317,8 @@ local function updateMap()
 			else
 				place(nest, nest.Position, nil, tuning.NestColors[nest:GetAttribute("NestIndex")] or C.White, 10, 2)
 			end
+		else
+			place(nest, nest.Position, nil, C.Grey, 6, 2) -- a free nest spot
 		end
 	end
 

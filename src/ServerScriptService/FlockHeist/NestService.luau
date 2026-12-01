@@ -88,26 +88,41 @@ local function serverTime(clockTime: number, now: number): number?
 	return math.round((Workspace:GetServerTimeNow() + clockTime - now) * 10) / 10
 end
 
+-- A one-line chip that sizes to its text, at the bottom centre of a sign.
+local function smallChip(name: string, color: Color3, parent: Instance): (Frame, TextLabel)
+	local frame = UIStyle.chip({ Name = name, Size = UDim2.fromOffset(0, 28), Position = UDim2.fromScale(0.5, 1), AnchorPoint = Vector2.new(0.5, 1), Parent = parent })
+	frame.AutomaticSize = Enum.AutomaticSize.X
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 10)
+	padding.PaddingRight = UDim.new(0, 10)
+	padding.Parent = frame
+	local label = UIStyle.label({ Name = "Text", TextSize = UIStyle.TextSize.Body, Color = color, Size = UDim2.fromScale(0, 1), Parent = frame })
+	label.AutomaticSize = Enum.AutomaticSize.X
+	return frame, label
+end
+
 local function updateSign(nest, now: number)
 	local sign = nest.Sign
 	-- The client's raid label reads these to say "Locked for 12s" and hide Grab (spec 4.2).
 	nest.Part:SetAttribute("LockedUntil", serverTime(nest.LockedUntil, now))
 	nest.Part:SetAttribute("JoinShieldUntil", serverTime(nest.ProtectedUntil, now))
 	nest.Part:SetAttribute("RaidShieldUntil", serverTime(nest.RaidShieldUntil, now))
+	-- A free spot is one small chip; an owned nest has the full sign. The owner's client swaps the full sign
+	-- for the one-line Compact chip when they are close (FlightClient), so it never sits on their bird.
+	sign.Free.Visible = nest.Owner == nil
+	sign.Chip.Visible = nest.Owner ~= nil
 	if not nest.Owner then
-		sign.Title.Text = nest.Name
-		sign.Title.TextColor3 = UIStyle.Colors.Grey
-		sign.Line.Text = string.format("Free nest spot, x%.3g income", nest.Multiplier)
-		sign.Status.Visible = false
+		sign.FreeText.Text = string.format("Free spot x%.3g", nest.Multiplier)
 		nest.Bubble.Transparency = 1
 		return
 	end
 	sign.Title.Text = string.format("%s's nest", nest.Owner.DisplayName)
-	sign.Title.TextColor3 = UIStyle.Colors.White
 	sign.Line.Text = string.format("+%.1f Crumbs/s  (%s x%.3g)", valueOf(nest), nest.Name, nest.Multiplier)
+	sign.CompactText.Text = string.format("%s's nest  +%.1f/s", nest.Owner.DisplayName, valueOf(nest))
 	local shield = protectedFor(nest, now)
 	local locked = math.max(0, nest.LockedUntil - now)
 	sign.Status.Visible = locked > 0 or shield > 0
+	sign.Chip.Size = UDim2.new(1, 0, 0, if sign.Status.Visible then 78 else 58)
 	if locked > 0 then
 		sign.Status.Text = string.format("Locked for %ds", math.ceil(locked))
 		sign.Status.TextColor3 = UIStyle.Colors.Yellow
@@ -150,15 +165,25 @@ local function createNest(spot, index: number, folder: Instance)
 	CollectionService:AddTag(part, "FlockHeistNest")
 	part.Parent = folder
 
-	-- The sign: a UIStyle chip with the owner (or the free spot), the income, and the lock or shield.
+	-- The sign: UIStyle chips. Its bottom edge sits Config.Raid.SignHeight above the nest, clear of a bird
+	-- standing there (SizeOffset lifts the gui by half its height), and it shows within SignDistance only.
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Sign"
 	gui.Size = UDim2.fromOffset(230, 78)
-	gui.StudsOffset = Vector3.new(0, 7, 0)
-	gui.MaxDistance = 200
+	gui.SizeOffset = Vector2.new(0, 0.5)
+	gui.StudsOffset = Vector3.new(0, NEST_SIZE.Y / 2 + Config.Raid.SignHeight, 0)
+	gui.MaxDistance = Config.Raid.SignDistance
 	gui.Parent = part
-	local chip = UIStyle.chip({ Name = "Chip", Size = UDim2.fromScale(1, 1), Parent = gui })
+	local chip = UIStyle.chip({ Name = "Chip", Size = UDim2.new(1, 0, 0, 58), Position = UDim2.fromScale(0, 1), AnchorPoint = Vector2.new(0, 1), Parent = gui })
+	local free, freeText = smallChip("Free", UIStyle.Colors.Grey, gui)
+	local compact, compactText = smallChip("Compact", UIStyle.Colors.White, gui)
+	compact.Visible = false
 	local sign = {
+		Chip = chip,
+		Free = free,
+		FreeText = freeText,
+		Compact = compact,
+		CompactText = compactText,
 		Icon = UIStyle.icon({ Image = UIStyle.Icons.House, Size = UDim2.fromOffset(26, 26), Position = UDim2.fromOffset(8, 6), Parent = chip }),
 		Title = UIStyle.label({ Name = "Title", TextSize = UIStyle.TextSize.Label, Color = UIStyle.Colors.White, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -48, 0, 26), Position = UDim2.fromOffset(40, 6), Parent = chip }),
 		Line = UIStyle.label({ Name = "Line", TextSize = UIStyle.TextSize.Body, Color = UIStyle.Colors.Green, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -16, 0, 20), Position = UDim2.fromOffset(8, 34), Parent = chip }),

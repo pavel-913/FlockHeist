@@ -3,6 +3,7 @@
 -- Nothing here is saved into the place, so the layout is always reproducible:
 -- edit the numbers, press Play, and the park rebuilds.
 
+local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
 local Greybox = {}
@@ -22,6 +23,27 @@ local function make(className: string, props: { [string]: any }, parent: Instanc
 	end
 	instance.Parent = parent
 	return instance
+end
+
+-- The minimap draws a faint outline of every part tagged FlockHeistMapShape: its footprint (X and Z size,
+-- turned with the part), round when MapRound is set.
+local function onMap(part: BasePart, round: boolean?): BasePart
+	CollectionService:AddTag(part, "FlockHeistMapShape")
+	part:SetAttribute("MapRound", round or nil)
+	return part
+end
+
+-- An invisible footprint for the minimap only (an area or a path that is not one part).
+local function mapArea(name: string, size: Vector2, centre: Vector3, round: boolean, parent: Instance): BasePart
+	return onMap(make("Part", {
+		Name = name,
+		Size = Vector3.new(size.X, 0.2, size.Y),
+		Position = centre,
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+	}, parent), round)
 end
 
 -- A block whose BOTTOM sits at `base`.
@@ -91,6 +113,7 @@ function Greybox.build()
 	local platform =
 		block("NestPlatform", Vector3.new(38, 2, 38), treeBase + Vector3.new(0, 50, 0), Color3.fromRGB(96, 150, 84), map)
 	sign("BIG TREE", platform, 9)
+	onMap(platform, true) -- the tree's crown
 	local nestTop = platform.Position + Vector3.new(0, platform.Size.Y / 2, 0)
 
 	-- Raid mode: 8 nest spots on landmarks across the park. High, far spots are safer and earn less;
@@ -173,6 +196,7 @@ function Greybox.build()
 	local cartBase = Vector3.new(78, GROUND_Y, 34)
 	local cart = block("HotDogCart", Vector3.new(10, 4, 5), cartBase, Color3.fromRGB(220, 70, 60), map)
 	sign("HOT DOGS", cart, 5)
+	onMap(cart)
 	local cartTop = cartBase + Vector3.new(0, cart.Size.Y, 0)
 	for offset = -3, 3, 2 do
 		addLoot("HotDog", cartTop + Vector3.new(offset, 0, 0), "Vendor", "the hot dog cart")
@@ -187,10 +211,13 @@ function Greybox.build()
 		addLoot("Soda", top.Position + Vector3.new(3, top.Size.Y / 2, 3), "Chef", "the cafe") -- six-pack beside the pizza
 	end
 
+	mapArea("CafeArea", Vector2.new(16, 42), Vector3.new(-86, GROUND_Y, 49), false, map) -- both cafe tables
+
 	-- Bandstand: the wedding cake, guarded by the Guard.
 	local standBase = Vector3.new(0, GROUND_Y, 160)
 	local stand = block("Bandstand", Vector3.new(32, 2, 32), standBase, stone, map)
 	sign("WEDDING", stand, 16)
+	onMap(stand)
 	addLoot("Cake", standBase + Vector3.new(0, stand.Size.Y, 0), "Guard", "the bandstand")
 
 	-- Rain shelters (Rainstorm event): a roof on four posts. Humans run under the nearest one.
@@ -215,10 +242,12 @@ function Greybox.build()
 	}
 
 	-- Snackers stroll one shared loop around the picnic lawn, spaced evenly, food in hand.
+	local loopRadius = 52
+	mapArea("PathLoop", Vector2.new(loopRadius * 2, loopRadius * 2), Vector3.new(0, GROUND_Y, 0), true, map) -- the path the snackers stroll
 	local snackerLoop = {}
 	for index = 0, 7 do
 		local angle = index / 8 * 2 * math.pi
-		table.insert(snackerLoop, Vector3.new(math.cos(angle) * 52, GROUND_Y, math.sin(angle) * 52))
+		table.insert(snackerLoop, Vector3.new(math.cos(angle) * loopRadius, GROUND_Y, math.sin(angle) * loopRadius))
 	end
 	local snackerStarts = {
 		{ Start = 1, Snack = "Fry", Color = Color3.fromRGB(230, 150, 190) },

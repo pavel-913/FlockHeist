@@ -16,6 +16,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -752,6 +753,17 @@ local function updateControls()
 		grabButton.Button.Visible = false
 	end
 
+	-- The podium and results own the screen: no action buttons meanwhile.
+	local match = player.PlayerGui:FindFirstChild("FlockHeistMatch")
+	local results = match and match:FindFirstChild("Results")
+	local resultsUp = results ~= nil and results.Visible
+	for _, button in { flapButton, diveButton, squawkButton, peckButton } do
+		button.Button.Visible = not resultsUp
+	end
+	if resultsUp then
+		grabButton.Button.Visible = false
+	end
+
 	-- Peck and Squawk show their cooldowns.
 	local peckLeft = (player:GetAttribute("PeckReadyAt") or 0) - now
 	if peckLeft > 0 then
@@ -853,6 +865,198 @@ local function updateNestPointer()
 	end
 end
 
+-- Your own nest sign shrinks to one line (Compact) when you are close. Seen from behind, the spot above
+-- your nest is often right where the toast is, so your sign (full or compact) takes the first of four spots
+-- that is clear of the toast slot, your bird and the HUD: above the nest, right, left, up-left, up-right, under;
+-- up close, the one-line chip goes beside the bird instead (placeNearBird). No clear spot: no sign.
+-- (StudsOffset is in camera space, so "right" stays right on screen.) Local changes: everyone else sees the
+-- full sign above the nest.
+local signAbove: { [BillboardGui]: Vector3 } = {} -- each sign's own offset, as NestService set it
+local HUD_OBSTACLES = { FlockHeistHud = { "ScoreChip", "Upgrades", "Lock", "Feed", "Order", "Timer" }, FlockHeistControls = { "Flap", "Dive", "Squawk", "Peck", "Grab", "TrackArrow", "RaidArrow", "NestArrow", "FoodArrow" }, FlockHeistMatch = { "Minimap" } }
+
+local function overlaps(a: Rect, b: Rect): boolean
+	return a.Min.X < b.Max.X and b.Min.X < a.Max.X and a.Min.Y < b.Max.Y and b.Min.Y < a.Max.Y
+end
+
+local function guiRect(object: GuiObject, extraHeight: number?): Rect
+	local at, size = object.AbsolutePosition, object.AbsoluteSize
+	return Rect.new(at.X, at.Y, at.X + size.X, at.Y + math.max(size.Y, extraHeight or 0))
+end
+
+-- What the chip must not cover, in HUD pixels (below the top bar): the toast slot (as tall as a two-line
+-- toast, shown or not), the bird, the visible HUD pieces and Roblox's move stick.
+local function signObstacles(camera: Camera, root: BasePart, inset: Vector2): { Rect }
+	local list = {}
+	local hud = player.PlayerGui:FindFirstChild("FlockHeistHud")
+	local toast = hud and hud:FindFirstChild("Toast")
+	if toast then
+		table.insert(list, guiRect(toast, 62 * UIStyle.scaleFor(camera.ViewportSize)))
+	end
+	-- The bird: its character's bounding box (hats and hair included), all 8 corners projected.
+	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+	local frame, extent = CFrame.new(root.Position), Vector3.new(4, 6, 4)
+	if bird.Character then
+		frame, extent = bird.Character:GetBoundingBox()
+	end
+	for _, x in { -0.5, 0.5 } do
+		for _, y in { -0.5, 0.5 } do
+			for _, z in { -0.5, 0.5 } do
+				local v = camera:WorldToViewportPoint((frame * CFrame.new(extent * Vector3.new(x, y, z))).Position)
+				minX, minY, maxX, maxY = math.min(minX, v.X), math.min(minY, v.Y), math.max(maxX, v.X), math.max(maxY, v.Y)
+			end
+		end
+	end
+	table.insert(list, Rect.new(minX, minY - inset.Y, maxX, maxY - inset.Y))
+	-- Roblox's move stick as drawn (not its big invisible touch zone).
+	local touchGui = player.PlayerGui:FindFirstChild("TouchGui")
+	if touchGui then
+		for _, name in { "ThumbstickStart", "ThumbstickFrame" } do
+			local stick = touchGui:FindFirstChild(name, true)
+			if stick and stick:IsA("GuiObject") and stick.Visible and stick.AbsoluteSize.X > 0 then
+				table.insert(list, guiRect(stick))
+			end
+		end
+	end
+	for guiName, names in HUD_OBSTACLES do
+		local screen = player.PlayerGui:FindFirstChild(guiName)
+		for _, name in names do
+			local object = screen and screen:FindFirstChild(name)
+			-- (The feed frame counts only while it has lines.)
+			if object and object:IsA("GuiObject") and object.Visible and (name ~= "Feed" or #object:GetChildren() > 1) then
+				table.insert(list, guiRect(object))
+			end
+		end
+	end
+	return list
+end
+
+-- Up close: the one-line chip goes beside your bird on screen (left, right, below or above its box), the
+-- first spot clear of everything else. Its anchor sits a few studs in front of the nest, so the nest never
+-- hides it. Returns false when no spot is clear (the chip hides then).
+local NEAR_GAP = 6 -- pixels between the bird and the chip
+local function placeNearBird(sign: BillboardGui, nest: BasePart, camera: Camera, bird: Rect, inset: Vector2, obstacles: { Rect }): boolean
+	local size = sign.Compact.AbsoluteSize
+	if size.X == 0 then
+		size = Vector2.new(130, 28) -- not laid out yet: about one line
+	end
+	local midX, midY = (bird.Min.X + bird.Max.X) / 2, (bird.Min.Y + bird.Max.Y) / 2
+	local viewport = camera.ViewportSize
+	for _, at in {
+		Vector2.new(bird.Min.X - NEAR_GAP - size.X, midY - size.Y / 2),
+		Vector2.new(bird.Max.X + NEAR_GAP, midY - size.Y / 2),
+		Vector2.new(midX - size.X / 2, bird.Max.Y + NEAR_GAP),
+		Vector2.new(midX - size.X / 2, bird.Min.Y - NEAR_GAP - size.Y),
+	} do
+		local box = Rect.new(at.X, at.Y, at.X + size.X, at.Y + size.Y)
+		local clear = box.Min.X >= 0 and box.Max.X <= viewport.X and box.Min.Y >= 0 and box.Max.Y <= viewport.Y - inset.Y
+		for index, obstacle in obstacles do
+			clear = clear and (index == 2 or not overlaps(box, obstacle)) -- obstacle 2 is the bird itself
+		end
+		if clear then
+			local centre = at + size / 2 + Vector2.new(0, inset.Y)
+			local ray = camera:ViewportPointToRay(centre.X, centre.Y)
+			local look = camera.CFrame.LookVector
+			local depth = math.max(2, (nest.Position - camera.CFrame.Position):Dot(look) - 6)
+			local point = ray.Origin + ray.Direction * (depth / ray.Direction:Dot(look))
+			sign.StudsOffset = camera.CFrame:VectorToObjectSpace(point - nest.Position)
+			sign.SizeOffset = Vector2.zero
+			sign.Compact.AnchorPoint = Vector2.new(0.5, 0.5)
+			sign.Compact.Position = UDim2.fromScale(0.5, 0.5)
+			return true
+		end
+	end
+	return false
+end
+
+local adjusted: { [BillboardGui]: boolean } = {} -- signs this client has moved, to put back if the nest changes hands
+local function updateOwnSign()
+	local root = bird.Root
+	local camera = Workspace.CurrentCamera
+	local inset = GuiService:GetGuiInset()
+	for _, nest in CollectionService:GetTagged("FlockHeistNest") do
+		local sign = nest:FindFirstChild("Sign")
+		if sign and sign:FindFirstChild("Chip") and sign:FindFirstChild("Compact") then
+			signAbove[sign] = signAbove[sign] or sign.StudsOffset
+			local own = nest:GetAttribute("OwnerId") == player.UserId and root ~= nil and camera ~= nil
+			if own then
+				adjusted[sign] = true
+				local close = (root.Position - nest.Position).Magnitude < Config.Raid.OwnSignCompactDistance
+				local side = nest.Size.X / 2 + 3 -- clear of the nest, which would hide part of the chip
+				local spots = {
+					{ Offset = signAbove[sign], Gui = Vector2.new(0, 0.5), Anchor = Vector2.new(0.5, 1), Box = Vector2.new(-0.5, -1) },
+					{ Offset = Vector3.new(side, 0, 0), Gui = Vector2.new(0.5, 0), Anchor = Vector2.new(0, 0.5), Box = Vector2.new(0, -0.5) },
+					{ Offset = Vector3.new(-side, 0, 0), Gui = Vector2.new(-0.5, 0), Anchor = Vector2.new(1, 0.5), Box = Vector2.new(-1, -0.5) },
+					{ Offset = Vector3.new(-side, side, 0), Gui = Vector2.new(-0.5, 0), Anchor = Vector2.new(1, 0.5), Box = Vector2.new(-1, -0.5) },
+					{ Offset = Vector3.new(side, side, 0), Gui = Vector2.new(0.5, 0), Anchor = Vector2.new(0, 0.5), Box = Vector2.new(0, -0.5) },
+					{ Offset = Vector3.new(0, -(nest.Size.Y / 2 + 0.5), 0), Gui = Vector2.new(0, -0.5), Anchor = Vector2.new(0.5, 0), Box = Vector2.new(-0.5, 0) },
+				}
+				-- The 12-thing budget: like the feed, your label steps aside while a banner or a tracking, raid or
+				-- nest pointer shows (not the guide's food pointer: the first minute is never busy).
+				local hype = player.PlayerGui:FindFirstChild("FlockHeistHype")
+				local banner = hype and hype:FindFirstChild("Banner")
+				local pointing = trackArrow.Label.Visible or raidArrow.Label.Visible or nestArrow.Label.Visible
+				if pointing or (banner and banner.Visible) then
+					sign.Chip.Visible = false
+					sign.Compact.Visible = false
+					continue
+				end
+				local obstacles = signObstacles(camera, root, inset)
+				if close then
+					sign.Chip.Visible = false
+					sign.Compact.Visible = placeNearBird(sign, nest, camera, obstacles[2], inset, obstacles)
+					continue
+				end
+				-- The full sign first; if it fits nowhere, the one-line chip; if that fits nowhere either (your
+				-- nest right behind your bird), no sign.
+				local chosen, useCompact = nil, true
+				for _, compact in { false, true } do
+					local size = (if compact then sign.Compact else sign.Chip).AbsoluteSize
+					if compact and size.X == 0 then
+						size = Vector2.new(130, 28) -- not laid out yet (never shown): about one line
+					end
+					for _, spot in spots do
+						-- Where this spot puts the chip on screen: the offset point, then the chip around it.
+						local point = camera:WorldToViewportPoint((CFrame.new(nest.Position, nest.Position + camera.CFrame.LookVector) * CFrame.new(spot.Offset)).Position)
+						local x, y = point.X + spot.Box.X * size.X, point.Y - inset.Y + spot.Box.Y * size.Y
+						local box = Rect.new(x, y, x + size.X, y + size.Y)
+						local clear = point.Z > 0
+						for _, obstacle in obstacles do
+							clear = clear and not overlaps(box, obstacle)
+						end
+						if clear then
+							chosen, useCompact = spot, compact
+							break
+						end
+					end
+					if chosen then
+						break
+					end
+				end
+				sign.Chip.Visible = chosen ~= nil and not useCompact
+				sign.Compact.Visible = chosen ~= nil and useCompact
+				if not chosen then
+					continue
+				end
+				sign.StudsOffset = chosen.Offset
+				sign.SizeOffset = chosen.Gui
+				sign.Compact.AnchorPoint = chosen.Anchor
+				sign.Compact.Position = UDim2.fromScale(chosen.Anchor.X, chosen.Anchor.Y)
+				-- The full chip is as wide as the sign: only its height needs anchoring.
+				sign.Chip.AnchorPoint = Vector2.new(0, chosen.Anchor.Y)
+				sign.Chip.Position = UDim2.fromScale(0, chosen.Anchor.Y)
+			elseif adjusted[sign] then
+				adjusted[sign] = nil
+				sign.Chip.Visible = nest:GetAttribute("OwnerId") ~= nil
+				sign.Compact.Visible = false
+				sign.SizeOffset = Vector2.new(0, 0.5)
+				sign.StudsOffset = signAbove[sign]
+				sign.Chip.AnchorPoint = Vector2.new(0, 1)
+				sign.Chip.Position = UDim2.fromScale(0, 1)
+			end
+		end
+	end
+end
+
 -- The guide's first step: the nearest food this bird can lift on its own.
 local function updateFoodPointer()
 	foodArrow.Target = nil
@@ -913,7 +1117,6 @@ remotes:WaitForChild("RevengeMark").OnClientEvent:Connect(function(raider: Playe
 end)
 
 -- Points a pointer chip at its target from a ring around the bird (the screen centre), never a corner.
-local GuiService = game:GetService("GuiService")
 local function updateArrow(arrow)
 	local chip = arrow.Label
 	local camera = Workspace.CurrentCamera
@@ -990,4 +1193,5 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 	gui:SetAttribute("PointerShown", shown) -- HudClient hides the feed while a pointer shows
+	updateOwnSign() -- after the pointers: it steps aside for one
 end)

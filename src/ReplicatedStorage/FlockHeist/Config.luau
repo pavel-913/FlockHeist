@@ -186,6 +186,9 @@ Config.Raid = {
 	InsuranceShare = 0.25, -- the victim gets this share of a stolen trophy's Value when it is banked
 	RecoverySeconds = 60, -- the victim can track a trophy this long after it leaves their nest
 	StolenBannerSeconds = 6, -- the red "Burger stolen! Tap to track" banner stays this long (a tap starts tracking)
+	SignHeight = 8, -- a nest sign's bottom edge sits this far above the nest, clear of a bird standing on it (studs)
+	SignDistance = 60, -- nest signs show only within this distance of the camera (studs)
+	OwnSignCompactDistance = 15, -- your own sign shrinks to one line when your bird is this close to your nest (studs)
 }
 
 -- Player attribute holding when `raider` may next raid the player with this UserId (server time).

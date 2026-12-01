@@ -19,6 +19,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
@@ -115,10 +116,12 @@ scoreTap.BackgroundTransparency = 1
 scoreTap.Text = ""
 scoreTap.Parent = scoreChip
 
--- Top 5, under the score chip while open.
-local top5 = UIStyle.chip({ Name = "Top5", Size = UDim2.fromOffset(240, 8 + 30 * 5), Position = UDim2.fromOffset(S.Margin, S.Margin + S.Row + 4), Parent = gui, Visible = false })
+-- Top 5, opening to the right of the score chip (update() keeps it there), so Upgrades and Lock stay
+-- clear. Toasts move into the gap beside it while it is open; it stays shut during the final countdown.
+local TOP5_WIDTH = 210
+local top5 = UIStyle.chip({ Name = "Top5", Size = UDim2.fromOffset(TOP5_WIDTH, 8 + 30 * 5), Position = UDim2.fromOffset(S.Margin, S.Margin), Parent = gui, Visible = false })
 top5.ZIndex = 5
-top5.BackgroundTransparency = 0.05 -- it opens over Upgrades and Lock: near-solid like the mockup, so they don't show through
+top5.BackgroundTransparency = 0.05 -- near-solid like the mockup, so the world does not show through
 local topRows = {}
 for index = 1, 5 do
 	local row = Instance.new("Frame")
@@ -130,9 +133,10 @@ for index = 1, 5 do
 	row.ZIndex = 5
 	row.Parent = top5
 	round(row, UDim.new(0, 8))
-	local name = UIStyle.label({ Name = "Name", Size = UDim2.new(1, -80, 1, 0), Position = UDim2.fromOffset(8, 0), TextSize = T.Label, Color = C.White, XAlign = Enum.TextXAlignment.Left, Parent = row })
+	local name = UIStyle.label({ Name = "Name", Size = UDim2.new(1, -110, 1, 0), Position = UDim2.fromOffset(8, 0), TextSize = T.Label, Color = C.White, XAlign = Enum.TextXAlignment.Left, Parent = row })
 	local score = UIStyle.label({ Name = "Score", Size = UDim2.fromOffset(70, 28), Position = UDim2.new(1, -78, 0, 0), TextSize = T.Label, Color = C.White, XAlign = Enum.TextXAlignment.Right, Parent = row })
 	local crown = UIStyle.icon({ Image = UIStyle.Icons.Crown, Size = UDim2.fromOffset(22, 22), Position = UDim2.new(1, -100, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = row, Visible = false })
+	name.TextTruncate = Enum.TextTruncate.AtEnd
 	name.ZIndex, score.ZIndex, crown.ZIndex = 6, 6, 6
 	topRows[index] = { Frame = row, Name = name, Score = score, Crown = crown }
 end
@@ -273,11 +277,25 @@ local feedCount = 0
 remotes:WaitForChild("Feed").OnClientEvent:Connect(function(text: string)
 	local combat = Config.Combat
 	feedCount += 1
-	local line = UIStyle.label({ Name = "Line" .. feedCount, Text = text, TextSize = T.Body, Color = C.White, Outlined = true, Size = UDim2.new(1, 0, 0, 22), XAlign = Enum.TextXAlignment.Left, LayoutOrder = feedCount, Parent = feed })
-	line.TextTruncate = Enum.TextTruncate.AtEnd
+	-- Each line sits on an info chip (charcoal at 74%), as wide as its text, so it reads on any background.
+	-- A CanvasGroup, so the chip and its text fade out together.
+	local width = math.min(feed.Size.X.Offset, TextService:GetTextSize(text, T.Body, UIStyle.Font, Vector2.new(1000, 22)).X + 16)
+	local line = Instance.new("CanvasGroup")
+	line.Name = "Line" .. feedCount
+	line.LayoutOrder = feedCount
+	line.Size = UDim2.fromOffset(width, 22)
+	line.BackgroundColor3 = C.Charcoal
+	line.BackgroundTransparency = 1 - S.ChipOpacity
+	line.BorderSizePixel = 0
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0, 8)
+	round.Parent = line
+	local label = UIStyle.label({ Name = "Text", Text = text, TextSize = T.Body, Color = C.White, Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0), XAlign = Enum.TextXAlignment.Left, Parent = line })
+	label.TextTruncate = Enum.TextTruncate.AtEnd
+	line.Parent = feed
 	local lines = {}
 	for _, child in feed:GetChildren() do
-		if child:IsA("TextLabel") then
+		if child:IsA("CanvasGroup") then
 			table.insert(lines, child)
 		end
 	end
@@ -290,7 +308,7 @@ remotes:WaitForChild("Feed").OnClientEvent:Connect(function(text: string)
 	task.delay(combat.FeedSeconds, function()
 		if line.Parent then
 			local fade = TweenInfo.new(combat.FeedFadeSeconds)
-			TweenService:Create(line, fade, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			TweenService:Create(line, fade, { GroupTransparency = 1 }):Play()
 			task.wait(combat.FeedFadeSeconds)
 			line:Destroy()
 		end
@@ -344,7 +362,7 @@ toastTap.Size = UDim2.fromScale(1, 1)
 toastTap.Visible = false
 toastTap.Parent = toastFrame
 local TOAST_WIDTH = 340
-local toastWidth = TOAST_WIDTH -- narrower while the Upgrades panel is open (update() places it)
+local toastWidth = TOAST_WIDTH -- narrower while the Upgrades panel or the top 5 is open (update() places it)
 local hintSeen: { [string]: number } = {} -- [headline with the numbers taken out] = times shown
 local queue = {} -- waiting toasts, highest priority first
 local showing = nil -- { Kind, Headline, Second, Icon, Seconds, Action, Sticky }
@@ -384,6 +402,9 @@ local function display(item)
 	toastSecond.Size = UDim2.new(1, -left - 8, 0, 22)
 	toastSecond.Position = UDim2.fromOffset(left, 34)
 	toastFrame.Visible = true
+	-- The 12-thing budget, at once rather than next frame: the toast takes the feed's and Order Up's place.
+	feed.Visible = false
+	orderChip.Visible = false
 	if item.Sticky then
 		return -- the guide's hint stays until its step is done or another toast takes the slot
 	end
@@ -478,8 +499,14 @@ local function update()
 	incomePill.BackgroundColor3 = if player:GetAttribute("GuideStep") == 4 then C.Yellow else C.Green -- spec 5.4
 	scoreChip.Size = UDim2.fromOffset(52 + scoreLabel.Size.X.Offset + 8 + incomePill.Size.X.Offset + 8, S.Row)
 
+	top5.Position = UDim2.fromOffset(S.Margin + scoreChip.Size.X.Offset + S.Gap, S.Margin)
+	local hype = player.PlayerGui:FindFirstChild("FlockHeistHype")
+	local countdown = hype and hype:FindFirstChild("Countdown")
+	if countdown and countdown.Visible then
+		top5.Visible = false -- the countdown sits where the list would open
+	end
 	if top5.Visible then
-		top5.Size = UDim2.fromOffset(240, 8 + 30 * math.min(5, #list)) -- only as tall as the rows shown
+		top5.Size = UDim2.fromOffset(TOP5_WIDTH, 8 + 30 * math.min(5, #list)) -- only as tall as the rows shown
 		local leaderId = sharedFolder:GetAttribute("MatchLeader")
 		for index, row in topRows do
 			local p = list[index]
@@ -538,9 +565,9 @@ local function update()
 		timerLabel.Text = "--:--"
 	end
 
-	-- While the Upgrades panel is open the toast moves into the gap between it and the minimap.
-	if panel.Visible then
-		local left = S.Margin + PANEL_WIDTH + S.Gap
+	-- While the Upgrades panel or the top 5 is open the toast moves into the gap between it and the minimap.
+	if panel.Visible or top5.Visible then
+		local left = if panel.Visible then S.Margin + PANEL_WIDTH + S.Gap else top5.Position.X.Offset + TOP5_WIDTH + S.Gap
 		local right = UIStyle.viewport().X - S.Margin - S.Minimap - S.Gap
 		toastWidth = math.min(TOAST_WIDTH, right - left)
 		toastFrame.Position = UDim2.fromOffset((left + right) / 2, S.Margin)
@@ -590,10 +617,15 @@ local function update()
 	end
 
 	-- The 12-thing budget (spec rule 6): the feed is the least urgent thing, so it steps aside while a
-	-- toast or a pointer (drawn by FlightClient) is showing.
+	-- toast, a pointer (drawn by FlightClient) or a banner is showing.
 	local controls = player.PlayerGui:FindFirstChild("FlockHeistControls")
 	local pointing = controls ~= nil and controls:GetAttribute("PointerShown") == true
-	feed.Visible = not toastFrame.Visible and not pointing
+	feed.Visible = not toastFrame.Visible and not pointing and not bannerUp() -- a banner would cover the line ends
 end
 
 RunService.RenderStepped:Connect(update)
+-- A banner arrives through HypeClient's event: lay out at once, so a toast never shares a frame with it.
+task.spawn(function()
+	local banner = player.PlayerGui:WaitForChild("FlockHeistHype"):WaitForChild("Banner")
+	banner:GetPropertyChangedSignal("Visible"):Connect(update)
+end)

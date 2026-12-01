@@ -9,6 +9,7 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-12-01 | Raid.SignHeight, SignDistance, OwnSignCompactDistance | (new) | 8, 60, 15 | Nest signs above the bird, only nearby, your own one line up close. Tested on the A06 and iPhone: your label never covered the toast, your bird or the HUD in 60 camera views each |
 | 2026-12-01 | Raid.StolenBannerSeconds | (new) | 6 | The red "stolen" banner stays long enough to tap. Tested: tapping it started tracking on PC and the A06 |
 | 2026-12-01 | Guide.ForceShow, Guide.IncomeStepSeconds | (new) | false, 6 | First-minute guide: a testing switch, and how long "Your food earns Crumbs!" shows. Tested on PC and iPhone: step 4 showed for 6 s after the first income |
 | 2026-11-30 | Cargo.TrophyHoldSeconds | (new) | 0.6 | Grabbing another player's trophy needs a hold; food stays instant. Tested on the A06: the fill took 0.6 s, then carrying |
