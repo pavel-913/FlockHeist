@@ -7,6 +7,12 @@ updated: 2026-12-01
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-01: One results screen, and icons by name in Config
+
+**Decision:** The match end shows one screen: the top three as their own birds on a podium, your rewards line by line, and a Next match countdown button. The full ranking list is gone. HUD icons are named in `Config.Icons`; each line is an image id or a placeholder glyph until art exists.
+**Why:** Pavel's quiet HUD pass 2 brief. One screen is quicker to read between matches, and swapping art should be a one-line change.
+**Trade-off:** Players below third see only their own place. The glyph placeholders depend on Roblox's fonts: some characters do not render at all (Peck looked like an empty button until it was changed), so each new glyph has to be checked on screen.
+
 ## 2026-12-01: A quiet HUD and one world tag
 
 **Decision:** On `experiment/match` the in-match HUD is a quiet layer: outlined text, no plates or lips, round icon buttons, one HUD root with one UIScale (Config.Hud). In the world, at most one text tag shows at a time (the thing in reach, else the nearest nest or bird); everything else is an icon, a colour or nothing (Config.Labels). Cargo labels, human names, nest signs and landmark signs were removed from the server; the client draws tags from attributes (LiftNow, QuirkText, TargetId, WindupEndsAt, Multiplier).

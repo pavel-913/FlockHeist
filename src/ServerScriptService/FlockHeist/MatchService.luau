@@ -183,12 +183,26 @@ local function endMatch()
 	for rank, player in ranked do
 		local score = scoreOf(player)
 		local done = actionsOf(player)
-		local earned = 0
+		-- The XP, line by line for the results screen's rewards panel (the total is unchanged).
+		local parts = {}
 		if score > 0 then -- standing still earns nothing
-			earned = (xp.Place[rank] or 0) + xp.Finish + done.Banks * xp.PerBank + done.Raids * xp.PerRaid
+			if xp.Place[rank] then
+				table.insert(parts, { Kind = "Place", Count = rank, Xp = xp.Place[rank] })
+			end
+			table.insert(parts, { Kind = "Finish", Xp = xp.Finish })
+			if done.Banks > 0 then
+				table.insert(parts, { Kind = "Banks", Count = done.Banks, Xp = done.Banks * xp.PerBank })
+			end
+			if done.Raids > 0 then
+				table.insert(parts, { Kind = "Raids", Count = done.Raids, Xp = done.Raids * xp.PerRaid })
+			end
 		end
 		if awards[player] then
-			earned += Config.Match.AwardXp
+			table.insert(parts, { Kind = "Award", Award = awards[player], Xp = Config.Match.AwardXp })
+		end
+		local earned = 0
+		for _, part in parts do
+			earned += part.Xp
 		end
 		local saved = earned > 0 and api.AddXp(player, earned)
 		table.insert(results, {
@@ -196,6 +210,7 @@ local function endMatch()
 			Name = player.DisplayName,
 			Score = score,
 			Xp = earned,
+			XpParts = parts,
 			Award = awards[player],
 			Saved = saved,
 		})

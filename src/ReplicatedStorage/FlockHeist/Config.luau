@@ -247,6 +247,27 @@ Config.Hud = {
 	StaminaOffset = Vector3.new(3.2, 0.6, 0), -- studs right of and above the bird's centre, so it sits beside it
 }
 
+-- Menus (chunky look: cream panels, 3 px outline, lipped buttons). Sizes in menu points (UIStyle.scaleFor).
+Config.Menu = {
+	UpgradeWidthShare = 0.4, -- the Upgrades panel is this share of the screen wide, sliding in from the left
+	SlideSeconds = 0.25,
+	Header = 52, -- panel header height
+	Row = 52, -- one upgrade row (four rows fit a 375-point phone)
+	RowIcon = 32,
+	PriceWidth = 120,
+	-- Results screen: podium of the top three (their bird models), rewards on the right, one Next match button.
+	ResultsWidth = 600, -- at most; smaller screens get less
+	ResultsHeight = 340,
+	PodiumShare = 0.6, -- the podium's share of the width; the rewards panel takes the rest
+	BirdHeight = 96, -- each podium bird's viewport
+	BirdFieldOfView = 30,
+	PlateHeight = 40, -- the name plate under each podium block
+	CrownIcon = 26, -- on first place
+	NextButtonWidth = 200,
+	NextButtonHeight = 48,
+	RewardRow = 28,
+}
+
 -- Every HUD icon by name. Swap the art by changing one line: a value is an image ("rbxassetid://...") or, until
 -- the art exists, a text glyph ("glyph:" then the characters). Glyphs are placeholders.
 Config.Icons = {
@@ -376,8 +397,7 @@ Config.NestSpots = {
 -- Match mode (experiment): short server-wide matches. Score = Crumbs earned this match; spending never lowers it.
 Config.Match = {
 	LengthSeconds = 600, -- one match
-	IntermissionSeconds = 25, -- between matches; the podium shows first, then the results list
-	PodiumSeconds = 8,
+	IntermissionSeconds = 25, -- between matches, while the results screen shows (its Next match button counts down)
 	LeaderTickSeconds = 0.5, -- how often the leader and the crown are checked
 	LeaderboardSize = 5, -- rows on the HUD's live leaderboard
 	CatchUpShare = 0.5, -- a late joiner gets this share of the current median score in Crumbs (first join in a match only)

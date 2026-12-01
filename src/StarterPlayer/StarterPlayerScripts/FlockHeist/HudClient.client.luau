@@ -22,6 +22,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
@@ -56,8 +57,7 @@ local hudScale = UIStyle.attachHudScale(gui)
 local left = Instance.new("Frame")
 left.Name = "LeftColumn"
 left.BackgroundTransparency = 1
-left.Size = UDim2.fromScale(0, 0)
-left.Interactable = false
+left.Size = UDim2.fromScale(0, 0) -- zero size: it never blocks taps (and must stay Interactable, or its buttons stop working)
 left.Parent = gui
 
 local menu = Instance.new("ScreenGui")
@@ -66,7 +66,7 @@ menu.ResetOnSpawn = false
 menu.IgnoreGuiInset = false
 menu.DisplayOrder = 3 -- above the HUD
 menu.Parent = player.PlayerGui
-UIStyle.attachScale(menu)
+local menuScale = UIStyle.attachScale(menu)
 
 local function stat(p: Player, name: string): number
 	local stats = p:FindFirstChild("leaderstats")
@@ -188,28 +188,68 @@ lock.Button.Activated:Connect(function()
 	remotes:WaitForChild("LockNest"):FireServer()
 end)
 
--- The Upgrades panel (a menu: chunky look, its own ScreenGui). One row per stat: icon, name and level,
--- effect, price. It opens on the left half of the screen, so Flap and Dive stay usable.
-local PANEL_ROW = 52 -- keeps the panel inside a 280-point-tall phone screen
-local PANEL_WIDTH = 340 -- under half of a 705-point-wide phone screen
-local panel = UIStyle.panel({ Name = "UpgradePanel", Size = UDim2.fromOffset(PANEL_WIDTH, 56 + PANEL_ROW * #Config.Stats.Order), Position = UDim2.fromOffset(S.Margin, S.Margin), Parent = menu, Visible = false })
-UIStyle.icon({ Image = UIStyle.Icons.Upgrade, Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(12, 10), Parent = panel })
-UIStyle.label({ Name = "Title", Text = "Upgrades", TextSize = T.Heading, Size = UDim2.new(1, -110, 0, 40), Position = UDim2.fromOffset(52, 6), XAlign = Enum.TextXAlignment.Left, Parent = panel })
+-- The Upgrades panel: a menu (chunky look) in its own ScreenGui with the menu scale. It slides in from the left,
+-- Config.Menu.UpgradeWidthShare of the screen wide, so the match goes on and Flap, Dive and Squawk stay usable.
+--   Header  the title, then the Crumb icon and spendable Crumbs; a cream close button in the corner (U and Esc close too)
+--   Rows    one plain row per stat: icon, name, one line of effect, and the price on the right: yellow with a lip
+--           when affordable, flat grey when not (rule 1: only what you can press has a lip)
+local MENU = Config.Menu
+local panel = UIStyle.panel({ Name = "UpgradePanel", Size = UDim2.fromOffset(340, 300), Position = UDim2.fromOffset(S.Margin, S.Margin), Parent = menu, Visible = false })
+panel.ClipsDescendants = true
+local header = Instance.new("Frame")
+header.Name = "Header"
+header.BackgroundTransparency = 1
+header.Size = UDim2.new(1, -(S.MinTouch + 20), 0, MENU.Header)
+header.Position = UDim2.fromOffset(12, 0)
+header.Parent = panel
+local headerLayout = Instance.new("UIListLayout")
+headerLayout.FillDirection = Enum.FillDirection.Horizontal
+headerLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+headerLayout.SortOrder = Enum.SortOrder.LayoutOrder
+headerLayout.Padding = UDim.new(0, 6)
+headerLayout.Parent = header
+UIStyle.icon({ Image = UIStyle.Icons.Upgrade, Size = UDim2.fromOffset(28, 28), LayoutOrder = 1, Parent = header })
+local title = UIStyle.label({ Name = "Title", Text = "Upgrades", TextSize = T.Heading, Size = UDim2.fromOffset(0, MENU.Header), XAlign = Enum.TextXAlignment.Left, LayoutOrder = 2, Parent = header })
+title.AutomaticSize = Enum.AutomaticSize.X
+local headerGap = Instance.new("Frame")
+headerGap.BackgroundTransparency = 1
+headerGap.Size = UDim2.fromOffset(6, 1)
+headerGap.LayoutOrder = 3
+headerGap.Parent = header
+UIStyle.icon({ Image = UIStyle.Icons.Coin, Size = UDim2.fromOffset(22, 22), LayoutOrder = 4, Parent = header })
+local walletLabel = UIStyle.label({ Name = "Crumbs", TextSize = T.Heading, Size = UDim2.fromOffset(0, MENU.Header), XAlign = Enum.TextXAlignment.Left, LayoutOrder = 5, Parent = header })
+walletLabel.AutomaticSize = Enum.AutomaticSize.X
 -- Close buttons are cream, never red (red is only for danger).
-local close = UIStyle.button({ Name = "Close", Color = "Cream", Text = "X", TextSize = T.Heading, Size = UDim2.fromOffset(S.MinTouch, S.MinTouch), Position = UDim2.new(1, -6, 0, 4), AnchorPoint = Vector2.new(1, 0), Parent = panel }).Button
-close.Activated:Connect(function()
-	panel.Visible = false
-end)
+local close = UIStyle.button({ Name = "Close", Color = "Cream", Text = "X", TextSize = T.Heading, Size = UDim2.fromOffset(S.MinTouch, S.MinTouch), Position = UDim2.new(1, -8, 0, 4), AnchorPoint = Vector2.new(1, 0), Parent = panel }).Button
+
+local rowsFrame = Instance.new("Frame")
+rowsFrame.Name = "Rows"
+rowsFrame.BackgroundTransparency = 1
+rowsFrame.Size = UDim2.new(1, -20, 1, -(MENU.Header + 8))
+rowsFrame.Position = UDim2.fromOffset(10, MENU.Header + 4)
+rowsFrame.Parent = panel
+local rowsLayout = Instance.new("UIListLayout")
+rowsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+rowsLayout.Padding = UDim.new(0, 2)
+rowsLayout.Parent = rowsFrame
 local upgradeRows = {}
 for index, statName in Config.Stats.Order do
 	local def = Config.Stats[statName]
-	local y = 50 + PANEL_ROW * (index - 1)
-	UIStyle.icon({ Name = statName .. "Icon", Image = UIStyle.StatIcons[statName], Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(10, y + 7), Parent = panel })
-	local name = UIStyle.label({ Name = statName, Size = UDim2.new(1, -184, 0, 22), Position = UDim2.fromOffset(52, y + 3), TextSize = T.Label, XAlign = Enum.TextXAlignment.Left, Parent = panel })
-	local effect = UIStyle.label({ Name = statName .. "Effect", Size = UDim2.new(1, -184, 0, 22), Position = UDim2.fromOffset(52, y + 25), TextSize = T.Body, XAlign = Enum.TextXAlignment.Left, Parent = panel })
+	local row = Instance.new("Frame")
+	row.Name = statName .. "Row"
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.new(1, 0, 0, MENU.Row)
+	row.LayoutOrder = index
+	row.Parent = rowsFrame
+	UIStyle.icon({ Name = "Icon", Image = UIStyle.StatIcons[statName], Size = UDim2.fromOffset(MENU.RowIcon, MENU.RowIcon), Position = UDim2.new(0, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = row })
+	local textLeft = MENU.RowIcon + 8
+	local textWidth = -(textLeft + MENU.PriceWidth + 8)
+	local name = UIStyle.label({ Name = statName, Size = UDim2.new(1, textWidth, 0, 22), Position = UDim2.fromOffset(textLeft, MENU.Row / 2 - 22), TextSize = T.Label, XAlign = Enum.TextXAlignment.Left, Parent = row })
+	local effect = UIStyle.label({ Name = "Effect", Size = UDim2.new(1, textWidth, 0, 20), Position = UDim2.fromOffset(textLeft, MENU.Row / 2), TextSize = T.Body, XAlign = Enum.TextXAlignment.Left, Parent = row })
+	name.TextTruncate = Enum.TextTruncate.AtEnd
 	effect.TextTruncate = Enum.TextTruncate.AtEnd
 	effect.TextColor3 = C.GreyLip
-	local buy = UIStyle.button({ Name = "Buy" .. statName, Size = UDim2.fromOffset(120, S.MinTouch + 4), Position = UDim2.new(1, -10, 0, y + 2), AnchorPoint = Vector2.new(1, 0), Text = "", Icon = UIStyle.Icons.Coin, Parent = panel })
+	local buy = UIStyle.button({ Name = "Buy" .. statName, Size = UDim2.fromOffset(MENU.PriceWidth, S.MinTouch + 4), Position = UDim2.new(1, 0, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Text = "", Icon = UIStyle.Icons.Coin, Parent = row })
 	buy.Button.Activated:Connect(function()
 		remotes:WaitForChild("BuyStat"):FireServer(statName)
 	end)
@@ -234,6 +274,7 @@ end
 
 local function refreshPanel()
 	local crumbs = stat(player, "Crumbs")
+	walletLabel.Text = commas(crumbs)
 	for statName, row in upgradeRows do
 		local lv = level(statName)
 		row.Name.Text = string.format("%s  Lv %d", row.Def.Label, lv)
@@ -242,22 +283,68 @@ local function refreshPanel()
 			row.Buy:setIcon(UIStyle.Icons.Check)
 			row.Buy:setText("MAX")
 			row.Buy:setColor("Grey")
+			row.Buy:setLipped(false)
 		else
 			local cost = Config.statCost(statName, lv)
+			local affordable = crumbs >= cost
 			row.Buy:setIcon(UIStyle.Icons.Coin)
 			row.Buy:setText(commas(cost))
-			row.Buy:setColor(if crumbs >= cost then "Yellow" else "Grey")
+			row.Buy:setColor(if affordable then "Yellow" else "Grey")
+			row.Buy:setLipped(affordable)
 		end
 	end
 end
 
-local function toggleUpgrades()
-	panel.Visible = not panel.Visible
-	if panel.Visible then
+-- Width from the screen (menu scale), full height below the top bar.
+local function sizePanel()
+	local view = menu.AbsoluteSize / math.max(menuScale.Scale, 0.01)
+	panel.Size = UDim2.fromOffset(math.floor(view.X * MENU.UpgradeWidthShare), math.floor(view.Y - 2 * S.Margin))
+end
+
+local panelOpen = false
+local slideToken = 0
+local function setUpgradesOpen(open: boolean)
+	if open == panelOpen then
+		return
+	end
+	panelOpen = open
+	slideToken += 1
+	local token = slideToken
+	sizePanel()
+	local hidden = UDim2.fromOffset(-panel.Size.X.Offset - 20, S.Margin)
+	local shown = UDim2.fromOffset(S.Margin, S.Margin)
+	if open then
 		refreshPanel()
+		panel.Position = hidden
+		panel.Visible = true
+	end
+	local slide = TweenService:Create(panel, TweenInfo.new(MENU.SlideSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = if open then shown else hidden })
+	slide:Play()
+	if not open then
+		slide.Completed:Once(function()
+			if token == slideToken then
+				panel.Visible = false
+			end
+		end)
 	end
 end
+local function toggleUpgrades()
+	setUpgradesOpen(not panelOpen)
+end
+close.Activated:Connect(function()
+	setUpgradesOpen(false)
+end)
+-- Esc closes the panel (Roblox may open its own menu on Esc as well).
+UserInputService.InputBegan:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.Escape and panelOpen then
+		setUpgradesOpen(false)
+	end
+end)
 upgrades.Button.Activated:Connect(toggleUpgrades)
+-- The results screen is a menu of its own: the Upgrades panel gets out of its way.
+remotes:WaitForChild("MatchResults").OnClientEvent:Connect(function()
+	setUpgradesOpen(false)
+end)
 
 ContextActionService:BindAction("FlockUpgrades", function(_name, inputState)
 	if inputState == Enum.UserInputState.Begin then
@@ -589,6 +676,7 @@ local function update()
 	end
 	wasAffordable = affordable
 	if panel.Visible then
+		sizePanel()
 		refreshPanel()
 	end
 	lock.Button.Position = UDim2.fromOffset(H.Margin + H.HitArea + math.max(28, crumbsLabel.TextBounds.X / scale + H.Gap), rowY)

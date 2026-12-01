@@ -1,8 +1,8 @@
 --!nonstrict
 -- MatchClient (match experiment): the match HUD, built with UIStyle.
 --
---   Centre        at match end: a podium for the top three (medals), then a results list for everyone with
---                 score, XP and awards. A cream panel that fits a 280-point-tall phone screen.
+--   Centre        at match end: the results screen: the top three birds on a podium, your rewards (XP lines and
+--                 an award), and a Next match button counting down. A cream panel that fits a phone screen.
 --   Top right     a round minimap (in the HUD root) that turns with the camera: faint outlines of the landmarks (tree,
 --                 bandstand, cafe, cart, the path loop), free nest spots, you, your nest, other nests in owner colours,
 --                 the crown, rare spawns, and a trophy you track (its local TrackUntil attribute, after the "stolen" banner).
@@ -58,137 +58,248 @@ local function commas(n: number): string
 	return (s:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
 end
 
--- Podium and results -------------------------------------------------------
+-- Results ------------------------------------------------------------------
+-- One cream panel (Config.Menu): the top three on a podium numbered 1, 2, 3, each shown as their own bird
+-- (a copy of their character in a ViewportFrame), first place wearing the crown, a name plate under each with
+-- the Crumb icon and score (yours yellow). On the right, your rewards: one line per reward that exists in the
+-- build today (XP, line by line, and an award). One yellow button, "Next match 0:20", counting down.
 
-local MEDALS = { I.MedalGold, I.MedalSilver, I.MedalBronze }
+local MENU = Config.Menu
 local PODIUM_COLORS = { C.Yellow, C.Grey, Color3.fromRGB(205, 130, 70) }
 local PODIUM_SLOTS = { 2, 1, 3 } -- left to right: 2nd, 1st, 3rd
 local PODIUM_HEIGHTS = { 1, 0.72, 0.52 } -- by place, as a share of the tallest block
 local AWARD_ICONS = { ["Top Pecker"] = I.MedalGold, ["Biggest Heist"] = I.Trophy, ["Master Thief"] = I.Star, ["Biggest Flock"] = I.Flock }
+local ORDINALS = { "1st", "2nd", "3rd" }
 
-local results = UIStyle.panel({ Name = "Results", Size = UDim2.fromOffset(520, 330), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = gui, Visible = false })
+local function ordinal(n: number): string
+	return ORDINALS[n] or (tostring(n) .. "th")
+end
+
+local function clockText(seconds: number): string
+	seconds = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
+end
+
+local results = UIStyle.panel({ Name = "Results", Size = UDim2.fromOffset(MENU.ResultsWidth, MENU.ResultsHeight), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = gui, Visible = false })
 results.ZIndex = 20
-UIStyle.icon({ Image = I.Trophy, Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(12, 8), Parent = results })
-local resultsTitle = UIStyle.label({ Name = "Title", Text = "MATCH OVER", TextSize = T.Heading, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -64, 0, 40), Position = UDim2.fromOffset(52, 4), Parent = results })
+UIStyle.icon({ Image = I.Trophy, Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(12, 8), Parent = results })
+UIStyle.label({ Name = "Title", Text = "MATCH OVER", TextSize = T.Heading, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -64, 0, 40), Position = UDim2.fromOffset(50, 4), Parent = results })
 
-local content = Instance.new("Frame")
-content.Name = "Content"
-content.BackgroundTransparency = 1
-content.Size = UDim2.new(1, -20, 1, -54)
-content.Position = UDim2.fromOffset(10, 46)
-content.Parent = results
+local podium = Instance.new("Frame")
+podium.Name = "Podium"
+podium.BackgroundTransparency = 1
+podium.Parent = results
 
--- The panel fits the screen: up to 520 x 330 layout points, less on a small phone.
+local rewards = Instance.new("Frame")
+rewards.Name = "Rewards"
+rewards.BackgroundColor3 = C.CreamLip
+rewards.BorderSizePixel = 0
+rewards.Parent = results
+corner(rewards, UDim.new(0, S.ButtonCorner))
+
+local nextButton = UIStyle.button({ Name = "NextMatch", Color = "Yellow", Text = "Next match", TextSize = T.Label, Size = UDim2.fromOffset(MENU.NextButtonWidth, MENU.NextButtonHeight), Position = UDim2.new(1, -10, 1, -10), AnchorPoint = Vector2.new(1, 1), Parent = results })
+nextButton.Button.Activated:Connect(function()
+	results.Visible = false -- back to the park until the next match starts
+end)
+
+-- The panel fits the screen: up to ResultsWidth x ResultsHeight menu points, less on a small phone.
 local function fitPanel()
 	local camera = Workspace.CurrentCamera
 	local viewport = if camera then camera.ViewportSize else Vector2.new(844, 390)
 	local scale = UIStyle.scaleFor(viewport)
 	local area = (viewport - Vector2.new(0, GuiService:GetGuiInset().Y)) / scale
-	results.Size = UDim2.fromOffset(math.min(520, area.X - 2 * S.Margin), math.min(330, area.Y - 2 * S.Margin))
+	local width = math.min(MENU.ResultsWidth, area.X - 2 * S.Margin)
+	local height = math.min(MENU.ResultsHeight, area.Y - 2 * S.Margin)
+	results.Size = UDim2.fromOffset(width, height)
+	local top = 46
+	local podiumWidth = math.floor(width * MENU.PodiumShare)
+	podium.Position = UDim2.fromOffset(8, top)
+	podium.Size = UDim2.fromOffset(podiumWidth - 12, height - top - 8)
+	rewards.Position = UDim2.fromOffset(podiumWidth, top)
+	rewards.Size = UDim2.fromOffset(width - podiumWidth - 10, height - top - MENU.NextButtonHeight - 18)
+	nextButton.Button.Size = UDim2.fromOffset(math.min(MENU.NextButtonWidth, width - podiumWidth - 10), MENU.NextButtonHeight)
 end
 
-local function showPodium(list)
-	content:ClearAllChildren()
-	resultsTitle.Text = "MATCH OVER"
+-- A player's bird for the podium: a copy of their character, posed upright, facing the camera.
+local function birdView(userId: number, parent: Instance, size: Vector2): GuiObject
+	local player_ = Players:GetPlayerByUserId(userId)
+	local character = player_ and player_.Character
+	if not character then
+		-- They left: the bird icon stands in.
+		return UIStyle.icon({ Image = I.Bird, Size = UDim2.fromOffset(size.X, size.Y), Parent = parent })
+	end
+	local view = Instance.new("ViewportFrame")
+	view.BackgroundTransparency = 1
+	view.Size = UDim2.fromOffset(size.X, size.Y)
+	view.Ambient = Color3.fromRGB(170, 170, 170)
+	view.LightColor = Color3.new(1, 1, 1)
+	view.LightDirection = Vector3.new(-1, -1, -1)
+	view.Parent = parent
+	local world = Instance.new("WorldModel")
+	world.Parent = view
+	local wasArchivable = character.Archivable
+	character.Archivable = true -- a local change, only to copy it
+	local copy = character:Clone()
+	character.Archivable = wasArchivable
+	if not copy then
+		return view
+	end
+	for _, item in copy:GetDescendants() do
+		if item:IsA("BaseScript") or item:IsA("Sound") or item:IsA("LayerCollector") or item:IsA("Constraint") or item:IsA("ParticleEmitter") then
+			item:Destroy()
+		elseif item:IsA("BasePart") then
+			item.Anchored = true
+		end
+	end
+	local humanoid = copy:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	end
+	copy:PivotTo(CFrame.Angles(0, math.pi, 0)) -- upright, facing +Z (the camera)
+	copy.Parent = world
+	local frame, extent = copy:GetBoundingBox()
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = MENU.BirdFieldOfView
+	local distance = (extent.Y / 2) / math.tan(math.rad(MENU.BirdFieldOfView / 2)) * 1.15
+	camera.CFrame = CFrame.lookAt(frame.Position + Vector3.new(0, 0, distance), frame.Position)
+	camera.Parent = view
+	view.CurrentCamera = camera
+	return view
+end
+
+local function showResults(list)
+	podium:ClearAllChildren()
+	for _, child in rewards:GetChildren() do
+		if not child:IsA("UICorner") then
+			child:Destroy()
+		end
+	end
+	fitPanel()
+	local area = podium.Size
+	local columnWidth = area.X.Offset / 3
+	local blockMax = area.Y.Offset - MENU.BirdHeight - MENU.PlateHeight - 8
 	for column, place in PODIUM_SLOTS do
 		local entry = list[place]
-		local x = (column - 1) / 3
-		local height = 0.55 * PODIUM_HEIGHTS[place]
+		local x = (column - 1) * columnWidth
+		local blockHeight = math.max(24, math.floor(blockMax * PODIUM_HEIGHTS[place]))
+		local blockTop = area.Y.Offset - MENU.PlateHeight - 4 - blockHeight
 		local block = Instance.new("Frame")
 		block.Name = "Place" .. place
-		block.AnchorPoint = Vector2.new(0, 1)
-		block.Size = UDim2.new(1 / 3, -12, height, 0)
-		block.Position = UDim2.new(x, 6, 1, 0)
+		block.Size = UDim2.fromOffset(columnWidth - 10, blockHeight)
+		block.Position = UDim2.fromOffset(x + 5, blockTop)
 		block.BackgroundColor3 = PODIUM_COLORS[place]
-		block.Parent = content
+		block.Parent = podium
 		corner(block, UDim.new(0, S.ButtonCorner))
 		outline(block)
-		UIStyle.label({ Name = "Number", Text = tostring(place), TextSize = T.Number, Color = C.White, Outlined = true, Size = UDim2.fromScale(1, 1), Parent = block })
+		UIStyle.label({ Name = "Number", Text = tostring(place), TextSize = T.Number, Color = C.White, Outlined = true, Parent = block })
 		if entry then
-			local top = 1 - height
-			UIStyle.icon({ Name = "Medal" .. place, Image = MEDALS[place], Size = UDim2.fromOffset(36, 36), Position = UDim2.new(x + 1 / 6, 0, top, -4), AnchorPoint = Vector2.new(0.5, 1), Parent = content })
-			local name = UIStyle.label({ Name = "Name" .. place, Text = if entry.UserId == player.UserId then "You" else entry.Name, TextSize = T.Label, Size = UDim2.new(1 / 3, -12, 0, 20), Position = UDim2.new(x, 6, top, -84), Parent = content })
+			local you = entry.UserId == player.UserId
+			-- The bird stands on its block; first place wears the crown.
+			local birdSize = Vector2.new(math.min(columnWidth - 10, MENU.BirdHeight), MENU.BirdHeight)
+			local bird = birdView(entry.UserId, podium, birdSize)
+			bird.Name = "Bird" .. place
+			bird.Position = UDim2.fromOffset(x + columnWidth / 2, blockTop)
+			bird.AnchorPoint = Vector2.new(0.5, 1)
+			if place == 1 then
+				UIStyle.icon({ Name = "Crown", Image = I.Crown, Size = UDim2.fromOffset(MENU.CrownIcon, MENU.CrownIcon), Position = UDim2.fromOffset(x + columnWidth / 2, blockTop - MENU.BirdHeight + 2), AnchorPoint = Vector2.new(0.5, 0.5), Parent = podium })
+			end
+			-- The name plate: name, then the Crumb icon and score. Yours is yellow.
+			local plate = Instance.new("Frame")
+			plate.Name = "Plate" .. place
+			plate.Size = UDim2.fromOffset(columnWidth - 6, MENU.PlateHeight)
+			plate.Position = UDim2.fromOffset(x + 3, area.Y.Offset - MENU.PlateHeight)
+			plate.BackgroundColor3 = if you then C.Yellow else C.Cream
+			plate.Parent = podium
+			corner(plate, UDim.new(0, 8))
+			local rim = Instance.new("UIStroke")
+			rim.Color = C.Charcoal
+			rim.Thickness = 2
+			rim.Parent = plate
+			local name = UIStyle.label({ Name = "Name", Text = if you then "You" else entry.Name, TextSize = T.Body, Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 2), Parent = plate })
 			name.TextTruncate = Enum.TextTruncate.AtEnd
-			local score = Instance.new("Frame")
-			score.Name = "Score" .. place
-			score.BackgroundTransparency = 1
-			score.Size = UDim2.new(1 / 3, -12, 0, 20)
-			score.Position = UDim2.new(x, 6, top, -62)
-			score.Parent = content
+			local scoreRow = Instance.new("Frame")
+			scoreRow.BackgroundTransparency = 1
+			scoreRow.Size = UDim2.new(1, 0, 0, 18)
+			scoreRow.Position = UDim2.fromOffset(0, 20)
+			scoreRow.Parent = plate
 			local layout = Instance.new("UIListLayout")
 			layout.FillDirection = Enum.FillDirection.Horizontal
 			layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 			layout.VerticalAlignment = Enum.VerticalAlignment.Center
 			layout.Padding = UDim.new(0, 4)
-			layout.Parent = score
-			UIStyle.icon({ Image = I.Coin, Size = UDim2.fromOffset(18, 18), LayoutOrder = 1, Parent = score })
-			local amount = UIStyle.label({ Text = commas(entry.Score), TextSize = T.Body, LayoutOrder = 2, Size = UDim2.fromOffset(70, 20), Parent = score })
-			amount.AutomaticSize = Enum.AutomaticSize.X
-			amount.Size = UDim2.fromOffset(0, 20)
+			layout.SortOrder = Enum.SortOrder.LayoutOrder
+			layout.Parent = scoreRow
+			UIStyle.icon({ Image = I.Coin, Size = UDim2.fromOffset(16, 16), LayoutOrder = 1, Parent = scoreRow })
+			local score = UIStyle.label({ Text = commas(entry.Score), TextSize = T.Label, Size = UDim2.fromOffset(0, 18), LayoutOrder = 2, Parent = scoreRow })
+			score.AutomaticSize = Enum.AutomaticSize.X
 		end
 	end
-end
 
-local function showList(list)
-	content:ClearAllChildren()
-	resultsTitle.Text = "RESULTS"
-	local scroll = Instance.new("ScrollingFrame")
-	scroll.Name = "List"
-	scroll.BackgroundTransparency = 1
-	scroll.BorderSizePixel = 0
-	scroll.Size = UDim2.fromScale(1, 1)
-	scroll.CanvasSize = UDim2.new()
-	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	scroll.ScrollBarThickness = 6
-	scroll.ScrollBarImageColor3 = C.Charcoal
-	scroll.Parent = content
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 4)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = scroll
-	for rank, entry in list do
-		local you = entry.UserId == player.UserId
+	-- Your rewards: the XP lines the server sent, the award with its icon, the total in the header.
+	local mine, rank = nil, nil
+	for index, entry in list do
+		if entry.UserId == player.UserId then
+			mine, rank = entry, index
+		end
+	end
+	local rows = Instance.new("Frame")
+	rows.Name = "Lines"
+	rows.BackgroundTransparency = 1
+	rows.Size = UDim2.new(1, -16, 1, -8)
+	rows.Position = UDim2.fromOffset(8, 4)
+	rows.Parent = rewards
+	local rowsLayout = Instance.new("UIListLayout")
+	rowsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	rowsLayout.Parent = rows
+	local function line(order: number, left: string, right: string?, icon: string?, textSize: number?, rightColor: Color3?)
 		local row = Instance.new("Frame")
-		row.Name = "Row" .. rank
-		row.LayoutOrder = rank
-		row.Size = UDim2.new(1, -8, 0, 30)
-		row.BackgroundColor3 = if you then C.Yellow else C.CreamLip
-		row.BorderSizePixel = 0
-		row.Parent = scroll
-		corner(row, UDim.new(0, 8))
-		local medal = MEDALS[rank]
-		if medal then
-			UIStyle.icon({ Image = medal, Size = UDim2.fromOffset(24, 24), Position = UDim2.new(0, 4, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = row })
-		else
-			UIStyle.label({ Text = tostring(rank), TextSize = T.Label, Size = UDim2.fromOffset(28, 30), Parent = row })
+		row.BackgroundTransparency = 1
+		row.Size = UDim2.new(1, 0, 0, MENU.RewardRow)
+		row.LayoutOrder = order
+		row.Parent = rows
+		local leftX = 0
+		if icon then
+			UIStyle.icon({ Image = icon, Size = UDim2.fromOffset(20, 20), Position = UDim2.new(0, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = row })
+			leftX = 24
 		end
-		local name = UIStyle.label({ Name = "Name", Text = if you then "You" else entry.Name, TextSize = T.Label, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(0.34, -36, 1, 0), Position = UDim2.fromOffset(34, 0), Parent = row })
-		name.TextTruncate = Enum.TextTruncate.AtEnd
-		UIStyle.icon({ Image = I.Coin, Size = UDim2.fromOffset(18, 18), Position = UDim2.new(0.34, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = row })
-		UIStyle.label({ Name = "Score", Text = commas(entry.Score), TextSize = T.Body, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(0.16, -22, 1, 0), Position = UDim2.new(0.34, 22, 0, 0), Parent = row })
-		UIStyle.label({ Name = "Xp", Text = string.format("+%d XP", entry.Xp), TextSize = T.Body, Color = C.GreenLip, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(0.16, 0, 1, 0), Position = UDim2.fromScale(0.5, 0), Parent = row })
-		if entry.Award then
-			UIStyle.icon({ Image = AWARD_ICONS[entry.Award] or I.Star, Size = UDim2.fromOffset(22, 22), Position = UDim2.new(0.66, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = row })
-			local award = UIStyle.label({ Name = "Award", Text = entry.Award, TextSize = T.Body, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(0.34, -28, 1, 0), Position = UDim2.new(0.66, 26, 0, 0), Parent = row })
-			award.TextTruncate = Enum.TextTruncate.AtEnd
+		local label = UIStyle.label({ Text = left, TextSize = textSize or T.Body, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -leftX - 56, 1, 0), Position = UDim2.fromOffset(leftX, 0), Parent = row })
+		label.TextTruncate = Enum.TextTruncate.AtEnd
+		if right then
+			UIStyle.label({ Text = right, TextSize = textSize or T.Body, Color = rightColor or C.GreenLip, XAlign = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(56, MENU.RewardRow), Position = UDim2.new(1, -56, 0, 0), Parent = row })
 		end
 	end
+	if not mine then
+		line(1, "Join a match to earn XP")
+	else
+		-- The header carries the total; your place shows here only when the podium does not show it.
+		line(1, if rank > 3 then string.format("Rewards: %s of %d", ordinal(rank), #list) else "Rewards", string.format("+%d XP", mine.Xp), nil, T.Label)
+		local parts = mine.XpParts or {}
+		for index, part in parts do
+			local text = if part.Kind == "Place" then ordinal(part.Count) .. " place"
+				elseif part.Kind == "Finish" then "Finished"
+				elseif part.Kind == "Banks" then string.format("%d %s", part.Count, if part.Count == 1 then "bank" else "banks")
+				elseif part.Kind == "Raids" then string.format("%d %s", part.Count, if part.Count == 1 then "raid" else "raids")
+				else part.Award or "Award"
+			line(index + 1, text, string.format("+%d", part.Xp), if part.Kind == "Award" then AWARD_ICONS[part.Award] or I.Star else nil)
+		end
+		if #parts == 0 then
+			line(2, "No XP: nothing banked")
+		elseif mine.Saved == false then
+			line(#parts + 2, "Not saved this time", nil, nil, nil)
+		end
+	end
+	results.Visible = true
 end
 
-local shownResults = 0 -- bumps each match end, so an old podium timer cannot switch a newer screen
-remotes:WaitForChild("MatchResults").OnClientEvent:Connect(function(list)
-	shownResults += 1
-	local mine = shownResults
-	fitPanel()
-	results.Visible = true
-	showPodium(list)
-	task.delay(tuning.PodiumSeconds, function()
-		if mine == shownResults and results.Visible then
-			showList(list)
-		end
-	end)
-end)
+remotes:WaitForChild("MatchResults").OnClientEvent:Connect(showResults)
 
+-- The Next match button counts down to the next match; the screen closes when it starts.
+RunService.RenderStepped:Connect(function()
+	if results.Visible then
+		local left = (sharedFolder:GetAttribute("NextMatchAt") or Workspace:GetServerTimeNow()) - Workspace:GetServerTimeNow()
+		nextButton:setText("Next match " .. clockText(left))
+	end
+end)
 sharedFolder:GetAttributeChangedSignal("MatchState"):Connect(function()
 	if sharedFolder:GetAttribute("MatchState") == "Running" then
 		results.Visible = false

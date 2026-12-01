@@ -296,6 +296,7 @@ function UIStyle.button(props)
 		layout()
 	end
 
+	local lipped = true
 	function object:setColor(name: string)
 		if self.Color == name then
 			return
@@ -303,14 +304,28 @@ function UIStyle.button(props)
 		self.Color = name
 		local colors = BUTTON[name]
 		face.BackgroundColor3 = colors.Face
-		lip.BackgroundColor3 = colors.Lip
+		lip.BackgroundColor3 = if lipped then colors.Lip else colors.Face
 		text.TextColor3 = colors.Text
 		sub.TextColor3 = colors.Text
 	end
 
+	-- Rule 1: a lip means it can be pressed. A button that can't be (a price you can't afford) lies flat.
+	function object:setLipped(on: boolean)
+		if lipped == on then
+			return
+		end
+		lipped = on
+		face.Size = if on then UDim2.new(1, 0, 1, -size.Lip) else UDim2.fromScale(1, 1)
+		face.Position = UDim2.new()
+		local colors = BUTTON[self.Color]
+		lip.BackgroundColor3 = if on then colors.Lip else colors.Face
+	end
+
 	-- Pressed: the face sinks onto the lip.
 	button.MouseButton1Down:Connect(function()
-		face.Position = UDim2.fromOffset(0, size.Lip)
+		if lipped then
+			face.Position = UDim2.fromOffset(0, size.Lip)
+		end
 	end)
 	local function release()
 		face.Position = UDim2.new()
