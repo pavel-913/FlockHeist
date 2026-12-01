@@ -151,6 +151,10 @@ RunService.RenderStepped:Connect(function()
 	local now = Workspace:GetServerTimeNow()
 	local interact = playerGui:FindFirstChild("InteractTag")
 	local interactUp = interact ~= nil and interact.Enabled
+	-- The results screen owns the screen: no world tag meanwhile (treated like an interact tag being up).
+	local match = playerGui:FindFirstChild("FlockHeistMatch")
+	local resultsUp = match ~= nil and match:FindFirstChild("Results") ~= nil and match.Results.Visible
+	interactUp = interactUp or resultsUp
 
 	-- Choose the one tag: the nearest other nest in range, else the nearest other bird in range.
 	local tagNest, nestDistance = nil, L.NestNameDistance

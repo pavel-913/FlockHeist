@@ -200,13 +200,13 @@ Config.Hud = {
 	MouseMaxScale = 1.4,
 	Margin = 8, -- from the screen edges (below Roblox's top bar)
 	StripPadding = 8, -- inside the top bar strip (between Roblox's own buttons), from its ends
-	StickGap = 12, -- phone: Upgrades and Lock start this far right of the move stick's touch zone
+	StickGap = 12, -- phone: Upgrades and Lock start this far right of the move stick's visible ring (on the bottom edge)
 	KeyWidth = 12, -- PC: the key beside Upgrades (U) and Lock (L)
 	KeyTransparency = 0.3, -- PC key hints, Upgrades/Lock keys and the key list: translucent
 	KeyListIcon = 18, -- PC key list, bottom right: one line per action, icon and key
 	KeyListRow = 20,
 	Gap = 6, -- between neighbours
-	Stroke = 2, -- charcoal outline on all HUD text (px)
+	Stroke = 3, -- charcoal outline on all HUD text (px); menu text has none
 	MinTextPx = 13, -- no HUD or world text renders smaller than this: HUD text grows to it at small scales,
 	-- and a world label that would shrink below it hides instead
 	CoinIcon = 16, -- the Crumb icon between rank and score
@@ -284,7 +284,7 @@ Config.Menu = {
 	NextButtonHeight = 54,
 	RewardRow = 30,
 	RewardGap = 6,
-	RewardsHeightShare = 0.9, -- the rewards panel's height as a share of the podium's, centred beside it
+	YourPlateGap = 12, -- below third: your plate sits this far right of the Next match button
 }
 
 -- Every HUD icon by name. Swap the art by changing one line: a value is an image ("rbxassetid://...") or, until
@@ -294,7 +294,7 @@ Config.Icons = {
 	Dive = "glyph:\u{25BC}", -- placeholder: single down arrow
 	Squawk = "glyph:\u{25C0})", -- placeholder: speaker with sound waves
 	Peck = "glyph:\u{25B6}", -- placeholder: the peck dashes forward (a star or curved arrow glyph does not render)
-	Grab = "glyph:\u{270B}", -- placeholder: open hand
+	Grab = "glyph:\u{261F}", -- placeholder: a white hand pointing down at the food (white text, charcoal outline; the ✋ emoji was yellow on yellow)
 	Drop = "glyph:\u{1F354}", -- placeholder: generic food, for food with no entry in Foods
 	Upgrades = "rbxassetid://75947395652701", -- Zxgly Icons v3, General/Upgrades: double chevron up
 	Lock = "rbxassetid://112484290706454", -- Ui Pack v6: padlock

@@ -65,7 +65,6 @@ end
 -- build today (XP, line by line, and an award). One yellow button, "Next match 0:20", counting down.
 
 local MENU = Config.Menu
-local PODIUM_COLORS = { C.Yellow, C.Grey, Color3.fromRGB(205, 130, 70) }
 local PODIUM_SLOTS = { 2, 1, 3 } -- left to right: 2nd, 1st, 3rd
 local PODIUM_HEIGHTS = { 1, 0.72, 0.52 } -- by place, as a share of the tallest block
 local AWARD_ICONS = { ["Top Pecker"] = I.MedalGold, ["Biggest Heist"] = I.Trophy, ["Master Thief"] = I.Star, ["Biggest Flock"] = I.Flock }
@@ -117,7 +116,7 @@ local function fitPanel()
 	local podiumHeight = height - MENU.NextButtonHeight - 10
 	podium.Position = UDim2.fromOffset(0, 0)
 	podium.Size = UDim2.fromOffset(podiumWidth, podiumHeight)
-	local rewardsHeight = math.floor(podiumHeight * MENU.RewardsHeightShare)
+	local rewardsHeight = podiumHeight -- showResults trims it to its lines
 	rewards.Position = UDim2.fromOffset(podiumWidth + 12, (podiumHeight - rewardsHeight) / 2)
 	rewards.Size = UDim2.fromOffset(width - podiumWidth - 12, rewardsHeight)
 	nextButton.Button.Size = UDim2.fromOffset(math.min(MENU.NextButtonWidth, width), MENU.NextButtonHeight)
@@ -160,6 +159,38 @@ local function birdView(userId: number, parent: Instance, size: Vector2): GuiObj
 	end
 	copy:PivotTo(CFrame.Angles(0, math.pi, 0)) -- upright, facing +Z (the camera)
 	copy.Parent = world
+	-- One fixed idle pose: walk the joints out from the root and put each part at its rest offset (C0 and C1, no
+	-- animation), so the bird never stands in the flap or glide it was caught in. Nothing solves joints in a
+	-- ViewportFrame, so the parts are placed here and stay anchored.
+	-- Every joint links two parts both ways: motors and welds by their C0 and C1 (the rest offset; a motor's
+	-- animated Transform is left out), weld constraints by the offset they hold now (accessories).
+	local links: { [BasePart]: { { Part: BasePart, Offset: CFrame } } } = {}
+	local function link(a: BasePart, b: BasePart, offset: CFrame)
+		links[a] = links[a] or {}
+		table.insert(links[a], { Part = b, Offset = offset })
+		links[b] = links[b] or {}
+		table.insert(links[b], { Part = a, Offset = offset:Inverse() })
+	end
+	for _, joint in copy:GetDescendants() do
+		if joint:IsA("JointInstance") and joint.Part0 and joint.Part1 then
+			link(joint.Part0, joint.Part1, joint.C0 * joint.C1:Inverse())
+		elseif joint:IsA("WeldConstraint") and joint.Part0 and joint.Part1 then
+			link(joint.Part0, joint.Part1, joint.Part0.CFrame:ToObjectSpace(joint.Part1.CFrame))
+		end
+	end
+	local rootPart = copy:FindFirstChild("HumanoidRootPart")
+	local placed = { [rootPart or false] = true }
+	local queue = { rootPart }
+	while rootPart and #queue > 0 do
+		local part = table.remove(queue, 1)
+		for _, edge in links[part] or {} do
+			if not placed[edge.Part] then
+				placed[edge.Part] = true
+				edge.Part.CFrame = part.CFrame * edge.Offset
+				table.insert(queue, edge.Part)
+			end
+		end
+	end
 	local frame, extent = copy:GetBoundingBox()
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = MENU.BirdFieldOfView
@@ -176,6 +207,10 @@ local function showResults(list)
 		if not child:IsA("UICorner") and not child:IsA("UIStroke") then
 			child:Destroy()
 		end
+	end
+	local oldPlate = results:FindFirstChild("YourPlate")
+	if oldPlate then
+		oldPlate:Destroy()
 	end
 	fitPanel()
 	local area = podium.Size
@@ -197,8 +232,7 @@ local function showResults(list)
 		block.Parent = podium
 		corner(block, UDim.new(0, S.ButtonCorner))
 		outline(block)
-		local number = UIStyle.label({ Name = "Number", Text = tostring(place), TextSize = T.Number + 8, Color = PODIUM_COLORS[place], Outlined = true, Size = UDim2.new(1, 0, 1, -(MENU.PlateHeight + 6)), Parent = block })
-		number.TextStrokeTransparency = 0
+		UIStyle.label({ Name = "Number", Text = tostring(place), TextSize = T.Number + 8, Color = C.Charcoal, Size = UDim2.new(1, 0, 1, -(MENU.PlateHeight + 6)), Parent = block }) -- neutral: yellow is only for your plate
 		if entry then
 			local you = entry.UserId == player.UserId
 			-- The bird stands on its block; first place wears the crown.
@@ -242,25 +276,18 @@ local function showResults(list)
 		end
 	end
 
-	-- Your rewards: the XP lines the server sent, the award with its icon, the total in the header.
+	-- Your rewards: one fixed layout. The header is "Rewards" with the XP total; the first line is your place ("2nd of 3",
+	-- with its XP when the place earned some); then the other XP lines and the award. The panel is only as tall as
+	-- its lines.
 	local mine, rank = nil, nil
 	for index, entry in list do
 		if entry.UserId == player.UserId then
 			mine, rank = entry, index
 		end
 	end
-	-- Scrolls when a phone is too short for every line (up to six).
-	local rows = Instance.new("ScrollingFrame")
+	local rows = Instance.new("Frame")
 	rows.Name = "Lines"
 	rows.BackgroundTransparency = 1
-	rows.BorderSizePixel = 0
-	rows.CanvasSize = UDim2.new()
-	rows.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	rows.ScrollBarThickness = 4
-	rows.ScrollBarImageColor3 = C.Charcoal
-	local rowsPad = Instance.new("UIPadding") -- room for the boxes' outlines inside the scrolling area
-	rowsPad.PaddingLeft, rowsPad.PaddingTop, rowsPad.PaddingBottom = UDim.new(0, 3), UDim.new(0, 3), UDim.new(0, 3)
-	rowsPad.Parent = rows
 	rows.Size = UDim2.new(1, -20, 1, -16)
 	rows.Position = UDim2.fromOffset(10, 8)
 	rows.Parent = rewards
@@ -268,16 +295,17 @@ local function showResults(list)
 	rowsLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	rowsLayout.Padding = UDim.new(0, MENU.RewardGap)
 	rowsLayout.Parent = rows
-	local function line(order: number, left: string, right: string?, icon: string?, textSize: number?, rightColor: Color3?)
+	local lineCount = 0
+	local function line(left: string, right: string?, icon: string?, header: boolean?)
+		lineCount += 1
 		local row = Instance.new("Frame")
-		row.Size = UDim2.new(1, -8, 0, MENU.RewardRow)
-		row.LayoutOrder = order
+		row.Size = UDim2.new(1, 0, 0, MENU.RewardRow)
+		row.LayoutOrder = lineCount
 		row.Parent = rows
 		-- Every line but the header sits in its own outlined box (the mockup).
-		local boxed = order > 1
 		row.BackgroundColor3 = MENU.RowColor
-		row.BackgroundTransparency = if boxed then 0 else 1
-		if boxed then
+		row.BackgroundTransparency = if header then 1 else 0
+		if not header then
 			corner(row, UDim.new(0, 10))
 			local rim = Instance.new("UIStroke")
 			rim.Color = C.Charcoal
@@ -293,34 +321,89 @@ local function showResults(list)
 			UIStyle.icon({ Image = icon, Size = UDim2.fromOffset(20, 20), Position = UDim2.new(0, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = row })
 			leftX = 24
 		end
-		local label = UIStyle.label({ Text = left, TextSize = textSize or T.Body, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -leftX - 56, 1, 0), Position = UDim2.fromOffset(leftX, 0), Parent = row })
+		local textSize = if header then T.Label else T.Body
+		local label = UIStyle.label({ Text = left, TextSize = textSize, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -leftX - 56, 1, 0), Position = UDim2.fromOffset(leftX, 0), Parent = row })
 		label.TextTruncate = Enum.TextTruncate.AtEnd
 		if right then
-			UIStyle.label({ Text = right, TextSize = textSize or T.Body, Color = rightColor or C.GreenLip, XAlign = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(56, MENU.RewardRow), Position = UDim2.new(1, -56, 0, 0), Parent = row })
+			UIStyle.label({ Text = right, TextSize = textSize, Color = C.GreenLip, XAlign = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(56, MENU.RewardRow), Position = UDim2.new(1, -56, 0, 0), Parent = row })
 		end
 	end
 	if not mine then
-		line(1, "Join a match to earn XP")
+		line("Join a match to earn XP", nil, nil, true)
 	else
-		-- The header carries the total; your place shows here only when the podium does not show it.
-		line(1, if rank > 3 then string.format("Rewards: %s of %d", ordinal(rank), #list) else "Rewards", string.format("+%d XP", mine.Xp), nil, T.Label)
+		line("Rewards", string.format("+%d XP", mine.Xp), nil, true)
 		local parts = mine.XpParts or {}
-		for index, part in parts do
-			local text = if part.Kind == "Place" then ordinal(part.Count) .. " place"
-				elseif part.Kind == "Finish" then "Finished"
-				elseif part.Kind == "Banks" then string.format("%d %s", part.Count, if part.Count == 1 then "bank" else "banks")
-				elseif part.Kind == "Raids" then string.format("%d %s", part.Count, if part.Count == 1 then "raid" else "raids")
-				else part.Award or "Award"
-			line(index + 1, text, string.format("+%d", part.Xp), if part.Kind == "Award" then AWARD_ICONS[part.Award] or I.Star else nil)
+		local placeXp = nil
+		for _, part in parts do
+			if part.Kind == "Place" then
+				placeXp = part.Xp
+			end
+		end
+		line(string.format("%s of %d", ordinal(rank), #list), if placeXp then string.format("+%d", placeXp) else nil)
+		for _, part in parts do
+			if part.Kind ~= "Place" then
+				local text = if part.Kind == "Finish" then "Finished"
+					elseif part.Kind == "Banks" then string.format("%d %s", part.Count, if part.Count == 1 then "bank" else "banks")
+					elseif part.Kind == "Raids" then string.format("%d %s", part.Count, if part.Count == 1 then "raid" else "raids")
+					else part.Award or "Award"
+				line(text, string.format("+%d", part.Xp), if part.Kind == "Award" then AWARD_ICONS[part.Award] or I.Star else nil)
+			end
 		end
 		if #parts == 0 then
-			line(2, "No XP: nothing banked")
+			line("No XP: nothing banked")
 		elseif mine.Saved == false then
-			line(#parts + 2, "Not saved this time", nil, nil, nil)
+			line("Not saved this time")
 		end
+	end
+	-- Only as tall as its lines, centred beside the podium.
+	local contentHeight = lineCount * MENU.RewardRow + (lineCount - 1) * MENU.RewardGap + 16
+	rewards.Size = UDim2.fromOffset(rewards.Size.X.Offset, contentHeight)
+	rewards.Position = UDim2.fromOffset(rewards.Position.X.Offset, math.max(0, (podium.Size.Y.Offset - contentHeight) / 2))
+
+	-- Not in the top three: your own yellow plate beside the podium: rank, "You", Crumb, score. It sits in the bottom row
+	-- right of the Next match button (the rewards column has no room for it on a phone).
+	if mine and rank > 3 then
+		local plate = Instance.new("Frame")
+		plate.Name = "YourPlate"
+		local buttonRight = (results.Size.X.Offset + nextButton.Button.Size.X.Offset) / 2
+		plate.Size = UDim2.fromOffset(math.min(area.X.Offset / 3, results.Size.X.Offset - buttonRight - MENU.YourPlateGap), MENU.PlateHeight)
+		plate.Position = UDim2.fromOffset(buttonRight + MENU.YourPlateGap, results.Size.Y.Offset - (MENU.NextButtonHeight + MENU.PlateHeight) / 2)
+		plate.BackgroundColor3 = C.Yellow
+		plate.Parent = results
+		corner(plate, UDim.new(0, 8))
+		local rim = Instance.new("UIStroke")
+		rim.Color = C.Charcoal
+		rim.Thickness = 2
+		rim.Parent = plate
+		UIStyle.label({ Name = "Name", Text = string.format("%s  You", ordinal(rank)), TextSize = T.Body, Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 2), Parent = plate })
+		local scoreRow = Instance.new("Frame")
+		scoreRow.BackgroundTransparency = 1
+		scoreRow.Size = UDim2.new(1, 0, 0, 18)
+		scoreRow.Position = UDim2.fromOffset(0, 20)
+		scoreRow.Parent = plate
+		local layout = Instance.new("UIListLayout")
+		layout.FillDirection = Enum.FillDirection.Horizontal
+		layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		layout.VerticalAlignment = Enum.VerticalAlignment.Center
+		layout.Padding = UDim.new(0, 4)
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.Parent = scoreRow
+		UIStyle.icon({ Image = I.Coin, Size = UDim2.fromOffset(16, 16), LayoutOrder = 1, Parent = scoreRow })
+		local score = UIStyle.label({ Text = commas(mine.Score), TextSize = T.Label, Size = UDim2.fromOffset(0, 18), LayoutOrder = 2, Parent = scoreRow })
+		score.AutomaticSize = Enum.AutomaticSize.X
 	end
 	results.Visible = true
 end
+
+-- The results screen owns the screen: the HUD (and the top bar strip) hide while it shows.
+results:GetPropertyChangedSignal("Visible"):Connect(function()
+	for _, name in { "FlockHeistHud", "FlockHeistTopbar" } do
+		local hud = player.PlayerGui:FindFirstChild(name)
+		if hud then
+			hud.Enabled = not results.Visible
+		end
+	end
+end)
 
 remotes:WaitForChild("MatchResults").OnClientEvent:Connect(showResults)
 

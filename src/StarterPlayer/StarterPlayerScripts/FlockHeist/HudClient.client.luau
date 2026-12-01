@@ -67,7 +67,7 @@ local hudScale = UIStyle.attachHudScale(gui)
 -- Layout v3: read at the top, press at the bottom. Nothing pressable sits in the top half except the score.
 --   Top bar strip  (FlockHeistTopbar: the strip between Roblox's own top-bar buttons) rank, Crumb, score, income on
 --                  the left; the timer in the centre; Order Up on the right. Income goes first when it is narrow.
---   Bottom left    Upgrades (with spendable Crumbs) and Lock. Phone: just right of the move stick's touch zone.
+--   Bottom left    Upgrades (with spendable Crumbs) and Lock. Phone: just right of the move stick's visible ring.
 --                  PC: in the corner, with their keys, clear of the chat window.
 local topbar = Instance.new("ScreenGui")
 topbar.Name = "FlockHeistTopbar"
@@ -229,7 +229,7 @@ end)
 
 -- The Upgrades panel: a menu (chunky look) in its own ScreenGui with the menu scale. It slides in from the left,
 -- Config.Menu.UpgradeWidthShare of the screen wide, so the match goes on and Flap, Dive and Squawk stay usable.
---   Header  the title, then the Crumb icon and spendable Crumbs; a cream close button in the corner (U and Esc close too)
+--   Header  the title, then the Crumb icon and spendable Crumbs; a cream close button in the corner (U and the Upgrades button close it too)
 --   Rows    one plain row per stat: icon, name, one line of effect, and the price on the right: yellow with a lip
 --           when affordable, flat grey when not (rule 1: only what you can press has a lip)
 local MENU = Config.Menu
@@ -428,16 +428,35 @@ local function refreshPanel()
 	end
 end
 
+-- The move stick's visible ring at rest (Roblox's TouchGui ThumbstickStart), in HUD points, or nil off touch screens.
+-- Remembered per screen size: the ring follows the thumb while steering, and the buttons must not.
+local ringRest: { [string]: Rect } = {}
+local function stickRing(scale: number): Rect?
+	local touchGui = player.PlayerGui:FindFirstChild("TouchGui")
+	if not touchGui or not touchGui.Enabled then
+		return nil
+	end
+	local key = tostring(touchGui.AbsoluteSize) .. "@" .. scale
+	if ringRest[key] then
+		return ringRest[key]
+	end
+	local ring = touchGui:FindFirstChild("ThumbstickStart", true)
+	if not ring or not ring:IsA("GuiObject") or not ring.Visible or ring.AbsoluteSize.X <= 0 then
+		return nil
+	end
+	ringRest[key] = Rect.new(ring.AbsolutePosition / scale, (ring.AbsolutePosition + ring.AbsoluteSize) / scale)
+	return ringRest[key]
+end
+
 -- Width from the screen (menu scale). Height: down to the bottom margin, except on a phone, where it ends above the
 -- move stick's ring so the stick stays usable (Roblox's invisible stick zone reaches much higher; see the session log).
 local function sizePanel()
 	local ms = math.max(menuScale.Scale, 0.01)
 	local view = menu.AbsoluteSize / ms
 	local bottom = view.Y - S.Margin
-	local touchGui = touch and player.PlayerGui:FindFirstChild("TouchGui")
-	local ring = touchGui and touchGui:FindFirstChild("ThumbstickStart", true)
-	if ring and ring:IsA("GuiObject") and ring.Visible and ring.AbsoluteSize.Y > 0 then
-		bottom = math.min(bottom, ring.AbsolutePosition.Y / ms - MENU.StickClearance)
+	local ring = if touch then stickRing(ms) else nil
+	if ring then
+		bottom = math.min(bottom, ring.Min.Y - MENU.StickClearance)
 	end
 	panel.Size = UDim2.fromOffset(math.floor(view.X * MENU.UpgradeWidthShare), math.floor(math.max(MENU.Header + MENU.Row, bottom - S.Margin)))
 	-- Touch: tiles. The header shrinks to one slim line only if the tiles would not fit under the full one.
@@ -493,12 +512,7 @@ end
 close.Activated:Connect(function()
 	setUpgradesOpen(false)
 end)
--- Esc closes the panel (Roblox may open its own menu on Esc as well).
-UserInputService.InputBegan:Connect(function(input)
-	if input.KeyCode == Enum.KeyCode.Escape and panelOpen then
-		setUpgradesOpen(false)
-	end
-end)
+-- U, the Upgrades button and the X close the panel. (Not Esc: Roblox opens its own menu on Esc.)
 upgrades.Button.Activated:Connect(toggleUpgrades)
 -- The results screen is a menu of its own: the Upgrades panel gets out of its way.
 remotes:WaitForChild("MatchResults").OnClientEvent:Connect(function()
@@ -806,24 +820,6 @@ local function chatBounds(scale: number): Rect?
 	return Rect.new(at / scale, (at + size) / scale)
 end
 
--- The move stick's touch zone (Roblox's TouchGui), in HUD points, or nil off touch screens.
-local function stickZone(scale: number): Rect?
-	local touchGui = player.PlayerGui:FindFirstChild("TouchGui")
-	local frame = touchGui and touchGui:FindFirstChild("TouchControlFrame")
-	if not frame or not touchGui.Enabled then
-		return nil
-	end
-	local zone: Rect? = nil
-	for _, name in { "DynamicThumbstickFrame", "ThumbstickFrame" } do
-		local item = frame:FindFirstChild(name)
-		if item and item:IsA("GuiObject") and item.Visible and item.AbsoluteSize.X > 0 then
-			local min, max = item.AbsolutePosition / scale, (item.AbsolutePosition + item.AbsoluteSize) / scale
-			zone = if zone then Rect.new(math.min(zone.Min.X, min.X), math.min(zone.Min.Y, min.Y), math.max(zone.Max.X, max.X), math.max(zone.Max.Y, max.Y)) else Rect.new(min, max)
-		end
-	end
-	return zone
-end
-
 local wasAffordable = false
 
 local function update()
@@ -894,14 +890,14 @@ local function update()
 		sizePanel()
 		refreshPanel()
 	end
-	-- Bottom left: Upgrades (and its Crumbs) then Lock. Phone: just right of the move stick's touch zone, with
+	-- Bottom left: Upgrades (and its Crumbs) then Lock. Phone: just right of the move stick's visible ring, with
 	-- Config.Hud.StickGap between. PC: in the corner with each key beside its button, clear of the chat window.
 	local view = gui.AbsoluteSize / scale
 	local bottomY = view.Y - H.Margin - H.HitArea
 	local startX = H.Margin
-	local zone = if touch then stickZone(scale) else nil
-	if zone then
-		startX = zone.Max.X + H.StickGap
+	local ring = if touch then stickRing(scale) else nil
+	if ring then
+		startX = ring.Max.X + H.StickGap -- just right of the visible ring; they sit on the stick zone and take their own taps
 	end
 	if chat and chat.Max.Y > bottomY and chat.Min.Y < view.Y then
 		startX = math.max(startX, chat.Max.X + H.Gap)

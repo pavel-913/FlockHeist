@@ -212,7 +212,7 @@ function UIStyle.iconView(props): (Frame, (string?) -> ())
 	glyph.Interactable = false
 	local outline = Instance.new("UIStroke")
 	outline.Color = UIStyle.Colors.Charcoal
-	outline.Thickness = 1.5
+	outline.Thickness = 2
 	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	outline.Parent = glyph
 	local function set(icon: string?)

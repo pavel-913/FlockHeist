@@ -646,6 +646,14 @@ local function carriedPart(): BasePart?
 end
 
 local function updateInteractTag(closed: string?, closedIcon: string?)
+	-- The results screen owns the screen: no world tag meanwhile.
+	local match = player.PlayerGui:FindFirstChild("FlockHeistMatch")
+	local results = match and match:FindFirstChild("Results")
+	if results and results.Visible then
+		tag.Enabled = false
+		reachGlow.Enabled = false
+		return
+	end
 	local prompt = shownPrompt
 	local part = prompt and prompt.Parent
 	local carrying = player:GetAttribute("Carrying") ~= nil
@@ -989,7 +997,7 @@ local function updateControls()
 
 	-- Stamina ring: hidden when full, red under 25%.
 	local fraction = math.clamp(bird.Stamina / staminaMax(), 0, 1)
-	staminaRing.Enabled = fraction < 0.999 and bird.Root ~= nil
+	staminaRing.Enabled = fraction < 0.999 and bird.Root ~= nil and not resultsUp
 	local lit = math.ceil(fraction * RING_DOTS)
 	local color = if fraction < 0.25 or isDizzy() then C.Red else C.Blue
 	for index, dot in ringDots do
