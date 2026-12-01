@@ -1,11 +1,17 @@
 ---
 tags: [log, decisions]
-updated: 2026-11-29
+updated: 2026-12-01
 ---
 
 # Decisions
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
+
+## 2026-12-01: The HUD uses the downloaded icon packs
+
+**Decision:** Pavel chose to use all four packs in `art/` for HUD icons. 20 icons were uploaded to his Roblox account (15 from Free Icon Pack v3.1 Basic, 2 from Zxgly Icons v3, 2 from 20Free_icons), and 6 images from the Ui Pack Version 6 By Zxgly are used by their existing asset ids. UIStyle.Icons names the pack of each.
+**Why:** Icons make the HUD readable at a glance (Drop shows the food, the minimap shows a house, a crown, a target), which the text-only part 1 could not.
+**Trade-off:** Only v3.1 Basic has a licence file (commercial use allowed, no reselling). The other three packs have no terms on file, so their icons are a risk until checked; the uploaded assets stay on the account. Replacing an icon is one id in UIStyle.
 
 ## 2026-11-30: Every match follows a fixed arc
 

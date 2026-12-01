@@ -68,43 +68,70 @@ gui.DisplayOrder = 5 -- above the HUD
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 UIStyle.attachScale(gui)
 
-local function bigLabel(name: string, size: UDim2, y: number, color: Color3): TextLabel
-	local label = Instance.new("TextLabel")
-	label.Name = name
-	label.Size = size
-	label.Position = UDim2.fromScale(0.5, y)
-	label.AnchorPoint = Vector2.new(0.5, 0.5)
-	label.BackgroundTransparency = 1
-	label.Font = UIStyle.Font
-	label.TextScaled = true
-	label.TextColor3 = color
-	label.TextStrokeTransparency = 0
-	label.TextStrokeColor3 = UIStyle.Colors.Charcoal
-	label.Visible = false
-	label.Parent = gui
-	return label
+local C = UIStyle.Colors
+local POP = TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
+-- A CanvasGroup so the whole thing fades together; a UIScale for the pop-in.
+local function plate(name: string, size: UDim2, y: number, radius: UDim): (CanvasGroup, UIScale)
+	local group = Instance.new("CanvasGroup")
+	group.Name = name
+	group.Size = size
+	group.Position = UDim2.fromScale(0.5, y)
+	group.AnchorPoint = Vector2.new(0.5, 0.5)
+	group.BackgroundColor3 = C.Yellow
+	group.Visible = false
+	group.Interactable = false
+	group.Parent = gui
+	local round = Instance.new("UICorner")
+	round.CornerRadius = radius
+	round.Parent = group
+	local outline = Instance.new("UIStroke")
+	outline.Color = C.Charcoal
+	outline.Thickness = UIStyle.Size.Outline
+	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	outline.Parent = group
+	local pop = Instance.new("UIScale")
+	pop.Parent = group
+	return group, pop
 end
 
--- In the free band between the top-left buttons and the action buttons; 380 wide fits the Galaxy A06.
-local banner = bigLabel("Banner", UDim2.fromOffset(380, 60), 0.55, UIStyle.Colors.Yellow)
-local countdown = bigLabel("Countdown", UDim2.fromOffset(200, 160), 0.45, Color3.new(1, 1, 1))
+-- Banner: a yellow plate with an icon, in the free band between the top-left buttons and the action
+-- buttons (380 wide fits the Galaxy A06). Not a button, so no lip. Long lines wrap to two.
+local banner, bannerPop = plate("Banner", UDim2.fromOffset(380, 60), 0.55, UDim.new(0, UIStyle.Size.ButtonCorner))
+local bannerIcon = UIStyle.icon({ Size = UDim2.fromOffset(44, 44), Position = UDim2.new(0, 8, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = banner })
+local bannerText = UIStyle.label({ Name = "Text", TextSize = UIStyle.TextSize.Heading, Size = UDim2.new(1, -64, 1, -8), Position = UDim2.fromOffset(58, 4), Parent = banner })
+bannerText.TextScaled = true
+bannerText.TextWrapped = true
+local fit = Instance.new("UITextSizeConstraint")
+fit.MinTextSize = UIStyle.TextSize.Body
+fit.MaxTextSize = UIStyle.TextSize.Heading
+fit.Parent = bannerText
+
+-- Countdown: a round badge with the seconds; it turns red for the last three.
+local countdown, countdownPop = plate("Countdown", UDim2.fromOffset(110, 110), 0.45, UDim.new(1, 0))
+local countdownText = UIStyle.label({ Name = "Text", TextSize = 64, Size = UDim2.fromScale(1, 1), Parent = countdown })
 
 local bannerToken = 0
-remotes:WaitForChild("Banner").OnClientEvent:Connect(function(text: string)
+remotes:WaitForChild("Banner").OnClientEvent:Connect(function(text: string, iconName: string?)
 	local tuning = Config.Timeline
 	bannerToken += 1
 	local token = bannerToken
-	banner.Text = text
-	banner.TextTransparency = 0
-	banner.TextStrokeTransparency = 0
+	local image = iconName and (UIStyle.Icons[iconName] or UIStyle.FoodIcons[iconName])
+	bannerIcon.Image = image or ""
+	bannerIcon.Visible = image ~= nil
+	bannerText.Size = if image then UDim2.new(1, -64, 1, -8) else UDim2.new(1, -16, 1, -8)
+	bannerText.Position = UDim2.fromOffset(if image then 58 else 8, 4)
+	bannerText.Text = text
+	banner.GroupTransparency = 0
 	banner.Visible = true
+	bannerPop.Scale = 0.6
+	TweenService:Create(bannerPop, POP, { Scale = 1 }):Play()
 	Sfx.play("Banner", SoundService)
 	task.delay(tuning.BannerSeconds, function()
 		if token ~= bannerToken then
 			return -- a newer banner took over
 		end
-		local fade = TweenInfo.new(tuning.BannerFadeSeconds)
-		TweenService:Create(banner, fade, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		TweenService:Create(banner, TweenInfo.new(tuning.BannerFadeSeconds), { GroupTransparency = 1 }):Play()
 		task.wait(tuning.BannerFadeSeconds)
 		if token == bannerToken then
 			banner.Visible = false
@@ -121,9 +148,13 @@ remotes:WaitForChild("Countdown").OnClientEvent:Connect(function(endsAt: number)
 		end
 		if left ~= shown then
 			shown = left
-			countdown.Text = tostring(left)
+			countdownText.Text = tostring(left)
+			local last = left <= 3
+			countdown.BackgroundColor3 = if last then C.Red else C.Yellow
+			countdownText.TextColor3 = if last then C.White else C.Charcoal
 			countdown.Visible = true
-			countdown.TextColor3 = if left <= 3 then Color3.fromRGB(255, 90, 80) else Color3.new(1, 1, 1)
+			countdownPop.Scale = 1.3 -- a pulse on every tick
+			TweenService:Create(countdownPop, POP, { Scale = 1 }):Play()
 			Sfx.play("Tick", SoundService)
 		end
 		task.wait(0.05)

@@ -5,9 +5,12 @@
 --   Top left     score chip: rank, Crumbs earned this match, income per second. Tap it for the top 5.
 --   Under it     Upgrades button (spendable Crumbs; yellow only when something is affordable) and the
 --                Lock button (Ready, Protected, Recharging, Off, red during a raid). U and L on PC.
+--                The Upgrades panel opens on the left half, so Flap and Dive stay usable.
 --   Under those  the event feed: 2 lines on a touch screen, 4 otherwise.
 --   Top centre   one toast at a time, danger > reward > hint. A hint's second line shows only the first
---                three times that hint appears.
+--                three times that hint appears. The red "<item> stolen! Tap to track <thief>" banner is a
+--                toast you can tap (spec 4.5). The first-minute guide's hint (GuideClient) shows when
+--                the slot is free.
 --   Top right    the timer chip under the minimap (MatchClient draws the minimap), and the Order Up chip.
 --
 -- The action buttons, stamina ring and grab/drop live in FlightClient, which owns those inputs.
@@ -129,8 +132,9 @@ for index = 1, 5 do
 	round(row, UDim.new(0, 8))
 	local name = UIStyle.label({ Name = "Name", Size = UDim2.new(1, -80, 1, 0), Position = UDim2.fromOffset(8, 0), TextSize = T.Label, Color = C.White, XAlign = Enum.TextXAlignment.Left, Parent = row })
 	local score = UIStyle.label({ Name = "Score", Size = UDim2.fromOffset(70, 28), Position = UDim2.new(1, -78, 0, 0), TextSize = T.Label, Color = C.White, XAlign = Enum.TextXAlignment.Right, Parent = row })
-	name.ZIndex, score.ZIndex = 6, 6
-	topRows[index] = { Frame = row, Name = name, Score = score }
+	local crown = UIStyle.icon({ Image = UIStyle.Icons.Crown, Size = UDim2.fromOffset(22, 22), Position = UDim2.new(1, -100, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = row, Visible = false })
+	name.ZIndex, score.ZIndex, crown.ZIndex = 6, 6, 6
+	topRows[index] = { Frame = row, Name = name, Score = score, Crown = crown }
 end
 local top5Token = 0
 scoreTap.Activated:Connect(function()
@@ -147,30 +151,46 @@ end)
 -- Upgrades and Lock --------------------------------------------------------
 
 local rowY = S.Margin + S.Row + S.Gap
-local upgrades = UIStyle.button({ Name = "Upgrades", Size = UDim2.fromOffset(112, S.Row), Position = UDim2.fromOffset(S.Margin, rowY), Text = "0", Sub = if touch then "Upgrades" else "Upgrades [U]", Parent = gui })
-local lock = UIStyle.button({ Name = "Lock", Size = UDim2.fromOffset(96, S.Row), Position = UDim2.fromOffset(S.Margin + 112 + S.Gap, rowY), Text = "Lock", Parent = gui })
+local upgrades = UIStyle.button({ Name = "Upgrades", Size = UDim2.fromOffset(112, S.Row), Position = UDim2.fromOffset(S.Margin, rowY), Text = "0", Sub = if touch then "Upgrades" else "Upgrades [U]", Icon = UIStyle.Icons.Coin, Parent = gui })
+local lock = UIStyle.button({ Name = "Lock", Size = UDim2.fromOffset(112, S.Row), Position = UDim2.fromOffset(S.Margin + 112 + S.Gap, rowY), Text = "Lock", Icon = UIStyle.Icons.Lock, Parent = gui })
 lock.Button.Activated:Connect(function()
 	remotes:WaitForChild("LockNest"):FireServer()
 end)
 
--- The Upgrades panel: one row per stat, a yellow buy button when affordable.
-local panel = UIStyle.panel({ Name = "UpgradePanel", Size = UDim2.fromOffset(400, 56 + 52 * #Config.Stats.Order), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = gui, Visible = false })
+-- The Upgrades panel: one row per stat (icon, name and level, effect, price). Price buttons are yellow
+-- when affordable, grey when not. It opens on the left half of the screen, so Flap and Dive stay usable.
+local PANEL_ROW = 52 -- keeps the panel inside a 280-point-tall phone screen
+local PANEL_WIDTH = 340 -- under half of a 705-point-wide phone screen
+local panel = UIStyle.panel({ Name = "UpgradePanel", Size = UDim2.fromOffset(PANEL_WIDTH, 56 + PANEL_ROW * #Config.Stats.Order), Position = UDim2.fromOffset(S.Margin, S.Margin), Parent = gui, Visible = false })
 panel.ZIndex = 10
-UIStyle.label({ Name = "Title", Text = "Upgrades", TextSize = T.Heading, Size = UDim2.new(1, -80, 0, 44), Position = UDim2.fromOffset(16, 8), XAlign = Enum.TextXAlignment.Left, Parent = panel })
-local close = UIStyle.button({ Name = "Close", Size = UDim2.fromOffset(S.MinTouch, S.MinTouch), Position = UDim2.new(1, -10, 0, 8), AnchorPoint = Vector2.new(1, 0), Text = "X", Color = "Cream", Parent = panel })
-close.Button.Activated:Connect(function()
+UIStyle.icon({ Image = UIStyle.Icons.Upgrade, Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(12, 10), Parent = panel })
+UIStyle.label({ Name = "Title", Text = "Upgrades", TextSize = T.Heading, Size = UDim2.new(1, -110, 0, 40), Position = UDim2.fromOffset(52, 6), XAlign = Enum.TextXAlignment.Left, Parent = panel })
+local close = Instance.new("ImageButton") -- the pack's round close button is its own lip and outline
+close.Name = "Close"
+close.Image = UIStyle.Icons.Close
+close.ScaleType = Enum.ScaleType.Fit
+close.BackgroundTransparency = 1
+close.Size = UDim2.fromOffset(S.MinTouch, S.MinTouch)
+close.Position = UDim2.new(1, -6, 0, 4)
+close.AnchorPoint = Vector2.new(1, 0)
+close.Parent = panel
+close.Activated:Connect(function()
 	panel.Visible = false
 end)
 local upgradeRows = {}
 for index, statName in Config.Stats.Order do
 	local def = Config.Stats[statName]
-	local y = 54 + 52 * (index - 1) -- 52-point rows keep the panel inside a 280-point-tall phone screen
-	local info = UIStyle.label({ Name = statName, Size = UDim2.new(1, -170, 0, 48), Position = UDim2.fromOffset(16, y), TextSize = T.Label, XAlign = Enum.TextXAlignment.Left, Wrapped = true, Parent = panel })
-	local buy = UIStyle.button({ Name = "Buy" .. statName, Size = UDim2.fromOffset(136, S.MinTouch + 4), Position = UDim2.new(1, -14, 0, y + 2), AnchorPoint = Vector2.new(1, 0), Text = "", Parent = panel })
+	local y = 50 + PANEL_ROW * (index - 1)
+	UIStyle.icon({ Name = statName .. "Icon", Image = UIStyle.StatIcons[statName], Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(10, y + 7), Parent = panel })
+	local name = UIStyle.label({ Name = statName, Size = UDim2.new(1, -184, 0, 22), Position = UDim2.fromOffset(52, y + 3), TextSize = T.Label, XAlign = Enum.TextXAlignment.Left, Parent = panel })
+	local effect = UIStyle.label({ Name = statName .. "Effect", Size = UDim2.new(1, -184, 0, 22), Position = UDim2.fromOffset(52, y + 25), TextSize = T.Body, XAlign = Enum.TextXAlignment.Left, Parent = panel })
+	effect.TextTruncate = Enum.TextTruncate.AtEnd
+	effect.TextColor3 = C.GreyLip
+	local buy = UIStyle.button({ Name = "Buy" .. statName, Size = UDim2.fromOffset(120, S.MinTouch + 4), Position = UDim2.new(1, -10, 0, y + 2), AnchorPoint = Vector2.new(1, 0), Text = "", Icon = UIStyle.Icons.Coin, Parent = panel })
 	buy.Button.Activated:Connect(function()
 		remotes:WaitForChild("BuyStat"):FireServer(statName)
 	end)
-	upgradeRows[statName] = { Info = info, Buy = buy, Def = def }
+	upgradeRows[statName] = { Name = name, Effect = effect, Buy = buy, Def = def }
 end
 
 local function level(statName: string): number
@@ -193,13 +213,16 @@ local function refreshPanel()
 	local crumbs = stat(player, "Crumbs")
 	for statName, row in upgradeRows do
 		local lv = level(statName)
-		row.Info.Text = string.format("%s  Lv %d\n%s", row.Def.Label, lv, row.Def.Effect)
+		row.Name.Text = string.format("%s  Lv %d", row.Def.Label, lv)
+		row.Effect.Text = row.Def.Effect
 		if lv >= row.Def.MaxLevel then
+			row.Buy:setIcon(UIStyle.Icons.Check)
 			row.Buy:setText("MAX")
 			row.Buy:setColor("Grey")
 		else
 			local cost = Config.statCost(statName, lv)
-			row.Buy:setText(commas(cost), "Crumbs")
+			row.Buy:setIcon(UIStyle.Icons.Coin)
+			row.Buy:setText(commas(cost))
 			row.Buy:setColor(if crumbs >= cost then "Yellow" else "Grey")
 		end
 	end
@@ -278,10 +301,12 @@ end)
 
 local rightTop = S.Margin + S.Minimap + 4
 local timerChip = UIStyle.chip({ Name = "Timer", Size = UDim2.fromOffset(S.Minimap, S.Timer), Position = UDim2.new(1, -S.Margin, 0, rightTop), AnchorPoint = Vector2.new(1, 0), Parent = gui })
-local timerLabel = UIStyle.label({ Name = "Text", TextSize = T.Number, Color = C.White, Outlined = true, Parent = timerChip })
+UIStyle.icon({ Image = UIStyle.Icons.Clock, Size = UDim2.fromOffset(20, 20), Position = UDim2.new(0, 4, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = timerChip })
+local timerLabel = UIStyle.label({ Name = "Text", TextSize = T.Number, Color = C.White, Outlined = true, Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(24, 0), Parent = timerChip })
 -- Order Up sits left of the timer on the same row, so the right column stays short enough for a
 -- 360-point phone (the Grab/Drop button is under it).
 local orderChip = UIStyle.chip({ Name = "Order", Size = UDim2.fromOffset(150, S.Timer), Position = UDim2.new(1, -(S.Margin + S.Minimap + 4), 0, rightTop), AnchorPoint = Vector2.new(1, 0), Parent = gui, Visible = false })
+local orderIcon = UIStyle.icon({ Size = UDim2.fromOffset(22, 22), Position = UDim2.new(0, 4, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = orderChip })
 local orderLabel = UIStyle.label({ Name = "Text", TextSize = T.Label, Color = C.Yellow, Parent = orderChip })
 
 -- Toasts -------------------------------------------------------------------
@@ -291,7 +316,7 @@ local PRIORITY = { Danger = 3, Reward = 2, Hint = 1 }
 -- shortcut: the server sends plain text, so the kind is guessed from words in it. Give Notify a kind
 -- argument at each call site if a toast ever lands in the wrong colour.
 local DANGER_WORDS = { "chasing", "swatted", "pecked you", "raided you", "being raided", "dropped", "lost your grip", "stolen", "stole", "too heavy", "locked their nest", "switched off your lock" }
-local REWARD_WORDS = { "banked", "snatched", "shutdown", "bounty", "revenge on", "on a roll", "is now level", "catch-up", "%+%d" }
+local REWARD_WORDS = { "got it", "revenge!", "banked", "snatched", "shutdown", "bounty", "revenge on", "on a roll", "is now level", "catch-up", "%+%d" }
 
 local function kindOf(text: string): string
 	local lower = string.lower(text)
@@ -308,11 +333,21 @@ local function kindOf(text: string): string
 	return "Hint"
 end
 
-local toastFrame, toastHeadline, toastSecond, setToastKind = UIStyle.toast({ Name = "Toast", Size = UDim2.fromOffset(340, 44), Position = UDim2.new(0.5, 0, 0, S.Margin), AnchorPoint = Vector2.new(0.5, 0), Parent = gui, Visible = false })
+local toastFrame, toastHeadline, toastSecond, setToastKind, toastIcon = UIStyle.toast({ Name = "Toast", Size = UDim2.fromOffset(340, 44), Position = UDim2.new(0.5, 0, 0, S.Margin), AnchorPoint = Vector2.new(0.5, 0), Parent = gui, Visible = false })
 toastHeadline.TextWrapped = true
+-- A toast with an Action (the "stolen" banner) can be tapped.
+local toastTap = Instance.new("TextButton")
+toastTap.Name = "Tap"
+toastTap.Text = ""
+toastTap.BackgroundTransparency = 1
+toastTap.Size = UDim2.fromScale(1, 1)
+toastTap.Visible = false
+toastTap.Parent = toastFrame
+local TOAST_WIDTH = 340
+local toastWidth = TOAST_WIDTH -- narrower while the Upgrades panel is open (update() places it)
 local hintSeen: { [string]: number } = {} -- [headline with the numbers taken out] = times shown
 local queue = {} -- waiting toasts, highest priority first
-local showing = nil -- { Kind, Headline, Second }
+local showing = nil -- { Kind, Headline, Second, Icon, Seconds, Action, Sticky }
 local showToken = 0
 
 local showNext -- defined below
@@ -329,7 +364,8 @@ local function display(item)
 	showing = item
 	showToken += 1
 	local token = showToken
-	setToastKind(item.Kind)
+	setToastKind(item.Kind, item.Icon)
+	toastTap.Visible = item.Action ~= nil
 	toastHeadline.Text = item.Headline
 	local second = item.Kind == "Hint" and item.Second or nil
 	if second then
@@ -341,13 +377,17 @@ local function display(item)
 	end
 	toastSecond.Text = second or ""
 	toastSecond.Visible = second ~= nil
-	toastFrame.Size = UDim2.fromOffset(340, if second then 62 else 44)
-	toastHeadline.Size = if second then UDim2.new(1, -16, 0, 30) else UDim2.new(1, -16, 1, 0)
-	toastHeadline.Position = UDim2.fromOffset(8, if second then 4 else 0)
-	toastSecond.Size = UDim2.new(1, -16, 0, 22)
-	toastSecond.Position = UDim2.fromOffset(8, 34)
+	local left = if toastIcon.Visible then UIStyle.toastInset else 8 -- text starts right of the icon
+	toastFrame.Size = UDim2.fromOffset(toastWidth, if second then 62 else 44)
+	toastHeadline.Size = if second then UDim2.new(1, -left - 8, 0, 30) else UDim2.new(1, -left - 8, 1, 0)
+	toastHeadline.Position = UDim2.fromOffset(left, if second then 4 else 0)
+	toastSecond.Size = UDim2.new(1, -left - 8, 0, 22)
+	toastSecond.Position = UDim2.fromOffset(left, 34)
 	toastFrame.Visible = true
-	task.delay(TOAST_SECONDS, function()
+	if item.Sticky then
+		return -- the guide's hint stays until its step is done or another toast takes the slot
+	end
+	task.delay(item.Seconds or TOAST_SECONDS, function()
 		if token == showToken then
 			showing = nil
 			toastFrame.Visible = false
@@ -376,21 +416,50 @@ local function enqueue(item)
 	end
 end
 
-local function toast(text: string)
-	local headline, second = string.match(text, "^(.-)\n(.*)$")
-	headline = headline or text
-	local item = { Kind = kindOf(headline), Headline = headline, Second = second }
+local function push(item)
 	if bannerUp() then
 		enqueue(item)
-	elseif not showing then
-		display(item)
+	elseif not showing or showing.Sticky then
+		display(item) -- the guide's hint gives way to anything; update() brings it back
 	elseif PRIORITY[item.Kind] > PRIORITY[showing.Kind] then
 		display(item) -- danger cuts in; what was showing is dropped
 	else
 		enqueue(item)
 	end
 end
+
+local function toast(text: string)
+	local headline, second = string.match(text, "^(.-)\n(.*)$")
+	headline = headline or text
+	push({ Kind = kindOf(headline), Headline = headline, Second = second })
+end
 remotes:WaitForChild("Notify").OnClientEvent:Connect(toast)
+
+-- Spec 4.5: one of your trophies was lifted off your nest. A red banner; tapping it starts tracking
+-- (FlightClient's pointer and highlight, MatchClient's minimap target read the part's TrackUntil).
+remotes:WaitForChild("TrophyTaken").OnClientEvent:Connect(function(part: BasePart, seconds: number, thief: Player?, itemName: string?)
+	local takenAt = os.clock()
+	push({
+		Kind = "Danger",
+		Headline = string.format("%s stolen! %s to track %s", itemName or "Trophy", if touch then "Tap" else "Click", if thief then thief.DisplayName else "the thief"),
+		Icon = UIStyle.FoodIcons[itemName or ""] or UIStyle.Icons.Target,
+		Seconds = Config.Raid.StolenBannerSeconds,
+		Action = function()
+			part:SetAttribute("TrackUntil", takenAt + seconds) -- a local attribute: only this client sees it
+		end,
+	})
+end)
+
+toastTap.Activated:Connect(function()
+	local item = showing
+	if item and item.Action then
+		item.Action()
+		showing = nil
+		showToken += 1
+		toastFrame.Visible = false
+		showNext()
+	end
+end)
 
 -- Update -------------------------------------------------------------------
 
@@ -406,6 +475,7 @@ local function update()
 	local income = player:GetAttribute("Income") or 0
 	incomeLabel.Text = string.format("+%s/s", if income < 10 then string.format("%.1f", income) else tostring(math.floor(income)))
 	incomePill.Size = UDim2.fromOffset(incomeLabel.TextBounds.X + 16, 26)
+	incomePill.BackgroundColor3 = if player:GetAttribute("GuideStep") == 4 then C.Yellow else C.Green -- spec 5.4
 	scoreChip.Size = UDim2.fromOffset(52 + scoreLabel.Size.X.Offset + 8 + incomePill.Size.X.Offset + 8, S.Row)
 
 	if top5.Visible then
@@ -416,7 +486,8 @@ local function update()
 			row.Frame.Visible = p ~= nil
 			if p then
 				local you = p == player
-				row.Name.Text = string.format("%d  %s%s", index, if you then "You" else p.DisplayName, if p.UserId == leaderId then "  \u{1F451}" else "")
+				row.Name.Text = string.format("%d  %s", index, if you then "You" else p.DisplayName)
+				row.Crown.Visible = p.UserId == leaderId
 				row.Score.Text = commas(stat(p, "Score"))
 				row.Frame.BackgroundTransparency = if you then 0 else 1
 				row.Name.TextColor3 = if you then C.Charcoal else C.White
@@ -438,6 +509,7 @@ local function update()
 	local lockedFor = (player:GetAttribute("LockedUntil") or 0) - now
 	local readyIn = (player:GetAttribute("LockReadyAt") or 0) - now
 	local key = if touch then nil else "[L]"
+	lock:setIcon(if lockedFor > 0 and not player:GetAttribute("LockOff") then UIStyle.Icons.Shield else UIStyle.Icons.Lock)
 	if os.clock() < raidUntil and lockedFor <= 0 and readyIn <= 0 and not player:GetAttribute("LockOff") then
 		lock:setColor("Red")
 		lock:setText("Lock!", "Raid!")
@@ -466,24 +538,52 @@ local function update()
 		timerLabel.Text = "--:--"
 	end
 
-	-- Toasts give way to a banner and come back after it.
+	-- While the Upgrades panel is open the toast moves into the gap between it and the minimap.
+	if panel.Visible then
+		local left = S.Margin + PANEL_WIDTH + S.Gap
+		local right = UIStyle.viewport().X - S.Margin - S.Minimap - S.Gap
+		toastWidth = math.min(TOAST_WIDTH, right - left)
+		toastFrame.Position = UDim2.fromOffset((left + right) / 2, S.Margin)
+	else
+		toastWidth = TOAST_WIDTH
+		toastFrame.Position = UDim2.new(0.5, 0, 0, S.Margin)
+	end
+	toastFrame.Size = UDim2.fromOffset(toastWidth, toastFrame.Size.Y.Offset)
+
+	-- Toasts give way to a banner and come back after it. The guide's hint (GuideClient sets GuideText)
+	-- shows whenever the slot is free, and goes when its step is done.
+	local guideText = player:GetAttribute("GuideText")
+	if showing and showing.Sticky and showing.Headline ~= guideText then
+		showing = nil
+		toastFrame.Visible = false
+	end
 	if bannerUp() then
 		if showing then
-			enqueue(showing)
+			if not showing.Sticky then
+				enqueue(showing)
+			end
 			showing = nil
 			showToken += 1 -- its timer no longer applies
 			toastFrame.Visible = false
 		end
 	elseif not showing and #queue > 0 then
 		showNext()
+	elseif not showing and guideText then
+		display({ Kind = "Hint", Headline = guideText, Icon = UIStyle.Icons.Bird, Sticky = true })
 	end
 
 	-- Order Up.
 	local orderName = sharedFolder:GetAttribute("OrderLoot")
 	local endsAt = sharedFolder:GetAttribute("OrderEndsAt")
 	if orderName and endsAt and now < endsAt then
-		orderLabel.Text = string.format("%s pays x%d", orderName, Config.Order.Multiplier)
-		orderChip.Size = UDim2.fromOffset(orderLabel.TextBounds.X + 20, S.Timer)
+		local foodIcon = UIStyle.FoodIcons[orderName]
+		orderIcon.Image = foodIcon or ""
+		orderIcon.Visible = foodIcon ~= nil
+		local left = if foodIcon then 28 else 10
+		orderLabel.Text = string.format("%s pays x%d", if foodIcon then "" else orderName, Config.Order.Multiplier):gsub("^ ", "")
+		orderLabel.Size = UDim2.new(1, -left - 8, 1, 0)
+		orderLabel.Position = UDim2.fromOffset(left, 0)
+		orderChip.Size = UDim2.fromOffset(left + orderLabel.TextBounds.X + 10, S.Timer)
 		orderChip.Visible = not toastFrame.Visible and not bannerUp() -- the 12-thing budget: steps aside for messages
 	else
 		orderChip.Visible = false
@@ -492,8 +592,7 @@ local function update()
 	-- The 12-thing budget (spec rule 6): the feed is the least urgent thing, so it steps aside while a
 	-- toast or a pointer (drawn by FlightClient) is showing.
 	local controls = player.PlayerGui:FindFirstChild("FlockHeistControls")
-	local pointing = controls ~= nil
-		and ((controls:FindFirstChild("RaidArrow") and controls.RaidArrow.Visible) or (controls:FindFirstChild("RecoveryArrow") and controls.RecoveryArrow.Visible))
+	local pointing = controls ~= nil and controls:GetAttribute("PointerShown") == true
 	feed.Visible = not toastFrame.Visible and not pointing
 end
 

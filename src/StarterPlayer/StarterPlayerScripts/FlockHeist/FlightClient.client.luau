@@ -14,6 +14,7 @@
 -- stamina; diving trades height for speed. The server only sees the resulting motion,
 -- because the client owns its own character.
 
+local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -102,17 +103,33 @@ gui.IgnoreGuiInset = false
 gui.DisplayOrder = 2 -- above Roblox's invisible move-stick touch area
 UIStyle.attachScale(gui)
 
--- Pointers sit on a ring around the bird, never in the corners: red at your raided nest, orange at your
--- stolen trophy (the spec's threat and tracking pointers). Rare spawns are on the minimap and in a banner.
--- One pointer at a time, the stolen trophy first: the phone budget allows one.
+-- Pointers sit on a ring around the bird, never in the corners. Each is a chip with an icon and a
+-- small arrow on its rim that turns toward the target:
+--   TrackArrow   the thief carrying your trophy, after you tap the "stolen" banner (spec 4.6)
+--   RaidArrow    your nest while it is being raided
+--   NestArrow    your nest while you carry something (spec 4.4 and the first-minute guide)
+--   FoodArrow    the nearest food you can lift, in the guide's first step
+-- One pointer at a time, in that order: the phone budget allows one. Rare spawns are on the minimap.
 local POINTER_RING = 120 -- layout points from the screen centre
-local function makeArrow(name: string, color: Color3)
+local function makeArrow(name: string, icon: string, color: Color3)
 	local chip = UIStyle.chip({ Name = name, Size = UDim2.fromOffset(S.MinTouch, S.MinTouch), AnchorPoint = Vector2.new(0.5, 0.5), Parent = gui, Visible = false })
-	local label = UIStyle.label({ Name = "Arrow", Text = "\u{25B6}", TextSize = UIStyle.TextSize.Heading, Color = color, Parent = chip })
-	return { Label = chip, Arrow = label, Target = nil :: Vector3?, Until = 0 }
+	UIStyle.icon({ Image = icon, Size = UDim2.fromOffset(30, 30), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = chip })
+	-- The arrow turns around the chip's centre: a holder the chip's size, rotated, with the arrow at its right edge.
+	local turn = Instance.new("Frame")
+	turn.Name = "Turn"
+	turn.BackgroundTransparency = 1
+	turn.Size = UDim2.fromScale(1, 1)
+	turn.Interactable = false
+	turn.Parent = chip
+	local label = UIStyle.label({ Name = "Arrow", Text = "\u{25B6}", TextSize = UIStyle.TextSize.Label, Color = color, Outlined = true, Size = UDim2.fromOffset(16, 16), Position = UDim2.new(1, 4, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Parent = turn })
+	label.Interactable = false
+	return { Label = chip, Arrow = turn, Target = nil :: Vector3?, Part = nil :: BasePart?, Until = 0 }
 end
-local raidArrow = makeArrow("RaidArrow", C.Red)
-local recoveryArrow = makeArrow("RecoveryArrow", C.Amber) -- follows a part, not a point
+local trackArrow = makeArrow("TrackArrow", UIStyle.Icons.Target, C.Red)
+local raidArrow = makeArrow("RaidArrow", UIStyle.Icons.Warning, C.Red)
+local nestArrow = makeArrow("NestArrow", UIStyle.Icons.House, C.Green)
+local foodArrow = makeArrow("FoodArrow", UIStyle.Icons.Pin, C.Yellow)
+local POINTERS = { trackArrow, raidArrow, nestArrow, foodArrow } -- priority order
 
 -- Stamina ring beside the bird: 12 dots, hidden when full, red under 25%.
 local RING_DOTS = 12
@@ -463,13 +480,121 @@ local function blockedReason(prompt: ProximityPrompt): string?
 	return nil
 end
 
+-- A rival's trophy resting on their nest, and that nest: nil for food, your own trophy, or a dropped one.
+local function restingTrophy(prompt: ProximityPrompt?): (BasePart?, BasePart?)
+	local part = prompt and prompt.Parent
+	local ownerId = part and part:IsA("BasePart") and part:GetAttribute("TrophyOwner")
+	if not ownerId or ownerId == player.UserId then
+		return nil, nil
+	end
+	for _, nest in CollectionService:GetTagged("FlockHeistNest") do
+		if nest:GetAttribute("OwnerId") == ownerId and (part.Position - nest.Position).Magnitude <= Config.Raid.NestRadius + 2 then
+			return part, nest
+		end
+	end
+	return nil, nil
+end
+
+-- Spec 4.2: a locked or shielded nest keeps its resting trophies, so Grab does not appear. NestService
+-- puts the end times on the nest part; a post-raid shield does not stop the bird taking revenge.
+local function nestClosed(prompt: ProximityPrompt?): (string?, string?)
+	local part, nest = restingTrophy(prompt)
+	if not nest then
+		return nil, nil
+	end
+	local now = Workspace:GetServerTimeNow()
+	local locked = (nest:GetAttribute("LockedUntil") or 0) - now
+	if locked > 0 then
+		return string.format("Locked for %ds", math.ceil(locked)), UIStyle.Icons.Lock
+	end
+	local shield = (nest:GetAttribute("JoinShieldUntil") or 0) - now
+	local ownerId = part:GetAttribute("TrophyOwner")
+	if (revengeUntil[ownerId] or 0) < os.clock() then
+		shield = math.max(shield, (nest:GetAttribute("RaidShieldUntil") or 0) - now)
+	end
+	if shield > 0 then
+		return string.format("Protected for %ds", math.ceil(shield)), UIStyle.Icons.Shield
+	end
+	return nil, nil
+end
+
+-- Spec 4.1 and 4.3: near a rival's trophy, a label with the owner, the trophy and its income, and a
+-- progress bar while you hold Grab. Drawn on your own client only.
+local raidLabel = Instance.new("BillboardGui")
+raidLabel.Name = "RaidLabel"
+raidLabel.Size = UDim2.fromOffset(210, 80)
+raidLabel.StudsOffset = Vector3.new(0, 4.5, 0)
+raidLabel.AlwaysOnTop = true
+raidLabel.Enabled = false
+raidLabel.Parent = player:WaitForChild("PlayerGui")
+local raidChip = UIStyle.chip({ Name = "Chip", Size = UDim2.fromScale(1, 1), Parent = raidLabel })
+UIStyle.icon({ Image = UIStyle.Icons.House, Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(8, 5), Parent = raidChip })
+local raidOwner = UIStyle.label({ Name = "Owner", TextSize = UIStyle.TextSize.Label, Color = C.White, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -44, 0, 24), Position = UDim2.fromOffset(36, 4), Parent = raidChip })
+local raidFood = UIStyle.icon({ Name = "FoodIcon", Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(8, 29), Parent = raidChip })
+local raidItem = UIStyle.label({ Name = "Item", TextSize = UIStyle.TextSize.Body, Color = C.White, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -44, 0, 24), Position = UDim2.fromOffset(36, 28), Parent = raidChip })
+raidOwner.TextTruncate = Enum.TextTruncate.AtEnd
+raidItem.RichText = true
+local raidStatus = UIStyle.label({ Name = "Status", TextSize = UIStyle.TextSize.Body, Color = C.Yellow, Size = UDim2.new(1, -16, 0, 20), Position = UDim2.fromOffset(8, 54), Parent = raidChip })
+local raidBar = Instance.new("Frame")
+raidBar.Name = "Bar"
+raidBar.Size = UDim2.new(1, -16, 0, 12)
+raidBar.Position = UDim2.fromOffset(8, 58)
+raidBar.BackgroundColor3 = C.Grey
+raidBar.BackgroundTransparency = 0.5 -- the track shows on the dark chip
+raidBar.BorderSizePixel = 0
+raidBar.Parent = raidChip
+local raidFill = Instance.new("Frame")
+raidFill.Name = "Fill"
+raidFill.Size = UDim2.fromScale(0, 1)
+raidFill.BackgroundColor3 = C.Yellow
+raidFill.BorderSizePixel = 0
+raidFill.Parent = raidBar
+for _, frame in { raidBar, raidFill } do
+	local roundCorner = Instance.new("UICorner")
+	roundCorner.CornerRadius = UDim.new(1, 0)
+	roundCorner.Parent = frame
+end
+
+local hiddenSign: BillboardGui? = nil -- the nest sign the label replaces while it shows (they would overlap)
+local function updateRaidLabel(closed: string?)
+	local part, nest = restingTrophy(shownPrompt)
+	local sign = if part and not player:GetAttribute("Carrying") then nest:FindFirstChild("Sign") else nil
+	if hiddenSign and hiddenSign ~= sign then
+		hiddenSign.Enabled = true
+		hiddenSign = nil
+	end
+	if sign then
+		sign.Enabled = false -- a local change: everyone else still sees it
+		hiddenSign = sign
+	end
+	if not part or player:GetAttribute("Carrying") then
+		raidLabel.Enabled = false
+		return
+	end
+	local owner = Players:GetPlayerByUserId(part:GetAttribute("TrophyOwner"))
+	raidLabel.Adornee = part
+	raidLabel.Enabled = true
+	raidOwner.Text = string.format("%s's nest", if owner then owner.DisplayName else "Someone")
+	local name = shownPrompt.ObjectText
+	raidFood.Image = UIStyle.FoodIcons[name] or UIStyle.Icons.Trophy
+	raidItem.Text = string.format('%s  <font color="#4FAE8E">+%.1f/s</font>', name, part:GetAttribute("Income") or 0)
+	local blocked = blockedReason(shownPrompt)
+	raidBar.Visible = closed == nil and blocked == nil
+	raidStatus.Visible = not raidBar.Visible
+	raidStatus.Text = closed or (if blocked then "Raided recently: " .. blocked else "")
+	raidStatus.TextColor3 = if closed then C.Yellow else C.Grey
+	local fraction = if holdStart then math.clamp((os.clock() - holdStart) / math.max(shownPrompt.HoldDuration, 0.01), 0, 1) else 0
+	raidFill.Size = UDim2.fromScale(fraction, 1)
+	raidFill.Visible = fraction > 0
+end
+
 local function grabPress()
 	if player:GetAttribute("Carrying") then
 		remotes:WaitForChild("Drop"):FireServer()
 		return
 	end
 	local prompt = shownPrompt
-	if not prompt or blockedReason(prompt) then
+	if not prompt or blockedReason(prompt) or nestClosed(prompt) then
 		return
 	end
 	if prompt.Parent and prompt.Parent:GetAttribute("TrophyOwner") == player.UserId then
@@ -588,13 +713,25 @@ local function updateControls()
 	end
 	local carried = player:GetAttribute("Carrying")
 	local prompt = shownPrompt
+	local closed = if carried then nil else nestClosed(prompt)
+	updateRaidLabel(closed)
 	if carried then
+		-- Drop shows the food's icon, so Grab and Drop never look alike (spec 3); the name if it has none.
+		local foodIcon = UIStyle.FoodIcons[carried]
 		grabButton.Button.Visible = true
 		grabButton:setColor("Cream")
-		grabButton:setText("Drop", if touch then tostring(carried) else "E  " .. tostring(carried))
+		grabButton:setIcon(foodIcon)
+		if foodIcon then
+			grabButton:setText("Drop", if touch then nil else "E")
+		else
+			grabButton:setText("Drop", if touch then tostring(carried) else "E  " .. tostring(carried))
+		end
 		holdFill.Size = UDim2.fromScale(0, 1)
+	elseif closed then
+		grabButton.Button.Visible = false -- a locked or shielded nest: no Grab, the label says why
 	elseif prompt and prompt.Parent then
 		grabButton.Button.Visible = true
+		grabButton:setIcon(nil)
 		local blocked = blockedReason(prompt)
 		local isCargo = prompt.Parent:GetAttribute("Weight") ~= nil
 		local verb = if isCargo then "Grab" else prompt.ActionText
@@ -664,19 +801,83 @@ remotes:WaitForChild("RaidAlert").OnClientEvent:Connect(function(nestPosition: V
 	raidArrow.Until = os.clock() + Config.Raid.AlertSeconds
 end)
 
--- Recovery window: one of your trophies left your nest. Highlight it and point at it wherever it goes.
+-- Recovery window: one of your trophies left your nest. HudClient shows the red "stolen" banner; tapping it
+-- sets a local TrackUntil attribute on the part (spec 4.5). From then on the part is highlighted and the
+-- tracking pointer follows it; MatchClient puts a target on the minimap.
+local stolen: { [BasePart]: boolean } = {}
 remotes:WaitForChild("TrophyTaken").OnClientEvent:Connect(function(part: BasePart, seconds: number)
-	local glow = Instance.new("Highlight")
-	glow.FillColor = Color3.fromRGB(255, 150, 40)
-	glow.OutlineColor = Color3.fromRGB(255, 220, 120)
-	glow.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop -- visible through buildings
-	glow.Parent = part
+	stolen[part] = true
 	task.delay(seconds, function()
-		glow:Destroy()
+		stolen[part] = nil
 	end)
-	recoveryArrow.Part = part
-	recoveryArrow.Until = os.clock() + seconds
 end)
+
+local function updateTracking()
+	local now = os.clock()
+	trackArrow.Part = nil
+	for part in stolen do
+		local untilTime = part:GetAttribute("TrackUntil")
+		local tracking = part.Parent ~= nil and untilTime ~= nil and untilTime > now
+		local glow = part:FindFirstChild("TrackGlow")
+		if tracking and not glow then
+			glow = Instance.new("Highlight")
+			glow.Name = "TrackGlow"
+			glow.FillColor = Color3.fromRGB(255, 150, 40)
+			glow.OutlineColor = Color3.fromRGB(255, 220, 120)
+			glow.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop -- visible through buildings
+			glow.Parent = part
+		elseif glow and not tracking then
+			glow:Destroy()
+		end
+		if tracking then
+			trackArrow.Part = part
+			trackArrow.Until = untilTime
+		end
+	end
+end
+
+-- Your own nest, while you carry something and are not already there.
+local function updateNestPointer()
+	nestArrow.Target = nil
+	if not player:GetAttribute("Carrying") then
+		return
+	end
+	for _, nest in CollectionService:GetTagged("FlockHeistNest") do
+		if nest:GetAttribute("OwnerId") == player.UserId then
+			local root = bird.Root
+			if root and (root.Position - nest.Position).Magnitude > Config.Raid.NestRadius * 2 then
+				nestArrow.Target = nest.Position
+				nestArrow.Until = math.huge
+			end
+		end
+	end
+end
+
+-- The guide's first step: the nearest food this bird can lift on its own.
+local function updateFoodPointer()
+	foodArrow.Target = nil
+	local root = bird.Root
+	local world = Workspace:FindFirstChild("FlockHeist")
+	local loot = world and world:FindFirstChild("Loot")
+	if player:GetAttribute("GuideStep") ~= 1 or not root or not loot or player:GetAttribute("Carrying") then
+		return
+	end
+	local lift = player:GetAttribute("Lift") or Config.Lift.Base
+	local best, bestDistance = nil, math.huge
+	for _, part in loot:GetChildren() do
+		local weight = part:GetAttribute("Weight")
+		if part:IsA("BasePart") and weight and weight <= lift and part.Transparency < 1 and not part:GetAttribute("TrophyOwner") then
+			local distance = (part.Position - root.Position).Magnitude
+			if distance < bestDistance then
+				best, bestDistance = part, distance
+			end
+		end
+	end
+	if best then
+		foodArrow.Target = best.Position
+		foodArrow.Until = math.huge
+	end
+end
 
 -- Revenge mark: a red marker over the bird who raided you. It is made here, on your own client,
 -- so only you see it.
@@ -737,7 +938,7 @@ local function updateArrow(arrow)
 	local scale = UIStyle.scaleFor(viewport)
 	local middle = (centre - inset) / scale
 	-- An ellipse that fits the screen: below the toast row, clear of the side columns.
-	local rx = math.min(POINTER_RING * 1.4, middle.X - 250) -- 250: clear of the Lock button and the right-hand buttons
+	local rx = math.min(POINTER_RING * 1.4, middle.X - 266) -- 266: clear of the Lock button (right edge 240) and the right-hand buttons
 	local ry = math.min(POINTER_RING, middle.Y - 76)
 	local unit = direction.Unit
 	local at = middle + Vector2.new(unit.X * rx, unit.Y * ry)
@@ -776,9 +977,17 @@ RunService.PreSimulation:Connect(step)
 RunService.RenderStepped:Connect(function()
 	updateControls()
 	updateFeel()
-	updateArrow(recoveryArrow)
-	updateArrow(raidArrow)
-	if recoveryArrow.Label.Visible then
-		raidArrow.Label.Visible = false -- one pointer at a time
+	updateTracking()
+	updateNestPointer()
+	updateFoodPointer()
+	local shown = false
+	for _, arrow in POINTERS do
+		if shown then
+			arrow.Label.Visible = false -- one pointer at a time, highest priority first
+		else
+			updateArrow(arrow)
+			shown = arrow.Label.Visible
+		end
 	end
+	gui:SetAttribute("PointerShown", shown) -- HudClient hides the feed while a pointer shows
 end)

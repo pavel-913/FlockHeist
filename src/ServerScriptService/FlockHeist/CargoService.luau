@@ -39,7 +39,7 @@ end
 local canTakeTrophy = function(_raider: Player, _owner: Player): (boolean, string?)
 	return true, nil
 end
-local onTrophyTaken = function(_owner: Player, _part: BasePart) end
+local onTrophyTaken = function(_owner: Player, _part: BasePart, _thief: Player, _itemName: string) end
 
 local COLOR_IDLE = Color3.new(1, 1, 1)
 local COLOR_READY = Color3.fromRGB(120, 235, 130)
@@ -48,6 +48,12 @@ local COLOR_HEAVY = Color3.fromRGB(255, 120, 110)
 -- x1 for normal loot; Golden and Rainbow multiply the payout and the trophy income.
 local function rarityMultiplier(cargo): number
 	return if cargo.Rarity then Config.Rare.Kinds[cargo.Rarity].Multiplier else 1
+end
+
+-- A trophy's Crumbs per second on its nest, as NestService pays it, for the raider's label on the client.
+local function setTrophyIncome(cargo)
+	local trophy = cargo.Trophy
+	cargo.Part:SetAttribute("Income", if trophy then cargo.Def.Income * rarityMultiplier(cargo) * Config.Raid.IncomeUnit * trophy.Nest.Multiplier else nil)
 end
 
 -- The rare look: its colour, a glow and a tall beam of light straight up.
@@ -374,7 +380,9 @@ local function tryGrab(cargo, player: Player)
 		end
 		if resting and player ~= trophy.Owner then
 			Nests.onRaidStarted(trophy.Nest, player)
-			onTrophyTaken(trophy.Owner, cargo.Part) -- recovery window: the owner can follow it
+			onTrophyTaken(trophy.Owner, cargo.Part, player, cargo.Def.Name) -- the owner's "stolen" banner and tracking
+			-- Spec 4.4 and 4.7: the thief's toast (FlightClient points home while you carry).
+			notify(player, if Nests.hasRevenge(player, trophy.Owner) then "Revenge! Fly it home" else "Got it! Fly it home")
 		end
 		if resting then
 			cargo.AwayFromNest = false -- lifted off its nest; it only counts as returned once it has left
@@ -515,6 +523,7 @@ function createCargo(entry, folder: Instance)
 
 	CargoQuirks.reset(cargo)
 	updateLabel(cargo)
+	setTrophyIncome(cargo)
 	table.insert(cargos, cargo)
 	return cargo
 end
@@ -825,6 +834,7 @@ function CargoService.moveNestTrophies(fromNest, toNest)
 			local slot, home = Nests.claimSlot(toNest, cargo.Part.Size)
 			cargo.Trophy = { Nest = toNest, Slot = slot, Owner = trophy.Owner }
 			cargo.Home = home
+			setTrophyIncome(cargo) -- the new spot has its own multiplier
 			if resting then
 				cargo.Part.CFrame = home
 			end

@@ -9,7 +9,8 @@
 --   Lock      the owner's Lock button seals the nest (Config.Lock), even loose trophies, then recharges.
 --   Revenge   whoever raids your nest is marked for you (Config.Revenge): stealing back from them
 --             pays a bonus and ignores their post-raid shield.
---   Alert     the owner gets a toast and an arrow when someone lifts a trophy off their nest.
+--   Alert     the owner's Lock turns red and a pointer shows their nest when someone lifts a trophy off it
+--             (the red "stolen" banner comes from CargoService's TrophyTaken).
 --   Defend    the owner pecks raiders (CombatService) with a longer reach near their nest.
 --
 -- Trophies themselves are cargo records owned by CargoService; this module only keeps
@@ -24,6 +25,7 @@ local Workspace = game:GetService("Workspace")
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
+local UIStyle = require(sharedFolder:WaitForChild("UIStyle")) -- the nest signs use the HUD look
 
 local NestService = {}
 
@@ -78,31 +80,42 @@ local function addCrumbs(player: Player, amount: number)
 	end
 end
 
+-- Server time (rounded, so the attribute only replicates when it really changes) for an os.clock() time.
+local function serverTime(clockTime: number, now: number): number?
+	if clockTime <= now then
+		return nil
+	end
+	return math.round((Workspace:GetServerTimeNow() + clockTime - now) * 10) / 10
+end
+
 local function updateSign(nest, now: number)
+	local sign = nest.Sign
+	-- The client's raid label reads these to say "Locked for 12s" and hide Grab (spec 4.2).
+	nest.Part:SetAttribute("LockedUntil", serverTime(nest.LockedUntil, now))
+	nest.Part:SetAttribute("JoinShieldUntil", serverTime(nest.ProtectedUntil, now))
+	nest.Part:SetAttribute("RaidShieldUntil", serverTime(nest.RaidShieldUntil, now))
 	if not nest.Owner then
-		nest.Sign.Text = string.format("%s\nFree nest spot\nx%.3g income", nest.Name, nest.Multiplier)
-		nest.Sign.TextColor3 = Color3.fromRGB(200, 200, 200)
+		sign.Title.Text = nest.Name
+		sign.Title.TextColor3 = UIStyle.Colors.Grey
+		sign.Line.Text = string.format("Free nest spot, x%.3g income", nest.Multiplier)
+		sign.Status.Visible = false
+		nest.Bubble.Transparency = 1
 		return
 	end
-	local text = string.format(
-		"%s: %s's nest\nNest Value %.1f Crumbs/s (x%.3g)",
-		nest.Name,
-		nest.Owner.DisplayName,
-		valueOf(nest),
-		nest.Multiplier
-	)
+	sign.Title.Text = string.format("%s's nest", nest.Owner.DisplayName)
+	sign.Title.TextColor3 = UIStyle.Colors.White
+	sign.Line.Text = string.format("+%.1f Crumbs/s  (%s x%.3g)", valueOf(nest), nest.Name, nest.Multiplier)
 	local shield = protectedFor(nest, now)
 	local locked = math.max(0, nest.LockedUntil - now)
+	sign.Status.Visible = locked > 0 or shield > 0
 	if locked > 0 then
-		text ..= string.format("\nLOCKED %ds", math.ceil(locked))
+		sign.Status.Text = string.format("Locked for %ds", math.ceil(locked))
+		sign.Status.TextColor3 = UIStyle.Colors.Yellow
 	elseif shield > 0 then
-		text ..= string.format("\nSHIELD %ds", math.ceil(shield))
+		sign.Status.Text = string.format("Protected for %ds", math.ceil(shield))
+		sign.Status.TextColor3 = UIStyle.Colors.Blue
 	end
-	nest.Sign.Text = text
-	nest.Sign.TextColor3 = if locked > 0
-		then Color3.fromRGB(255, 200, 90)
-		elseif shield > 0 then Color3.fromRGB(140, 210, 255)
-		else Color3.new(1, 1, 1)
+	sign.Icon.Image = if locked > 0 then UIStyle.Icons.Lock elseif shield > 0 then UIStyle.Icons.Shield else UIStyle.Icons.House
 	nest.Bubble.Transparency = if locked > 0 then 0.7 else 1
 end
 
@@ -137,20 +150,21 @@ local function createNest(spot, index: number, folder: Instance)
 	CollectionService:AddTag(part, "FlockHeistNest")
 	part.Parent = folder
 
+	-- The sign: a UIStyle chip with the owner (or the free spot), the income, and the lock or shield.
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Sign"
-	gui.Size = UDim2.fromOffset(240, 90)
+	gui.Size = UDim2.fromOffset(230, 78)
 	gui.StudsOffset = Vector3.new(0, 7, 0)
 	gui.MaxDistance = 200
 	gui.Parent = part
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.3
-	label.Parent = gui
+	local chip = UIStyle.chip({ Name = "Chip", Size = UDim2.fromScale(1, 1), Parent = gui })
+	local sign = {
+		Icon = UIStyle.icon({ Image = UIStyle.Icons.House, Size = UDim2.fromOffset(26, 26), Position = UDim2.fromOffset(8, 6), Parent = chip }),
+		Title = UIStyle.label({ Name = "Title", TextSize = UIStyle.TextSize.Label, Color = UIStyle.Colors.White, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -48, 0, 26), Position = UDim2.fromOffset(40, 6), Parent = chip }),
+		Line = UIStyle.label({ Name = "Line", TextSize = UIStyle.TextSize.Body, Color = UIStyle.Colors.Green, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -16, 0, 20), Position = UDim2.fromOffset(8, 34), Parent = chip }),
+		Status = UIStyle.label({ Name = "Status", TextSize = UIStyle.TextSize.Body, Color = UIStyle.Colors.Yellow, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -16, 0, 20), Position = UDim2.fromOffset(8, 54), Parent = chip, Visible = false }),
+	}
+	sign.Title.TextTruncate = Enum.TextTruncate.AtEnd
 
 	-- The lock's shield bubble: invisible until the nest is locked.
 	local bubble = Instance.new("Part")
@@ -181,7 +195,7 @@ local function createNest(spot, index: number, folder: Instance)
 		Name = spot.Name,
 		Multiplier = multiplier,
 		Part = part,
-		Sign = label,
+		Sign = sign,
 		MovePrompt = prompt,
 		Bubble = bubble,
 		Top = top + Vector3.new(0, NEST_SIZE.Y, 0),
@@ -432,8 +446,7 @@ function NestService.onRaidStarted(nest, thief: Player)
 		return
 	end
 	nest.LastAlert = now
-	api.Notify(owner, "Your nest is being raided!")
-	api.RaidAlert(owner, nest.Top)
+	api.RaidAlert(owner, nest.Top) -- the red "stolen" banner comes from the TrophyTaken remote (CargoService)
 end
 
 -- A trophy from this nest was banked in someone else's nest: shield it for a while.

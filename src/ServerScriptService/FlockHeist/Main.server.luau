@@ -79,7 +79,7 @@ buyStatRemote.Name = "BuyStat" -- client -> server: buy one level of this stat (
 buyStatRemote.Parent = remotes
 
 local trophyTakenRemote = Instance.new("RemoteEvent")
-trophyTakenRemote.Name = "TrophyTaken" -- server -> owner: this trophy left your nest; highlight and point at it for this many seconds
+trophyTakenRemote.Name = "TrophyTaken" -- server -> owner: this trophy left your nest (seconds, thief, item name): the red banner; tapping it tracks the trophy
 trophyTakenRemote.Parent = remotes
 
 local matchResultsRemote = Instance.new("RemoteEvent")
@@ -154,11 +154,12 @@ local function feed(text: string)
 	feedRemote:FireAllClients(text)
 end
 
--- An event line for the feed; `big` events also get a centre-screen banner with a sound.
-local function announce(text: string, big: boolean?)
+-- An event line for the feed; `big` events also get a centre-screen banner with a sound. `big` may be
+-- the name of a UIStyle.Icons icon for the banner.
+local function announce(text: string, big: (boolean | string)?)
 	feed(text)
 	if big then
-		bannerRemote:FireAllClients(text)
+		bannerRemote:FireAllClients(text, if type(big) == "string" then big else nil)
 	end
 end
 
@@ -192,8 +193,8 @@ CargoService.init({
 	PayoutMultiplier = OrderService.claim,
 	GripHolds = StatService.gripHolds,
 	CanTakeTrophy = RaidFairness.check,
-	OnTrophyTaken = function(owner: Player, part: BasePart)
-		trophyTakenRemote:FireClient(owner, part, Config.Raid.RecoverySeconds)
+	OnTrophyTaken = function(owner: Player, part: BasePart, thief: Player, itemName: string)
+		trophyTakenRemote:FireClient(owner, part, Config.Raid.RecoverySeconds, thief, itemName)
 	end,
 	Jolt = function(player: Player, push: Vector3)
 		joltRemote:FireClient(player, push)
@@ -310,6 +311,9 @@ MatchService.init({
 	OnMatchEnd = function()
 		MatchTimeline.stop() -- ends running events, cancels waiting ones
 		CargoService.removeRares()
+		for _, player in Players:GetPlayers() do
+			DataService.finishGuide(player) -- the first-minute guide shows in a player's first match only
+		end
 	end,
 	ResetStats = function(player: Player)
 		StatService.setLevels(player, {})

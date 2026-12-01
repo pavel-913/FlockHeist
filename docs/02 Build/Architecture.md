@@ -33,11 +33,12 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | PestControl | ServerScriptService.FlockHeist.PestControl | ModuleScript | Match experiment: the 6:00 van and exterminator at the leader's nest: lock off, flings trophies, peckable stun |
 | RaidFairness | ServerScriptService.FlockHeist.RaidFairness | ModuleScript | Raid/match experiment: repeat-raid lock (90 s, cleared each match, revenge exception) and insurance. Raid Rating was removed |
 | ProfileStore | ServerStorage.ProfileStore | ModuleScript | Third-party saving library, see "How saving works". Do not edit |
-| FlightClient | StarterPlayer.StarterPlayerScripts.FlockHeist.FlightClient | LocalScript | Flight (with Speed and Stamina levels), input (R: peck wind-up lean and dash), the action buttons (Flap, Dive, Squawk, Peck, Grab/Drop with the trophy hold bar), the stamina ring, the raid and recovery pointers, swat knockback, dive FOV, wind |
-| HudClient | StarterPlayer.StarterPlayerScripts.FlockHeist.HudClient | LocalScript | The HUD: score chip and top 5, Upgrades button and panel, Lock button, timer, Order Up chip, toasts, event feed; landscape lock and PC chat position |
-| MatchClient | StarterPlayer.StarterPlayerScripts.FlockHeist.MatchClient | LocalScript | Match experiment: podium and results screens, rotating minimap |
+| FlightClient | StarterPlayer.StarterPlayerScripts.FlockHeist.FlightClient | LocalScript | Flight (with Speed and Stamina levels), input (R: peck wind-up lean and dash), the action buttons (Flap, Dive, Squawk, Peck, Grab/Drop with the trophy hold bar and the food icon), the raid label on a rival's trophy, the stamina ring, the tracking, raid, nest and food pointers, swat knockback, dive FOV, wind |
+| HudClient | StarterPlayer.StarterPlayerScripts.FlockHeist.HudClient | LocalScript | The HUD: score chip and top 5, Upgrades button and panel (left half), Lock button, timer, Order Up chip, toasts (with the tappable red "stolen" banner and the guide's hint), event feed; landscape lock and PC chat position |
+| GuideClient | StarterPlayer.StarterPlayerScripts.FlockHeist.GuideClient | LocalScript | Match experiment: the first-minute guide (spec section 5) in a player's first match: five action-triggered steps and the dashed ring |
+| MatchClient | StarterPlayer.StarterPlayerScripts.FlockHeist.MatchClient | LocalScript | Match experiment: podium and results screens (medals, awards), rotating minimap with icon blips and the tracked trophy |
 | PigeonClient | StarterPlayer.StarterPlayerScripts.FlockHeist.PigeonClient | LocalScript | Match experiment: draws every bird's recruited pigeons in a V (max 8, then a count) and flies scattered ones away |
-| HypeClient | StarterPlayer.StarterPlayerScripts.FlockHeist.HypeClient | LocalScript | Match experiment: rain around the camera, event banners with a fanfare, the final countdown with ticks, the crown ding |
+| HypeClient | StarterPlayer.StarterPlayerScripts.FlockHeist.HypeClient | LocalScript | Match experiment: rain around the camera, event banners (yellow plate with an icon) with a fanfare, the final countdown badge with ticks, the crown ding |
 
 Source files live in `src/` with the same folder layout. Rojo syncs `src/` into Studio through `default.project.json`.
 
@@ -113,6 +114,10 @@ flowchart LR
   DS -- "peak Nest Value" --> RF
   RF -- "RaidCooldown_* (player attributes)" --> FC
   M -- "TrophyTaken (RemoteEvent)" --> FC
+  M -- "TrophyTaken (RemoteEvent)" --> HUD
+  DS -- "Guide (player attribute)" --> GC[GuideClient]
+  GC -- "GuideStep, GuideText (local player attributes)" --> HUD
+  GC -- "GuideStep" --> FC
   M --> CS
   M --> HS
   GB --> M
@@ -139,9 +144,13 @@ flowchart LR
 | RemoteEvent | Jolt | Server to client | Fizzing soda: add this sideways push to the bird |
 | RemoteEvent | Peck | Client to server | Match experiment: peck (R, gamepad R1 or the Peck button). The server checks cooldown and dizziness, times the wind-up and dash, and judges the hit |
 | RemoteEvent | Feed | Server to every client | Match experiment: one line for the event feed (raids, peck snatches, rare banks, crown changes, rolls and shutdowns) |
-| RemoteEvent | Banner | Server to every client | Match experiment: a big centre-screen banner for a match event (HypeClient plays the fanfare) |
+| RemoteEvent | Banner | Server to every client | Match experiment: a big centre-screen banner for a match event (text, optional icon name from UIStyle.Icons or FoodIcons); HypeClient plays the fanfare |
 | RemoteEvent | Countdown | Server to every client | Match experiment: the final countdown runs until this server time |
 | Folder attribute | Weather | Server sets | Match experiment: "Rain" during the Rainstorm, otherwise unset |
+| Part attribute | LockedUntil, JoinShieldUntil, RaidShieldUntil (nests) | Server sets | Server times the nest's lock and shields end (nil when over), for the raid label's "Locked for Ns" |
+| Part attribute | Income (trophies) | Server sets | The trophy's Crumbs per second on its nest, for the raid label |
+| Player attribute | Guide | Server sets | True until the end of the player's first match (profile GuideDone): GuideClient runs the first-minute guide |
+| Local attributes | GuideStep, GuideText (player); TrackUntil (trophy part); PointerShown (FlockHeistControls) | Client sets, never replicated | How the client scripts talk to each other |
 | Player attribute | Income | Server sets | Match experiment: this player's nest income per second (NestService), for the score chip |
 | Player attribute | LockOff | Server sets | Match experiment: true while this player's lock is off (Pest Control or Golden Hour); the Lock button shows grey "Off" |
 | Player attribute | PeckReadyAt, OnRoll | Server sets | Match experiment: server time the next peck is allowed; true while the bird is on a roll |
@@ -151,7 +160,7 @@ flowchart LR
 | RemoteEvent | BuyStat | Client to server | Raid experiment: buy one level of this stat (Upgrades panel). The server checks the name, cap and Crumbs |
 | Player attribute | LiftLevel, SpeedLevel, StaminaLevel, GripLevel | Server sets | Raid experiment: stat levels, 1 to the cap in Config.Stats. The client applies Speed and Stamina to flight |
 | Player attribute | DataLoaded | Server sets | Raid experiment: true once the save has loaded. Purchases wait for it |
-| RemoteEvent | TrophyTaken | Server to the owner | Raid experiment: this trophy part left your nest; highlight it and point the orange arrow at it for this many seconds |
+| RemoteEvent | TrophyTaken | Server to the owner | This trophy part left your nest: (part, seconds, thief, item name). HudClient shows the red "<item> stolen! Tap to track <thief>" banner; a tap sets a local TrackUntil attribute on the part, and FlightClient (pointer, highlight) and MatchClient (minimap target) follow it |
 | Player attribute | RaidCooldown_<UserId> | Server sets | Raid experiment: server time until you may raid that player again (`n` before a negative test UserId; see Config.raidCooldownAttribute) |
 | Part attribute | TrophyOwner | Server sets | Raid experiment: UserId of the trophy's owner, so the client can label its prompt |
 | Player attribute | LockedUntil, LockReadyAt | Server sets | Raid experiment: server time the lock ends and the button is ready again |
@@ -273,15 +282,21 @@ One anchored part with welded wings, moved by the server. It circles at 75 studs
 
 ## How the HUD works (experiment/match branch)
 
-Built from code to [[UI Design Spec]] with UIStyle; no image assets. Three ScreenGuis share one layout: FlockHeistHud (HudClient), FlockHeistControls (FlightClient) and FlockHeistMatch (MatchClient), all DisplayOrder 2; FlockHeistHype (HypeClient) sits above at 5.
+Built to [[UI Design Spec]] with UIStyle: frames, corners and outlines from code, plus icons from the packs in `art/` (UIStyle.Icons, FoodIcons, StatIcons; each entry names its pack). Four ScreenGuis share one layout: FlockHeistHud (HudClient), FlockHeistControls (FlightClient) and FlockHeistMatch (MatchClient) at DisplayOrder 2, FlockHeistGuide (GuideClient, the dashed ring) at 3; FlockHeistHype (HypeClient) sits above at 5.
 
-- **Layout:** phone first, landscape only (HudClient sets `LandscapeSensor`). Top left: score chip (rank, score, income), then Upgrades and Lock, then the feed. Top right: minimap, timer under it, Order Up chip left of the timer. Bottom right: Flap (80), Dive, Squawk above Dive, Peck left of Dive, and Grab/Drop above Flap in one fixed spot. Bottom left stays empty for the move stick. Roblox's jump button is hidden (`JumpHeight` 0); Space still flies.
+- **Layout:** phone first, landscape only (HudClient sets `LandscapeSensor`). Top left: score chip (rank, score, income), then Upgrades (coin icon) and Lock (lock icon, a shield while protected), then the feed. Top right: minimap, timer under it (stopwatch icon), Order Up chip left of the timer (the food's icon when it has one). Bottom right: Flap (80), Dive, Squawk above Dive, Peck left of Dive, and Grab/Drop above Flap in one fixed spot. Bottom left stays empty for the move stick. Roblox's jump button is hidden (`JumpHeight` 0); Space still flies.
 - **PC:** the same layout, scaled by `UIStyle.attachScale` (UIScale = min(height / 560, width / 1000), clamped 1 to 1.6). Buttons show their key on a second line. Chat moves to bottom left. E is the one grab/drop key.
 - **Phone detection:** `UIStyle.isTouch()` reads `UserInputService.PreferredInput`, because the Studio simulator also reports a keyboard.
-- **Grabbing:** FlightClient switches every ProximityPrompt to the Custom style with unused keys (F15, ButtonL3; not Unknown, which matches every tap), so only the Grab button and E grab. Food has HoldDuration 0. Another player's trophy has `Config.Cargo.TrophyHoldSeconds` (0.6 s, set by CargoService); the Grab button shows "Hold" and fills while held. The hold follows the touch itself, so lifting the finger off the button also ends it. Your own trophy is instant.
-- **Toasts:** one at a time, top centre. Danger beats reward beats hint; a higher one cuts in, others queue (max 3). The kind is guessed from keywords in the text. A message's second line (after "\n") shows only the first 3 times for each hint. Toasts wait while a banner or the final countdown shows.
-- **The 12-thing budget:** the feed hides while a toast or pointer shows; the Order Up chip hides while a toast or banner shows; only one pointer (raid, then recovery) at a time; the stamina ring hides when full. Busiest measured: 12 on PC, iPhone 17 Pro and Galaxy A06.
-- **Banners:** 380 x 60 at 55% height, in the band between the top-left buttons and the action buttons (fits the Galaxy A06).
+- **Upgrades panel:** 340 wide on the left half (top left, over the score chip and Lock), so Flap and Dive stay usable. A row per stat: icon, name and level, effect, and a price button with a coin (yellow when affordable, grey when not, a check at MAX). While it is open the toast moves into the gap between the panel and the minimap.
+- **Grabbing:** FlightClient switches every ProximityPrompt to the Custom style with unused keys (F15, ButtonL3; not Unknown, which matches every tap), so only the Grab button and E grab. Food has HoldDuration 0. Another player's trophy has `Config.Cargo.TrophyHoldSeconds` (0.6 s, set by CargoService); the Grab button shows "Hold" and fills while held. The hold follows the touch itself, so lifting the finger off the button also ends it. Your own trophy is instant. Drop shows the carried food's icon, or its name when it has none.
+- **Raiding (spec 4):** near a rival's resting trophy FlightClient draws a raid label (a BillboardGui on your own client, AlwaysOnTop) with the owner, the trophy's icon, name and income (its `Income` attribute) and a hold bar; that nest's own sign is hidden locally meanwhile. A locked or shielded nest (its `LockedUntil`, `JoinShieldUntil` and `RaidShieldUntil` attributes; a post-raid shield does not count against a bird with a revenge mark) shows "Locked for Ns" or "Protected for Ns" and no Grab. Lifting it: the server toasts "Got it! Fly it home" (or "Revenge! Fly it home") and the nest pointer shows while you carry. The owner gets the red TrophyTaken banner; tapping it starts tracking (pointer, highlight, minimap target) for the recovery window.
+- **Pointers:** one at a time, in priority order: tracking (target icon), raid (warning), nest (house, while carrying, hidden within 2 x NestRadius of home), food (pin, guide step 1). Each is a chip with an icon and a small arrow that turns toward the target, on an ellipse around the bird clear of the side columns.
+- **Toasts:** one at a time, top centre, with an icon (warning for danger, coin for reward, or the caller's). Danger beats reward beats hint; a higher one cuts in, others queue (max 3). The kind is guessed from keywords in the text. A message's second line (after "
+") shows only the first 3 times for each hint. Toasts wait while a banner or the final countdown shows. A toast can carry an action (the stolen banner) and then takes taps.
+- **First-minute guide (spec 5):** GuideClient, while the server's `Guide` attribute is set (profile `GuideDone` false; Main marks it done at the end of each player's first match) and a match runs. Steps move on actions: food in reach, carrying, a bank (score went up), income started, Lift affordable, Lift bought. It sets `GuideStep` and `GuideText`; HudClient shows the text as a hint whenever no other toast needs the slot (any toast cuts in) and turns the income pill yellow in step 4; FlightClient shows the food pointer in step 1. The dashed ring (18 dashes, slowly turning) circles Grab in step 2 and Upgrades, then Lift's price, in step 5. `Config.Guide.ForceShow` shows it every match for testing.
+- **Results:** a cream panel that fits the screen (up to 520 x 330): the podium with medals, names and coin scores for `PodiumSeconds`, then a scrolling list with medals for the top three, score, XP and the award with its icon; your row is yellow.
+- **Banners and countdown:** the banner is a yellow plate (CanvasGroup, so it fades as one) with an icon, 380 x 60 at 55% height in the band between the top-left buttons and the action buttons (fits the Galaxy A06), popping in with a UIScale. The countdown is a 110-point round badge, yellow, red for the last three seconds, pulsing on each tick.
+- **The 12-thing budget:** the feed hides while a toast or pointer shows; the Order Up chip hides while a toast or banner shows; only one pointer at a time; the stamina ring hides when full. Busiest measured: 12 on PC (part 1), 11 staged on the Galaxy A06 in part 2 (12 while flying).
 
 ## How flight works
 
@@ -304,6 +319,7 @@ Client-side. After the first flap the Humanoid is held in the Physics state (wit
 | ProximityPrompts only show for loot on screen; big cargo must be looked at to grab | Fine for players; tests must aim the camera |
 | Match: the crown is an emoji BillboardGui, pigeons are two grey parts, the podium is a 2D panel | After match mode is kept |
 | HUD: toast kind (danger, reward, hint) is guessed from keywords in the text | If a toast shows the wrong colour: send the kind with Notify |
-| HUD: text only, no icons; the results and podium screens are not restyled yet | UI pass part 2 |
+| HUD icons come from packs without a licence file (all but v3.1 Basic), by Pavel's choice | Before public launch: confirm the terms or replace those icons |
+| French fry, Hot dog and Wedding cake have no food icon (the packs have none) | When food art is made |
 
 Related: [[Prototype 0 Plan]], [[Core Loop and Mechanics]]

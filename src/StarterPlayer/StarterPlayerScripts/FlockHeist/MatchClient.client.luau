@@ -1,14 +1,17 @@
 --!nonstrict
--- MatchClient (match experiment): the match HUD.
+-- MatchClient (match experiment): the match HUD, built with UIStyle.
 --
---   Centre        at match end: a podium for the top three, then a results list for everyone.
---   Top right     a rounded-square minimap that turns with the camera: your nest, other nests in owner colours,
---                 the leader's crown, rare spawns, and your stolen trophy while it is away from your nest.
+--   Centre        at match end: a podium for the top three (medals), then a results list for everyone with
+--                 score, XP and awards. A cream panel that fits a 280-point-tall phone screen.
+--   Top right     a rounded-square minimap that turns with the camera: you, your nest, other nests in owner
+--                 colours, the leader's crown, rare spawns, and a trophy you are tracking (after tapping the
+--                 "stolen" banner: its TrackUntil attribute, set on this client only).
 --
 -- Everything here only reads: match state comes from attributes on ReplicatedStorage.FlockHeist,
 -- scores from leaderstats.Score, and world things from CollectionService tags the server sets.
 
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -21,8 +24,10 @@ local UIStyle = require(sharedFolder:WaitForChild("UIStyle"))
 local remotes = sharedFolder:WaitForChild("Remotes")
 
 local tuning = Config.Match
-local DARK = UIStyle.Colors.Charcoal
-local GOLD = UIStyle.Colors.Yellow
+local C = UIStyle.Colors
+local S = UIStyle.Size
+local T = UIStyle.TextSize
+local I = UIStyle.Icons
 
 -- Roblox's player list sits top right on PC, over the minimap; our leaderboard replaces it.
 game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
@@ -30,6 +35,7 @@ game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, fal
 local gui = Instance.new("ScreenGui")
 gui.Name = "FlockHeistMatch"
 gui.ResetOnSpawn = false
+gui.DisplayOrder = 2
 gui.Parent = player:WaitForChild("PlayerGui")
 UIStyle.attachScale(gui)
 
@@ -39,45 +45,47 @@ local function corner(parent: Instance, radius: UDim)
 	c.Parent = parent
 end
 
-local function label(parent: Instance, text: string, size: UDim2, position: UDim2): TextLabel
-	local l = Instance.new("TextLabel")
-	l.Size = size
-	l.Position = position
-	l.BackgroundTransparency = 1
-	l.Font = UIStyle.Font
-	l.TextScaled = true
-	l.TextColor3 = Color3.new(1, 1, 1)
-	l.TextStrokeTransparency = 0.5
-	l.Text = text
-	l.Parent = parent
-	return l
+local function outline(parent: Instance)
+	local s = Instance.new("UIStroke")
+	s.Color = C.Charcoal
+	s.Thickness = S.Outline
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = parent
+end
+
+local function commas(n: number): string
+	local s = tostring(math.floor(n))
+	return (s:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
 end
 
 -- Podium and results -------------------------------------------------------
 
-local results = Instance.new("Frame")
-results.Name = "Results"
-results.Size = UDim2.fromOffset(520, 380)
-results.Position = UDim2.fromScale(0.5, 0.45)
-results.AnchorPoint = Vector2.new(0.5, 0.5)
-results.BackgroundColor3 = DARK
-results.BackgroundTransparency = 0.15
-results.Visible = false
-results.Parent = gui
-corner(results, UDim.new(0, 12))
+local MEDALS = { I.MedalGold, I.MedalSilver, I.MedalBronze }
+local PODIUM_COLORS = { C.Yellow, C.Grey, Color3.fromRGB(205, 130, 70) }
+local PODIUM_SLOTS = { 2, 1, 3 } -- left to right: 2nd, 1st, 3rd
+local PODIUM_HEIGHTS = { 1, 0.72, 0.52 } -- by place, as a share of the tallest block
+local AWARD_ICONS = { ["Top Pecker"] = I.MedalGold, ["Biggest Heist"] = I.Trophy, ["Master Thief"] = I.Star, ["Biggest Flock"] = I.Flock }
 
-local resultsTitle = label(results, "MATCH OVER", UDim2.new(1, -20, 0, 44), UDim2.fromOffset(10, 8))
-resultsTitle.TextColor3 = GOLD
+local results = UIStyle.panel({ Name = "Results", Size = UDim2.fromOffset(520, 330), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = gui, Visible = false })
+results.ZIndex = 20
+UIStyle.icon({ Image = I.Trophy, Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(12, 8), Parent = results })
+local resultsTitle = UIStyle.label({ Name = "Title", Text = "MATCH OVER", TextSize = T.Heading, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -64, 0, 40), Position = UDim2.fromOffset(52, 4), Parent = results })
 
 local content = Instance.new("Frame")
+content.Name = "Content"
 content.BackgroundTransparency = 1
-content.Size = UDim2.new(1, -20, 1, -64)
-content.Position = UDim2.fromOffset(10, 56)
+content.Size = UDim2.new(1, -20, 1, -54)
+content.Position = UDim2.fromOffset(10, 46)
 content.Parent = results
 
-local PODIUM_COLORS = { GOLD, Color3.fromRGB(200, 205, 215), Color3.fromRGB(205, 130, 70) }
-local PODIUM_SLOTS = { 2, 1, 3 } -- left to right: 2nd, 1st, 3rd
-local PODIUM_HEIGHTS = { 1, 0.7, 0.5 } -- by place, as a share of the tallest block
+-- The panel fits the screen: up to 520 x 330 layout points, less on a small phone.
+local function fitPanel()
+	local camera = Workspace.CurrentCamera
+	local viewport = if camera then camera.ViewportSize else Vector2.new(844, 390)
+	local scale = UIStyle.scaleFor(viewport)
+	local area = (viewport - Vector2.new(0, GuiService:GetGuiInset().Y)) / scale
+	results.Size = UDim2.fromOffset(math.min(520, area.X - 2 * S.Margin), math.min(330, area.Y - 2 * S.Margin))
+end
 
 local function showPodium(list)
 	content:ClearAllChildren()
@@ -85,22 +93,38 @@ local function showPodium(list)
 	for column, place in PODIUM_SLOTS do
 		local entry = list[place]
 		local x = (column - 1) / 3
+		local height = 0.55 * PODIUM_HEIGHTS[place]
 		local block = Instance.new("Frame")
 		block.Name = "Place" .. place
 		block.AnchorPoint = Vector2.new(0, 1)
-		block.Size = UDim2.new(1 / 3, -12, 0.62 * PODIUM_HEIGHTS[place], 0)
+		block.Size = UDim2.new(1 / 3, -12, height, 0)
 		block.Position = UDim2.new(x, 6, 1, 0)
 		block.BackgroundColor3 = PODIUM_COLORS[place]
 		block.Parent = content
-		corner(block, UDim.new(0, 8))
-		local placeText = label(block, tostring(place), UDim2.fromScale(1, 0.6), UDim2.fromScale(0, 0.2))
-		placeText.TextColor3 = DARK
-		placeText.TextStrokeTransparency = 1
+		corner(block, UDim.new(0, S.ButtonCorner))
+		outline(block)
+		UIStyle.label({ Name = "Number", Text = tostring(place), TextSize = T.Number, Color = C.White, Outlined = true, Size = UDim2.fromScale(1, 1), Parent = block })
 		if entry then
-			local top = 1 - 0.62 * PODIUM_HEIGHTS[place]
-			local name = label(content, entry.Name, UDim2.new(1 / 3, -12, 0, 30), UDim2.new(x, 6, top, -66))
-			name.Name = "Name" .. place
-			label(content, string.format("%d Crumbs", entry.Score), UDim2.new(1 / 3, -12, 0, 24), UDim2.new(x, 6, top, -34))
+			local top = 1 - height
+			UIStyle.icon({ Name = "Medal" .. place, Image = MEDALS[place], Size = UDim2.fromOffset(36, 36), Position = UDim2.new(x + 1 / 6, 0, top, -4), AnchorPoint = Vector2.new(0.5, 1), Parent = content })
+			local name = UIStyle.label({ Name = "Name" .. place, Text = if entry.UserId == player.UserId then "You" else entry.Name, TextSize = T.Label, Size = UDim2.new(1 / 3, -12, 0, 20), Position = UDim2.new(x, 6, top, -84), Parent = content })
+			name.TextTruncate = Enum.TextTruncate.AtEnd
+			local score = Instance.new("Frame")
+			score.Name = "Score" .. place
+			score.BackgroundTransparency = 1
+			score.Size = UDim2.new(1 / 3, -12, 0, 20)
+			score.Position = UDim2.new(x, 6, top, -62)
+			score.Parent = content
+			local layout = Instance.new("UIListLayout")
+			layout.FillDirection = Enum.FillDirection.Horizontal
+			layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+			layout.VerticalAlignment = Enum.VerticalAlignment.Center
+			layout.Padding = UDim.new(0, 4)
+			layout.Parent = score
+			UIStyle.icon({ Image = I.Coin, Size = UDim2.fromOffset(18, 18), LayoutOrder = 1, Parent = score })
+			local amount = UIStyle.label({ Text = commas(entry.Score), TextSize = T.Body, LayoutOrder = 2, Size = UDim2.fromOffset(70, 20), Parent = score })
+			amount.AutomaticSize = Enum.AutomaticSize.X
+			amount.Size = UDim2.fromOffset(0, 20)
 		end
 	end
 end
@@ -108,17 +132,46 @@ end
 local function showList(list)
 	content:ClearAllChildren()
 	resultsTitle.Text = "RESULTS"
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Name = "List"
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.Size = UDim2.fromScale(1, 1)
+	scroll.CanvasSize = UDim2.new()
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.ScrollBarThickness = 6
+	scroll.ScrollBarImageColor3 = C.Charcoal
+	scroll.Parent = content
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 4)
-	layout.Parent = content
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = scroll
 	for rank, entry in list do
-		local row = label(content, "", UDim2.new(1, 0, 0, 26), UDim2.new())
+		local you = entry.UserId == player.UserId
+		local row = Instance.new("Frame")
 		row.Name = "Row" .. rank
 		row.LayoutOrder = rank
-		row.TextXAlignment = Enum.TextXAlignment.Left
-		row.Text = string.format("%d. %s   %d Crumbs   +%d XP", rank, entry.Name, entry.Score, entry.Xp)
-			.. (if entry.Award then "   ★ " .. entry.Award else "")
-		row.TextColor3 = if entry.UserId == player.UserId then GOLD else Color3.new(1, 1, 1)
+		row.Size = UDim2.new(1, -8, 0, 30)
+		row.BackgroundColor3 = if you then C.Yellow else C.CreamLip
+		row.BorderSizePixel = 0
+		row.Parent = scroll
+		corner(row, UDim.new(0, 8))
+		local medal = MEDALS[rank]
+		if medal then
+			UIStyle.icon({ Image = medal, Size = UDim2.fromOffset(24, 24), Position = UDim2.new(0, 4, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = row })
+		else
+			UIStyle.label({ Text = tostring(rank), TextSize = T.Label, Size = UDim2.fromOffset(28, 30), Parent = row })
+		end
+		local name = UIStyle.label({ Name = "Name", Text = if you then "You" else entry.Name, TextSize = T.Label, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(0.34, -36, 1, 0), Position = UDim2.fromOffset(34, 0), Parent = row })
+		name.TextTruncate = Enum.TextTruncate.AtEnd
+		UIStyle.icon({ Image = I.Coin, Size = UDim2.fromOffset(18, 18), Position = UDim2.new(0.34, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = row })
+		UIStyle.label({ Name = "Score", Text = commas(entry.Score), TextSize = T.Body, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(0.16, -22, 1, 0), Position = UDim2.new(0.34, 22, 0, 0), Parent = row })
+		UIStyle.label({ Name = "Xp", Text = string.format("+%d XP", entry.Xp), TextSize = T.Body, Color = C.GreenLip, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(0.16, 0, 1, 0), Position = UDim2.fromScale(0.5, 0), Parent = row })
+		if entry.Award then
+			UIStyle.icon({ Image = AWARD_ICONS[entry.Award] or I.Star, Size = UDim2.fromOffset(22, 22), Position = UDim2.new(0.66, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = row })
+			local award = UIStyle.label({ Name = "Award", Text = entry.Award, TextSize = T.Body, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(0.34, -28, 1, 0), Position = UDim2.new(0.66, 26, 0, 0), Parent = row })
+			award.TextTruncate = Enum.TextTruncate.AtEnd
+		end
 	end
 end
 
@@ -126,6 +179,7 @@ local shownResults = 0 -- bumps each match end, so an old podium timer cannot sw
 remotes:WaitForChild("MatchResults").OnClientEvent:Connect(function(list)
 	shownResults += 1
 	local mine = shownResults
+	fitPanel()
 	results.Visible = true
 	showPodium(list)
 	task.delay(tuning.PodiumSeconds, function()
@@ -145,53 +199,42 @@ end)
 
 local map = Instance.new("CanvasGroup") -- a CanvasGroup clips its children to the round corner
 map.Name = "Minimap"
-map.Size = UDim2.fromOffset(UIStyle.Size.Minimap, UIStyle.Size.Minimap)
-map.Position = UDim2.new(1, -UIStyle.Size.Margin, 0, UIStyle.Size.Margin) -- top right; HudClient puts the timer under it
+map.Size = UDim2.fromOffset(S.Minimap, S.Minimap)
+map.Position = UDim2.new(1, -S.Margin, 0, S.Margin) -- top right; HudClient puts the timer under it
 map.AnchorPoint = Vector2.new(1, 0)
 map.BackgroundColor3 = Color3.fromRGB(60, 110, 60)
 map.BackgroundTransparency = 0.25
 map.Parent = gui
-corner(map, UDim.new(0, UIStyle.Size.ChipCorner))
+corner(map, UDim.new(0, S.ChipCorner))
 local rim = Instance.new("UIStroke")
-rim.Thickness = 3
-rim.Color = UIStyle.Colors.Charcoal
+rim.Thickness = S.Outline
+rim.Color = C.Charcoal
 rim.Parent = map
 
-local me = label(map, "▲", UDim2.fromOffset(18, 18), UDim2.fromScale(0.5, 0.5))
-me.AnchorPoint = Vector2.new(0.5, 0.5)
+local me = UIStyle.label({ Name = "Me", Text = "\u{25B2}", TextSize = T.Label, Color = C.White, Outlined = true, Size = UDim2.fromOffset(18, 18), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = map })
 me.ZIndex = 5
 
 local blips: { [Instance]: GuiObject } = {}
 
-local function makeBlip(key: Instance, text: string?, color: Color3, size: number): GuiObject
+-- A blip is an icon (image) or, for other birds' nests, a dot in the owner's colour.
+local function makeBlip(key: Instance, image: string?, color: Color3, size: number, z: number): GuiObject
 	local blip = blips[key]
 	if blip then
 		return blip
 	end
-	if text then
-		blip = label(map, text, UDim2.fromOffset(size, size), UDim2.new())
-		blip.TextColor3 = color
-		blip.ZIndex = 4
+	if image then
+		blip = UIStyle.icon({ Image = image, Size = UDim2.fromOffset(size, size), Parent = map })
 	else
 		blip = Instance.new("Frame")
 		blip.Size = UDim2.fromOffset(size, size)
 		blip.BackgroundColor3 = color
 		blip.Parent = map
 		corner(blip, UDim.new(0.5, 0))
-		blip.ZIndex = 2
 	end
+	blip.ZIndex = z
 	blip.AnchorPoint = Vector2.new(0.5, 0.5)
 	blips[key] = blip
 	return blip
-end
-
-local function myNest(): BasePart?
-	for _, nest in CollectionService:GetTagged("FlockHeistNest") do
-		if nest:GetAttribute("OwnerId") == player.UserId then
-			return nest
-		end
-	end
-	return nil
 end
 
 local function updateMap()
@@ -208,7 +251,7 @@ local function updateMap()
 	end
 	forward = forward.Unit
 	local right = Vector3.new(-forward.Z, 0, forward.X)
-	local radius = UIStyle.Size.Minimap / 2
+	local radius = S.Minimap / 2
 	local scale = radius / tuning.MinimapRange
 	local center = root.Position
 
@@ -217,8 +260,8 @@ local function updateMap()
 	me.Rotation = math.deg(math.atan2(facing:Dot(right), facing:Dot(forward)))
 
 	local seen = {}
-	local function place(key: Instance, position: Vector3, text: string?, color: Color3, size: number)
-		local blip = makeBlip(key, text, color, size)
+	local function place(key: Instance, position: Vector3, image: string?, color: Color3, size: number, z: number)
+		local blip = makeBlip(key, image, color, size, z)
 		local offset = position - center
 		local x, y = offset:Dot(right) * scale, -offset:Dot(forward) * scale
 		local length = math.sqrt(x * x + y * y)
@@ -230,35 +273,28 @@ local function updateMap()
 		seen[key] = true
 	end
 
-	local home = nil
 	for _, nest in CollectionService:GetTagged("FlockHeistNest") do
 		local ownerId = nest:GetAttribute("OwnerId")
 		if ownerId then
-			local mine = ownerId == player.UserId
-			local color = tuning.NestColors[nest:GetAttribute("NestIndex")] or Color3.new(1, 1, 1)
-			if mine then
-				home = nest
-				place(nest, nest.Position, "⌂", color, 26)
+			if ownerId == player.UserId then
+				place(nest, nest.Position, I.House, C.White, 22, 3)
 			else
-				place(nest, nest.Position, nil, color, 12)
+				place(nest, nest.Position, nil, tuning.NestColors[nest:GetAttribute("NestIndex")] or C.White, 10, 2)
 			end
 		end
 	end
 
 	for _, part in CollectionService:GetTagged("FlockHeistRare") do
 		if part.Transparency < 1 then
-			place(part, part.Position, "★", part.Color, 20)
+			place(part, part.Position, I.Star, C.Yellow, 18, 4)
 		end
 	end
 
-	home = home or myNest()
-	if home then
-		for _, part in CollectionService:GetTagged("FlockHeistTrophy") do
-			-- One of your trophies away from your nest: someone has it, or it was dropped on the way.
-			local away = (part.Position - home.Position).Magnitude > Config.Raid.NestRadius + 2
-			if part:GetAttribute("TrophyOwner") == player.UserId and away then
-				place(part, part.Position, "!", Color3.fromRGB(255, 150, 40), 22)
-			end
+	-- A trophy you chose to track (spec 4.6): the target marker.
+	local now = os.clock()
+	for _, part in CollectionService:GetTagged("FlockHeistTrophy") do
+		if (part:GetAttribute("TrackUntil") or 0) > now then
+			place(part, part.Position, I.Target, C.Red, 22, 6)
 		end
 	end
 
@@ -266,7 +302,7 @@ local function updateMap()
 	local leader = leaderId and Players:GetPlayerByUserId(leaderId)
 	local leaderRoot = leader and leader.Character and leader.Character:FindFirstChild("HumanoidRootPart")
 	if leaderRoot then
-		place(leader, leaderRoot.Position, "👑", GOLD, 22)
+		place(leader, leaderRoot.Position, I.Crown, C.Yellow, 20, 4)
 	end
 
 	for key, blip in blips do
@@ -280,4 +316,3 @@ end
 RunService.RenderStepped:Connect(function()
 	updateMap()
 end)
-

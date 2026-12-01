@@ -3,7 +3,8 @@
 --
 -- Match mode: Crumbs, stat levels and trophies belong to the match, so they are no longer loaded or
 -- written. Their old saved values stay in the profile untouched (Crumbs, Stats, Trophies).
--- Saved and loaded: XP (Bird Level comes later). Old profiles may still hold PeakNestValue from the
+-- Saved and loaded: XP (Bird Level comes later), and GuideDone: whether the first-minute guide has been
+-- shown (it is set at the end of the player's first match; the client reads the Guide attribute). Old profiles may still hold PeakNestValue from the
 -- dropped Raid Rating; nothing reads it.
 -- Not saved: nest spot, lock, shields and timers.
 --
@@ -27,6 +28,7 @@ local TEMPLATE = {
 	Trophies = {}, -- open-world trophies; kept but unused in match mode
 	Initialized = false,
 	XP = 0, -- from matches; Bird Level comes later
+	GuideDone = false, -- the first-minute guide shows until the end of the first match
 }
 
 local store = nil
@@ -67,6 +69,7 @@ local function onPlayerAdded(player: Player)
 	local data = profile.Data
 	data.Initialized = true
 	player:SetAttribute("XP", data.XP)
+	player:SetAttribute("Guide", (Config.Guide.ForceShow or not data.GuideDone) or nil) -- GuideClient runs the guide while this is true
 	player:SetAttribute("DataLoaded", true) -- for playtest checks and future loading screens
 end
 
@@ -79,6 +82,15 @@ function DataService.addXp(player: Player, amount: number): boolean
 	profile.Data.XP += amount
 	player:SetAttribute("XP", profile.Data.XP)
 	return true
+end
+
+-- The player saw a whole match end: the first-minute guide is done for good.
+function DataService.finishGuide(player: Player)
+	local profile = profiles[player]
+	if profile then
+		profile.Data.GuideDone = true
+	end
+	player:SetAttribute("Guide", nil)
 end
 
 -- Called by Main when a player leaves: let the nest go, then end the session (which saves).

@@ -36,7 +36,7 @@ local api = {
 	SetLockOff = function(_player: Player?, _reason: string?) end,
 	AddTarget = function(_part: BasePart, _onHit: (Player) -> ()) end,
 	RemoveTarget = function(_part: BasePart) end,
-	Announce = function(_text: string, _big: boolean?) end, -- feed line; big ones also get a banner
+	Announce = function(_text: string, _big: (boolean | string)?) end, -- feed line; big ones also get a banner (a string: its icon)
 	Notify = function(_player: Player, _text: string) end,
 }
 
@@ -128,7 +128,7 @@ function PestControl.start()
 		onPecked(id, pecker)
 	end)
 	api.SetLockOff(leader, "Pest Control switched off your lock!")
-	api.Announce(string.format("PEST CONTROL is raiding %s's nest!", leader.DisplayName), true)
+	api.Announce(string.format("PEST CONTROL is raiding %s's nest!", leader.DisplayName), "Warning")
 
 	task.spawn(function()
 		local endsAt = os.clock() + tuning.Seconds

@@ -184,7 +184,8 @@ Config.Raid = {
 
 	-- Losing stings, not ruins. The repeat-raid lock is Config.Match.RepeatRaidSeconds.
 	InsuranceShare = 0.25, -- the victim gets this share of a stolen trophy's Value when it is banked
-	RecoverySeconds = 60, -- the victim sees a highlight and an arrow on a trophy this long after it leaves their nest
+	RecoverySeconds = 60, -- the victim can track a trophy this long after it leaves their nest
+	StolenBannerSeconds = 6, -- the red "Burger stolen! Tap to track" banner stays this long (a tap starts tracking)
 }
 
 -- Player attribute holding when `raider` may next raid the player with this UserId (server time).
@@ -199,6 +200,12 @@ Config.Data = {
 	KickMessage = "Your Flock Heist save could not be loaded, so nothing was changed. Please rejoin in a minute.",
 	SessionEndedMessage = "Your Flock Heist save was opened somewhere else. Please rejoin.",
 	DebugForceLoadFail = false, -- testing aid: true makes every load fail, to see the kick message. Keep false
+}
+
+-- The first-minute guide (UI Design Spec section 5): only in a player's first match ever.
+Config.Guide = {
+	ForceShow = false, -- testing aid: true shows the guide every match, saved or not. Keep false
+	IncomeStepSeconds = 6, -- "Your food earns Crumbs!" stays this long once income starts
 }
 
 -- Lock button (raid experiment): the owner seals their nest for a short time.

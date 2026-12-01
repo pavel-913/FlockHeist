@@ -73,7 +73,7 @@ local api = {
 	StartPestControl = function() end,
 	SetCrumbMultiplier = function(_multiplier: number) end,
 	SetLocksOff = function(_reason: string?) end,
-	Announce = function(_text: string, _big: boolean?) end, -- feed line; big ones also get a banner
+	Announce = function(_text: string, _big: (boolean | string)?) end, -- feed line; big ones also get a banner (a string: its icon)
 	StartCountdown = function(_seconds: number) end,
 	StopAll = function() end, -- ends anything still running (world event, Pest Control, Golden Hour)
 }
@@ -90,7 +90,7 @@ function MatchTimeline.startGoldenHour()
 	local tuning = Config.Timeline.GoldenHour
 	api.SetCrumbMultiplier(tuning.CrumbMultiplier)
 	api.SetLocksOff("Golden Hour: every lock is off!")
-	api.Announce(string.format("GOLDEN HOUR! All Crumbs x%d, locks off, rares everywhere!", tuning.CrumbMultiplier), true)
+	api.Announce(string.format("GOLDEN HOUR! All Crumbs x%d, locks off, rares everywhere!", tuning.CrumbMultiplier), "Coin")
 	local tint = Instance.new("ColorCorrectionEffect")
 	tint.Name = "GoldenHour"
 	tint.TintColor = Color3.new(1, 1, 1)
@@ -129,7 +129,7 @@ function MatchTimeline.start()
 			At = tuning.RareAt,
 			Run = function()
 				api.SpawnRare()
-				api.Announce("RARE SPAWN! Find the star on your map!", true)
+				api.Announce("RARE SPAWN! Find the star on your map!", "Star")
 			end,
 		},
 		{
