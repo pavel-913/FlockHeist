@@ -56,26 +56,6 @@ local function block(name: string, size: Vector3, base: Vector3, color: Color3, 
 	}, parent)
 end
 
-local function sign(text: string, adornee: BasePart, height: number)
-	local gui = make("BillboardGui", {
-		Name = "Sign",
-		Size = UDim2.fromOffset(220, 44),
-		StudsOffset = Vector3.new(0, height, 0),
-		AlwaysOnTop = false,
-		MaxDistance = 220,
-		Adornee = adornee,
-	}, adornee)
-	make("TextLabel", {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		Text = text,
-		TextScaled = true,
-		Font = Enum.Font.GothamBold,
-		TextColor3 = Color3.new(1, 1, 1),
-		TextStrokeTransparency = 0.4,
-	}, gui)
-end
-
 function Greybox.build()
 	local old = Workspace:FindFirstChild("FlockHeist")
 	if old then
@@ -112,7 +92,6 @@ function Greybox.build()
 	block("BranchHigh", Vector3.new(8, 1, 8), treeBase + Vector3.new(-9, 34, 0), wood, map) -- top at y=35, west side
 	local platform =
 		block("NestPlatform", Vector3.new(38, 2, 38), treeBase + Vector3.new(0, 50, 0), Color3.fromRGB(96, 150, 84), map)
-	sign("BIG TREE", platform, 9)
 	onMap(platform, true) -- the tree's crown
 	local nestTop = platform.Position + Vector3.new(0, platform.Size.Y / 2, 0)
 
@@ -195,7 +174,6 @@ function Greybox.build()
 	-- Hot dog stand, guarded by the Vendor.
 	local cartBase = Vector3.new(78, GROUND_Y, 34)
 	local cart = block("HotDogCart", Vector3.new(10, 4, 5), cartBase, Color3.fromRGB(220, 70, 60), map)
-	sign("HOT DOGS", cart, 5)
 	onMap(cart)
 	local cartTop = cartBase + Vector3.new(0, cart.Size.Y, 0)
 	for offset = -3, 3, 2 do
@@ -216,7 +194,6 @@ function Greybox.build()
 	-- Bandstand: the wedding cake, guarded by the Guard.
 	local standBase = Vector3.new(0, GROUND_Y, 160)
 	local stand = block("Bandstand", Vector3.new(32, 2, 32), standBase, stone, map)
-	sign("WEDDING", stand, 16)
 	onMap(stand)
 	addLoot("Cake", standBase + Vector3.new(0, stand.Size.Y, 0), "Guard", "the bandstand")
 
@@ -227,8 +204,7 @@ function Greybox.build()
 		for _, corner in { Vector3.new(-5, 0, -4), Vector3.new(5, 0, -4), Vector3.new(-5, 0, 4), Vector3.new(5, 0, 4) } do
 			block(name .. "Post", Vector3.new(0.8, 9, 0.8), base + corner, wood, map)
 		end
-		local roof = block(name .. "Roof", Vector3.new(13, 0.8, 11), base + Vector3.new(0, 9, 0), Color3.fromRGB(70, 110, 160), map)
-		sign(string.upper(name), roof, 3)
+		block(name .. "Roof", Vector3.new(13, 0.8, 11), base + Vector3.new(0, 9, 0), Color3.fromRGB(70, 110, 160), map)
 		table.insert(shelters, base)
 	end
 	shelter("Awning", -74, 76) -- by the cafe

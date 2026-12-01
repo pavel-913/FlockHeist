@@ -186,9 +186,83 @@ Config.Raid = {
 	InsuranceShare = 0.25, -- the victim gets this share of a stolen trophy's Value when it is banked
 	RecoverySeconds = 60, -- the victim can track a trophy this long after it leaves their nest
 	StolenBannerSeconds = 6, -- the red "Burger stolen! Tap to track" banner stays this long (a tap starts tracking)
-	SignHeight = 8, -- a nest sign's bottom edge sits this far above the nest, clear of a bird standing on it (studs)
-	SignDistance = 60, -- nest signs show only within this distance of the camera (studs)
-	OwnSignCompactDistance = 15, -- your own sign shrinks to one line when your bird is this close to your nest (studs)
+}
+
+-- The in-match HUD: a quiet layer (outlined text, no plates, no lips). Sizes are points at scale 1.0 on a
+-- phone 375 points high; the whole HUD sits under one UIScale (UIStyle.hudScaleFor). Menus, the Upgrades
+-- panel, banners and results keep the chunky look and their own scale (UIStyle.scaleFor).
+Config.Hud = {
+	TouchBaseHeight = 375, -- touch: scale = viewport height / this, clamped below
+	TouchMinScale = 0.9,
+	TouchMaxScale = 1.3,
+	MouseBaseHeight = 720, -- mouse and keyboard: scale = viewport height / this, clamped below
+	MouseMinScale = 0.9,
+	MouseMaxScale = 1.4,
+	Margin = 8, -- from the screen edges (below Roblox's top bar)
+	Gap = 6, -- between neighbours
+	Stroke = 2, -- charcoal outline on all HUD text (px)
+	ScoreText = 18, -- rank and score
+	SmallText = 13, -- income, Crumbs, feed, key prompts: nothing smaller
+	ToastText = 15,
+	TimerText = 15,
+	RoundButton = 32, -- Upgrades and Lock, visible size
+	HitArea = 44, -- every touch target is at least this big, even when the visible button is smaller
+	RoundOpacity = 0.45, -- dark fill of a round button at rest
+	RingDots = 12, -- the Lock button's draining/filling ring
+	PulseScale = 1.25, -- Upgrades' one pulse when something becomes affordable
+	PulseSeconds = 0.35,
+	RaidPulseSeconds = 0.5, -- the red Lock pulse while you are raided (one beat)
+	Top5Seconds = 4, -- the top 5 closes itself after this long
+	Top5Row = 18,
+	ToastSeconds = 2.5,
+	ToastIcon = 20,
+	Minimap = 88, -- round
+	MinimapOpacity = 0.75,
+	MinimapOutline = 1, -- thin white rim (px)
+	OrderIcon = 20,
+	FeedRow = 17,
+	FeedWidth = 240,
+	-- Touch buttons, bottom right. Same arrangement as before: Grab above Flap, Dive left of Flap, Squawk
+	-- above Dive, Peck left of Dive.
+	Flap = 68,
+	Dive = 48,
+	Grab = 48,
+	Squawk = 44,
+	Peck = 44, -- not in the quiet-HUD brief; sized like Squawk
+	ActionOpacity = 0.25, -- white fill at rest
+	ActionPressedOpacity = 0.6,
+	ActionCooldownOpacity = 0.08, -- Peck and Squawk while cooling down (the icon dims too)
+	GrabOpacity = 0.85, -- the yellow Grab/Drop
+	ActionOutline = 1.5, -- thin white rim (px)
+	ActionIconShare = 0.55, -- icon size as a share of the button
+	Pointer = 30, -- own-nest, raid, tracking and food pointer icon
+	PointerEdge = 34, -- pointers sit this far in from the screen edge
+}
+
+-- World labels: at most one text tag on screen, on the nearest thing you can interact with (FlightClient's
+-- interact tag, else LabelClient's nest or bird tag). Everything else is an icon, a colour or nothing.
+-- Distances in studs, sizes in pixels.
+Config.Labels = {
+	FadeShare = 0.2, -- every label fades out over the last 20% of its range
+	FullSizeDistance = 12, -- labels are full size this close and shrink beyond it, never growing past full size
+	MinScale = 0.55, -- and never shrink below this share of full size
+	TagText = 13, -- the one text tag, at full size
+	TagIcon = 18,
+	TagHeight = 3, -- studs above the thing the tag is on
+	InteractDistance = 20, -- the interact tag's range (grab range is Config.Cargo.GrabDistance plus reach)
+	BirdNameDistance = 40, -- other birds' names show this close only
+	NestNameDistance = 25, -- another nest's owner (and lock) shows this close only
+	NestMarkerDistance = 400, -- beyond that the nest is a dot in the owner's colour, out to this range
+	NestMarker = 12, -- dot size
+	NestMarkerHeight = 3, -- studs above the nest
+	ShoutDistance = 40, -- humans' speech bubbles show this close only, one at a time
+	EffectDistance = 60, -- short pop-ups ("+12", "SQUAWK!", peck hits) show this close only
+	ThreatIcon = 30, -- the red "!" over a human winding up or chasing you
+	ThreatDistance = 160,
+	ThreatPulseSeconds = 0.4,
+	ThreatHeight = 3, -- studs above the human's head
+	HighlightFill = 0.85, -- liftable food in grab range: a faint fill (transparency)
+	HighlightOutline = 0.3,
 }
 
 -- Player attribute holding when `raider` may next raid the player with this UserId (server time).
@@ -281,7 +355,7 @@ Config.Match = {
 		{ Label = "Biggest Flock", Stat = "Pigeons" }, -- most recruited pigeons at the end
 	},
 	CrownHeight = 4, -- studs above the leader's head
-	MaxVisiblePigeons = 8, -- recruited pigeons drawn per player; above this the flock shows a count
+	MaxVisiblePigeons = 8, -- recruited pigeons drawn per player (no count is shown above this)
 	PigeonSpacing = 2.6, -- studs between pigeons in the V
 	PigeonFollow = 6, -- how tightly pigeons follow (higher = stiffer)
 	PigeonScatterSeconds = 2, -- a scattered pigeon flies off this long, then disappears

@@ -1,0 +1,222 @@
+--!nonstrict
+-- LabelClient: the world's labels on this screen (Config.Labels). At most one text tag shows at a time:
+-- FlightClient's interact tag (the thing in reach) wins; otherwise the nearest other nest within
+-- NestNameDistance (owner's name, a lock or shield icon while it can't be raided; a free spot shows its
+-- multiplier); otherwise the nearest other bird within BirdNameDistance (its name). Everything else is an
+-- icon, a colour or nothing:
+--   nests    a dot in the owner's colour (grey for a free spot); none on your own nest, which FlightClient
+--            points to from the screen edge instead
+--   humans   no names. A red warning icon over a human winding up a swat, its ring filling with the
+--            wind-up, and pulsing while that human chases you. The only label that shows through walls.
+--            Speech bubbles: only the nearest one, within ShoutDistance.
+--   birds    Roblox's own name tags are off; the leader keeps MatchService's crown.
+-- Every label shrinks with distance (never past its full size) and fades over the last 20% of its range.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
+local Config = require(sharedFolder:WaitForChild("Config"))
+local UIStyle = require(sharedFolder:WaitForChild("UIStyle"))
+
+local L = Config.Labels
+local C = UIStyle.Colors
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- The one tag (when the interact tag is not up) ---------------------------------
+
+local tag, tagGroup, tagScale = UIStyle.worldLabel("WorldTag", Vector2.new(220, 22), false)
+tag.Parent = playerGui
+local tagLayout = Instance.new("UIListLayout")
+tagLayout.FillDirection = Enum.FillDirection.Horizontal
+tagLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+tagLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+tagLayout.SortOrder = Enum.SortOrder.LayoutOrder
+tagLayout.Padding = UDim.new(0, 4)
+tagLayout.Parent = tagGroup
+local tagText = UIStyle.hudText({ Name = "Text", TextSize = L.TagText, Size = UDim2.fromOffset(0, 22), LayoutOrder = 1, Parent = tagGroup })
+tagText.AutomaticSize = Enum.AutomaticSize.X
+local tagIcon = UIStyle.icon({ Name = "Icon", Size = UDim2.fromOffset(L.TagIcon, L.TagIcon), LayoutOrder = 2, Parent = tagGroup })
+
+-- Per-thing markers, made on first sight and dropped when the thing goes ------
+
+local nestMarkers: { [BasePart]: any } = {}
+local threats: { [BasePart]: any } = {}
+
+local function nestMarker(nest: BasePart)
+	local marker = nestMarkers[nest]
+	if marker then
+		return marker
+	end
+	local gui, group, scale = UIStyle.worldLabel("NestMarker", Vector2.new(L.NestMarker, L.NestMarker), false)
+	gui.Adornee = nest
+	gui.StudsOffset = Vector3.new(0, nest.Size.Y / 2 + L.NestMarkerHeight, 0)
+	local dot = Instance.new("Frame")
+	dot.Name = "Dot"
+	dot.Size = UDim2.fromScale(1, 1)
+	dot.BorderSizePixel = 0
+	dot.Parent = group
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = dot
+	local rim = Instance.new("UIStroke")
+	rim.Color = C.Charcoal
+	rim.Thickness = 1
+	rim.Parent = dot
+	gui.Parent = playerGui
+	marker = { Gui = gui, Group = group, Scale = scale, Dot = dot }
+	nestMarkers[nest] = marker
+	return marker
+end
+
+local function threatIcon(body: BasePart)
+	local threat = threats[body]
+	if threat then
+		return threat
+	end
+	local box = L.ThreatIcon + 14 -- room for the ring
+	local gui, group, scale = UIStyle.worldLabel("Threat", Vector2.new(box, box), true)
+	gui.Adornee = body
+	gui.StudsOffset = Vector3.new(0, body.Size.Y / 2 + L.ThreatHeight, 0)
+	UIStyle.icon({ Image = UIStyle.Icons.Warning, Size = UDim2.fromOffset(L.ThreatIcon, L.ThreatIcon), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = group })
+	local setRing = UIStyle.dotRing(group, 12, L.ThreatIcon / 2 + 4, 4)
+	gui.Parent = playerGui
+	threat = { Gui = gui, Group = group, Scale = scale, SetRing = setRing }
+	threats[body] = threat
+	return threat
+end
+
+local function sweep(list: { [BasePart]: any }, seen: { [BasePart]: boolean })
+	for key, entry in list do
+		if not seen[key] then
+			entry.Gui:Destroy()
+			list[key] = nil
+		end
+	end
+end
+
+-- Update ----------------------------------------------------------------------
+
+local function nestLocked(nest: BasePart, now: number): string?
+	if (nest:GetAttribute("LockedUntil") or 0) > now then
+		return UIStyle.Icons.Lock
+	end
+	if math.max(nest:GetAttribute("JoinShieldUntil") or 0, nest:GetAttribute("RaidShieldUntil") or 0) > now then
+		return UIStyle.Icons.Shield
+	end
+	return nil
+end
+
+RunService.RenderStepped:Connect(function()
+	local camera = Workspace.CurrentCamera
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not camera then
+		return
+	end
+	local eye = camera.CFrame.Position
+	local here = if root then root.Position else eye
+	local now = Workspace:GetServerTimeNow()
+	local interact = playerGui:FindFirstChild("InteractTag")
+	local interactUp = interact ~= nil and interact.Enabled
+
+	-- Choose the one tag: the nearest other nest in range, else the nearest other bird in range.
+	local tagNest, nestDistance = nil, L.NestNameDistance
+	for _, nest in CollectionService:GetTagged("FlockHeistNest") do
+		local distance = (nest.Position - here).Magnitude
+		if nest:GetAttribute("OwnerId") ~= player.UserId and distance < nestDistance then
+			tagNest, nestDistance = nest, distance
+		end
+	end
+	local tagBird, birdDistance = nil, L.BirdNameDistance
+	for _, other in Players:GetPlayers() do
+		local head = other ~= player and other.Character and other.Character:FindFirstChild("Head")
+		local humanoid = other.Character and other.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.DisplayDistanceType ~= Enum.HumanoidDisplayDistanceType.None then
+			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None -- a local change: our own tag replaces it
+		end
+		if head then
+			local distance = (head.Position - here).Magnitude
+			if distance < birdDistance then
+				tagBird, birdDistance = other, distance
+			end
+		end
+	end
+
+	tag.Enabled = false
+	if interactUp then
+		tagNest, tagBird = nil, nil
+	elseif tagNest then
+		local ownerId = tagNest:GetAttribute("OwnerId")
+		local owner = ownerId and Players:GetPlayerByUserId(ownerId)
+		tagText.Text = if owner then owner.DisplayName elseif ownerId then "Someone" else string.format("Free spot x%.3g", tagNest:GetAttribute("Multiplier") or 1)
+		local icon = if owner then nestLocked(tagNest, now) else nil
+		tagIcon.Image = icon or ""
+		tagIcon.Visible = icon ~= nil
+		tag.Adornee = tagNest
+		tag.StudsOffset = Vector3.new(0, tagNest.Size.Y / 2 + L.TagHeight, 0)
+		UIStyle.worldFit(tagGroup, tagScale, nestDistance, L.NestNameDistance)
+		tag.Enabled = true
+		tagBird = nil
+	elseif tagBird then
+		tagText.Text = tagBird.DisplayName
+		tagIcon.Visible = false
+		tag.Adornee = tagBird.Character.Head
+		tag.StudsOffset = Vector3.new(0, L.TagHeight - 1, 0)
+		UIStyle.worldFit(tagGroup, tagScale, birdDistance, L.BirdNameDistance)
+		tag.Enabled = true
+	end
+
+	-- Nest markers: the owner's colour, none on your own nest or under the tag.
+	local seen = {}
+	for _, nest in CollectionService:GetTagged("FlockHeistNest") do
+		seen[nest] = true
+		local marker = nestMarker(nest)
+		local ownerId = nest:GetAttribute("OwnerId")
+		local distance = (nest.Position - eye).Magnitude
+		marker.Gui.Enabled = ownerId ~= player.UserId and nest ~= tagNest and distance < L.NestMarkerDistance
+		if marker.Gui.Enabled then
+			marker.Dot.BackgroundColor3 = if ownerId then Config.Match.NestColors[nest:GetAttribute("NestIndex")] or C.White else C.Grey
+			UIStyle.worldFit(marker.Group, marker.Scale, distance, L.NestMarkerDistance)
+			marker.Scale.Scale = 1 -- a dot is already small: it fades but does not shrink
+		end
+	end
+	sweep(nestMarkers, seen)
+
+	-- Humans: the threat icon, and one shout at a time.
+	seen = {}
+	local shout, shoutDistance = nil, L.ShoutDistance
+	for _, body in CollectionService:GetTagged("FlockHeistHuman") do
+		seen[body] = true
+		local threat = threatIcon(body)
+		local windupEnds = body:GetAttribute("WindupEndsAt")
+		local winding = windupEnds ~= nil and windupEnds > now
+		local chasingYou = body:GetAttribute("State") == "Chase" and body:GetAttribute("TargetId") == player.UserId
+		local distance = (body.Position - eye).Magnitude
+		threat.Gui.Enabled = (winding or chasingYou) and distance < L.ThreatDistance
+		if threat.Gui.Enabled then
+			threat.SetRing(if winding then 1 - (windupEnds - now) / Config.Human.SwatWindupSeconds else 0, C.Red)
+			UIStyle.worldFit(threat.Group, threat.Scale, distance, L.ThreatDistance)
+			if chasingYou then
+				threat.Scale.Scale *= 1 + 0.15 * math.abs(math.sin(os.clock() * math.pi / L.ThreatPulseSeconds))
+			end
+		end
+		local bubble = body:FindFirstChild("Bubble")
+		local bubbleDistance = (body.Position - here).Magnitude
+		if bubble and bubble.Enabled and bubbleDistance < shoutDistance then
+			shout, shoutDistance = bubble, bubbleDistance
+		end
+	end
+	sweep(threats, seen)
+	for _, body in CollectionService:GetTagged("FlockHeistHuman") do
+		local bubble = body:FindFirstChild("Bubble")
+		local text = bubble and bubble:FindFirstChildOfClass("TextLabel")
+		if text then
+			text.Visible = bubble == shout -- the server shows the bubble; this client shows only the nearest
+		end
+	end
+end)

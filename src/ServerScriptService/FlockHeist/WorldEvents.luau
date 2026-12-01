@@ -41,20 +41,6 @@ local function makeLady(at: Vector3): BasePart
 	body.Anchored = true
 	body.CanCollide = false
 	body.CFrame = CFrame.new(at + Vector3.new(0, body.Size.Y / 2, 0))
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(200, 50)
-	gui.StudsOffset = Vector3.new(0, 5, 0)
-	gui.MaxDistance = 250
-	gui.Parent = body
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.3
-	label.Text = "Bread Lady\nHere, birdies!"
-	label.Parent = gui
 	body.Parent = folder
 	return body
 end

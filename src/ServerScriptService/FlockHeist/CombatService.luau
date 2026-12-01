@@ -68,7 +68,8 @@ local function bubble(head: BasePart?, text: string, color: Color3, seconds: num
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromOffset(120, 36)
 	gui.StudsOffset = Vector3.new(0, 3, 0)
-	gui.AlwaysOnTop = true
+	gui.AlwaysOnTop = false -- nothing shows through walls but the threat icon and the own-nest pointer
+	gui.MaxDistance = Config.Labels.EffectDistance
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1

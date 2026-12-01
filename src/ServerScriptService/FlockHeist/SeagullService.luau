@@ -293,22 +293,6 @@ function SeagullService.init(options)
 	light.Enabled = false
 	light.Parent = body
 
-	local label = Instance.new("BillboardGui")
-	label.Size = UDim2.fromOffset(120, 30)
-	label.StudsOffset = Vector3.new(0, 2.5, 0)
-	label.AlwaysOnTop = true
-	label.MaxDistance = 250
-	local text = Instance.new("TextLabel")
-	text.Size = UDim2.fromScale(1, 1)
-	text.BackgroundTransparency = 1
-	text.TextScaled = true
-	text.Font = Enum.Font.GothamBold
-	text.TextColor3 = Color3.new(1, 1, 1)
-	text.TextStrokeTransparency = 0.3
-	text.Text = "Seagull"
-	text.Parent = label
-	label.Parent = body
-
 	body.Parent = layout.Root
 	gull.Body = body
 	gull.Light = light

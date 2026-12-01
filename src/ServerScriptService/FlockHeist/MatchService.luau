@@ -111,7 +111,7 @@ local function makeCrown(): BillboardGui
 	gui.Name = "LeaderCrown"
 	gui.Size = UDim2.fromOffset(56, 56) -- fixed pixels, so it reads at any distance
 	gui.StudsOffset = Vector3.new(0, Config.Match.CrownHeight, 0)
-	gui.AlwaysOnTop = true
+	gui.AlwaysOnTop = false -- nothing shows through walls but the threat icon and the own-nest pointer
 	gui.MaxDistance = math.huge
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)

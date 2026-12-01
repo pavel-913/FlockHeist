@@ -94,42 +94,44 @@ end
 -- The information layer (score, Upgrades, Lock, toasts, feed, timer) is HudClient's.
 
 local C = UIStyle.Colors
-local S = UIStyle.Size
+local H = Config.Hud
+local L = Config.Labels
 local touch = UIStyle.isTouch()
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "FlockHeistControls"
-gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = false
-gui.DisplayOrder = 2 -- above Roblox's invisible move-stick touch area
-UIStyle.attachScale(gui)
+-- The HUD root and its one UIScale belong to HudClient; the buttons and pointers live in it too.
+local gui = player:WaitForChild("PlayerGui"):WaitForChild("FlockHeistHud")
 
--- Pointers sit on a ring around the bird, never in the corners. Each is a chip with an icon and a
--- small arrow on its rim that turns toward the target:
---   TrackArrow   the thief carrying your trophy, after you tap the "stolen" banner (spec 4.6)
+-- Pointers: an icon with a small arrow turning toward the target, at the screen edge.
+--   TrackArrow   the thief carrying your trophy, after you tap the "stolen" toast (spec 4.6)
 --   RaidArrow    your nest while it is being raided
 --   NestArrow    your nest while you carry something (spec 4.4 and the first-minute guide)
 --   FoodArrow    the nearest food you can lift, in the guide's first step
--- One pointer at a time, in that order: the phone budget allows one. Rare spawns are on the minimap.
-local POINTER_RING = 120 -- layout points from the screen centre
-local function makeArrow(name: string, icon: string, color: Color3)
-	local chip = UIStyle.chip({ Name = name, Size = UDim2.fromOffset(S.MinTouch, S.MinTouch), AnchorPoint = Vector2.new(0.5, 0.5), Parent = gui, Visible = false })
-	UIStyle.icon({ Image = icon, Size = UDim2.fromOffset(30, 30), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = chip })
-	-- The arrow turns around the chip's centre: a holder the chip's size, rotated, with the arrow at its right edge.
+-- One pointer at a time, in that order. All but the food pointer show only while their target is off
+-- screen; the food pointer sits over the food when it is on screen. Rare spawns are on the minimap.
+local function makeArrow(name: string, icon: string, color: Color3, onScreen: boolean)
+	local holder = Instance.new("Frame")
+	holder.Name = name
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromOffset(H.Pointer, H.Pointer)
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Interactable = false
+	holder.Visible = false
+	holder.Parent = gui
+	UIStyle.icon({ Image = icon, Size = UDim2.fromScale(1, 1), Parent = holder })
+	-- The arrow turns around the icon's centre: a holder the icon's size, rotated, with the arrow at its right edge.
 	local turn = Instance.new("Frame")
 	turn.Name = "Turn"
 	turn.BackgroundTransparency = 1
 	turn.Size = UDim2.fromScale(1, 1)
 	turn.Interactable = false
-	turn.Parent = chip
-	local label = UIStyle.label({ Name = "Arrow", Text = "\u{25B6}", TextSize = UIStyle.TextSize.Label, Color = color, Outlined = true, Size = UDim2.fromOffset(16, 16), Position = UDim2.new(1, 4, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Parent = turn })
-	label.Interactable = false
-	return { Label = chip, Arrow = turn, Target = nil :: Vector3?, Part = nil :: BasePart?, Until = 0 }
+	turn.Parent = holder
+	UIStyle.hudText({ Name = "Arrow", Text = "\u{25B6}", TextSize = H.SmallText, Color = color, Size = UDim2.fromOffset(14, 14), Position = UDim2.new(1, 6, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Parent = turn })
+	return { Label = holder, Arrow = turn, Target = nil :: Vector3?, Part = nil :: BasePart?, Until = 0, OnScreen = onScreen }
 end
-local trackArrow = makeArrow("TrackArrow", UIStyle.Icons.Target, C.Red)
-local raidArrow = makeArrow("RaidArrow", UIStyle.Icons.Warning, C.Red)
-local nestArrow = makeArrow("NestArrow", UIStyle.Icons.House, C.Green)
-local foodArrow = makeArrow("FoodArrow", UIStyle.Icons.Pin, C.Yellow)
+local trackArrow = makeArrow("TrackArrow", UIStyle.Icons.Target, C.Red, false)
+local raidArrow = makeArrow("RaidArrow", UIStyle.Icons.Warning, C.Red, false)
+local nestArrow = makeArrow("NestArrow", UIStyle.Icons.House, C.Green, false)
+local foodArrow = makeArrow("FoodArrow", UIStyle.Icons.Pin, C.Yellow, true)
 local POINTERS = { trackArrow, raidArrow, nestArrow, foodArrow } -- priority order
 
 -- Stamina ring beside the bird: 12 dots, hidden when full, red under 25%.
@@ -159,8 +161,6 @@ for index = 1, RING_DOTS do
 	ringDots[index] = dot
 end
 staminaRing.Parent = player:WaitForChild("PlayerGui")
-
-gui.Parent = player:WaitForChild("PlayerGui")
 
 -- Flight -------------------------------------------------------------------
 
@@ -506,7 +506,7 @@ local function nestClosed(prompt: ProximityPrompt?): (string?, string?)
 	local now = Workspace:GetServerTimeNow()
 	local locked = (nest:GetAttribute("LockedUntil") or 0) - now
 	if locked > 0 then
-		return string.format("Locked for %ds", math.ceil(locked)), UIStyle.Icons.Lock
+		return string.format("%ds", math.ceil(locked)), UIStyle.Icons.Lock
 	end
 	local shield = (nest:GetAttribute("JoinShieldUntil") or 0) - now
 	local ownerId = part:GetAttribute("TrophyOwner")
@@ -514,79 +514,157 @@ local function nestClosed(prompt: ProximityPrompt?): (string?, string?)
 		shield = math.max(shield, (nest:GetAttribute("RaidShieldUntil") or 0) - now)
 	end
 	if shield > 0 then
-		return string.format("Protected for %ds", math.ceil(shield)), UIStyle.Icons.Shield
+		return string.format("%ds", math.ceil(shield)), UIStyle.Icons.Shield
 	end
 	return nil, nil
 end
 
--- Spec 4.1 and 4.3: near a rival's trophy, a label with the owner, the trophy and its income, and a
--- progress bar while you hold Grab. Drawn on your own client only.
-local raidLabel = Instance.new("BillboardGui")
-raidLabel.Name = "RaidLabel"
-raidLabel.Size = UDim2.fromOffset(210, 80)
-raidLabel.StudsOffset = Vector3.new(0, 4.5, 0)
-raidLabel.AlwaysOnTop = true
-raidLabel.Enabled = false
-raidLabel.Parent = player:WaitForChild("PlayerGui")
-local raidChip = UIStyle.chip({ Name = "Chip", Size = UDim2.fromScale(1, 1), Parent = raidLabel })
-UIStyle.icon({ Image = UIStyle.Icons.House, Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(8, 5), Parent = raidChip })
-local raidOwner = UIStyle.label({ Name = "Owner", TextSize = UIStyle.TextSize.Label, Color = C.White, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -44, 0, 24), Position = UDim2.fromOffset(36, 4), Parent = raidChip })
-local raidFood = UIStyle.icon({ Name = "FoodIcon", Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(8, 29), Parent = raidChip })
-local raidItem = UIStyle.label({ Name = "Item", TextSize = UIStyle.TextSize.Body, Color = C.White, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -44, 0, 24), Position = UDim2.fromOffset(36, 28), Parent = raidChip })
-raidOwner.TextTruncate = Enum.TextTruncate.AtEnd
-raidItem.RichText = true
-local raidStatus = UIStyle.label({ Name = "Status", TextSize = UIStyle.TextSize.Body, Color = C.Yellow, Size = UDim2.new(1, -16, 0, 20), Position = UDim2.fromOffset(8, 54), Parent = raidChip })
-local raidBar = Instance.new("Frame")
-raidBar.Name = "Bar"
-raidBar.Size = UDim2.new(1, -16, 0, 12)
-raidBar.Position = UDim2.fromOffset(8, 58)
-raidBar.BackgroundColor3 = C.Grey
-raidBar.BackgroundTransparency = 0.5 -- the track shows on the dark chip
-raidBar.BorderSizePixel = 0
-raidBar.Parent = raidChip
-local raidFill = Instance.new("Frame")
-raidFill.Name = "Fill"
-raidFill.Size = UDim2.fromScale(0, 1)
-raidFill.BackgroundColor3 = C.Yellow
-raidFill.BorderSizePixel = 0
-raidFill.Parent = raidBar
-for _, frame in { raidBar, raidFill } do
+-- The interact tag: the one text tag on screen (Config.Labels), on the thing in reach, drawn on your client
+-- only. LabelClient shows no nest or bird tag while it is up.
+--   a rival's trophy (spec 4.1 to 4.3)   its icon, name and income; the lock time or the "raided recently"
+--                                         time instead when it can't be taken; a bar filling while you hold
+--   food too heavy                        a Lift icon and the Lift still missing, in red
+--   cargo you carry with a quirk          its state: "3/4 slices", "80%", "shaking...", "FIZZ!"
+--   PC                                    the key, "E", by whatever is in reach (on touch, the Grab button)
+-- Food you can lift gets a faint highlight instead of a tag.
+local tag, tagGroup, tagScale = UIStyle.worldLabel("InteractTag", Vector2.new(220, 44), false)
+tag.Parent = player:WaitForChild("PlayerGui")
+local tagRow = Instance.new("Frame")
+tagRow.Name = "Row"
+tagRow.BackgroundTransparency = 1
+tagRow.Size = UDim2.new(1, 0, 0, 22)
+tagRow.Position = UDim2.fromScale(0, 1)
+tagRow.AnchorPoint = Vector2.new(0, 1)
+tagRow.Parent = tagGroup
+local tagLayout = Instance.new("UIListLayout")
+tagLayout.FillDirection = Enum.FillDirection.Horizontal
+tagLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+tagLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+tagLayout.SortOrder = Enum.SortOrder.LayoutOrder
+tagLayout.Padding = UDim.new(0, 4)
+tagLayout.Parent = tagRow
+local tagKey = UIStyle.hudText({ Name = "Key", Text = "E", TextSize = L.TagText, Color = C.Yellow, Size = UDim2.fromOffset(0, 22), LayoutOrder = 1, Parent = tagRow })
+local tagIcon = UIStyle.icon({ Name = "Icon", Size = UDim2.fromOffset(L.TagIcon, L.TagIcon), LayoutOrder = 2, Parent = tagRow })
+local tagText = UIStyle.hudText({ Name = "Text", TextSize = L.TagText, Size = UDim2.fromOffset(0, 22), LayoutOrder = 3, Parent = tagRow })
+tagKey.AutomaticSize = Enum.AutomaticSize.X
+tagText.AutomaticSize = Enum.AutomaticSize.X
+tagText.RichText = true
+local tagBar = Instance.new("Frame")
+tagBar.Name = "Bar"
+tagBar.Size = UDim2.new(0.5, 0, 0, 6)
+tagBar.Position = UDim2.new(0.5, 0, 0, 6)
+tagBar.AnchorPoint = Vector2.new(0.5, 0)
+tagBar.BackgroundColor3 = C.Charcoal
+tagBar.BackgroundTransparency = 0.4
+tagBar.BorderSizePixel = 0
+tagBar.Parent = tagGroup
+local tagFill = Instance.new("Frame")
+tagFill.Name = "Fill"
+tagFill.Size = UDim2.fromScale(0, 1)
+tagFill.BackgroundColor3 = C.Yellow
+tagFill.BorderSizePixel = 0
+tagFill.Parent = tagBar
+for _, frame in { tagBar, tagFill } do
 	local roundCorner = Instance.new("UICorner")
 	roundCorner.CornerRadius = UDim.new(1, 0)
 	roundCorner.Parent = frame
 end
 
-local hiddenSign: BillboardGui? = nil -- the nest sign the label replaces while it shows (they would overlap)
-local function updateRaidLabel(closed: string?)
-	local part, nest = restingTrophy(shownPrompt)
-	local sign = if part and not player:GetAttribute("Carrying") then nest:FindFirstChild("Sign") else nil
-	if hiddenSign and hiddenSign ~= sign then
-		hiddenSign.Enabled = true
-		hiddenSign = nil
+-- Food you can lift, in reach: a faint highlight (local, so only you see it; a Highlight under the camera does not draw).
+local reachGlow = Instance.new("Highlight")
+reachGlow.Name = "ReachGlow"
+reachGlow.FillColor = C.White
+reachGlow.OutlineColor = C.White
+reachGlow.FillTransparency = L.HighlightFill
+reachGlow.OutlineTransparency = L.HighlightOutline
+reachGlow.DepthMode = Enum.HighlightDepthMode.Occluded
+reachGlow.Enabled = false
+reachGlow.Parent = player.PlayerGui
+
+-- The cargo whose rope ends at your bird (CargoService ties a Beam from your root to the cargo).
+local function carriedPart(): BasePart?
+	local root = bird.Root
+	local world = Workspace:FindFirstChild("FlockHeist")
+	local loot = world and world:FindFirstChild("Loot")
+	if not root or not loot or not player:GetAttribute("Carrying") then
+		return nil
 	end
-	if sign then
-		sign.Enabled = false -- a local change: everyone else still sees it
-		hiddenSign = sign
+	for _, part in loot:GetChildren() do
+		for _, child in part:GetChildren() do
+			if child:IsA("Beam") and child.Attachment0 and child.Attachment0.Parent == root then
+				return part
+			end
+		end
 	end
-	if not part or player:GetAttribute("Carrying") then
-		raidLabel.Enabled = false
+	return nil
+end
+
+local function updateInteractTag(closed: string?, closedIcon: string?)
+	local prompt = shownPrompt
+	local part = prompt and prompt.Parent
+	local carrying = player:GetAttribute("Carrying") ~= nil
+	local lift = player:GetAttribute("Lift") or Config.Lift.Base
+	local carried = carriedPart()
+	local trophy = restingTrophy(prompt)
+	local mode, target, missing = nil, nil, 0
+	if carried and (carried:GetAttribute("LiftNow") or 0) < (carried:GetAttribute("Weight") or 0) then
+		mode, target = "Heavy", carried -- holding it, waiting for friends
+		missing = carried:GetAttribute("Weight") - (carried:GetAttribute("LiftNow") or 0)
+	elseif carried and carried:GetAttribute("QuirkText") then
+		mode, target = "Quirk", carried -- in the air: the pizza's slices, the cake's quality, the soda's fizz warning
+	elseif not carrying and trophy then
+		mode, target = "Trophy", trophy
+	elseif not carrying and part and part:IsA("BasePart") then
+		target = part
+		local weight = part:GetAttribute("Weight")
+		missing = if weight and not part:GetAttribute("TrophyOwner") then weight - (part:GetAttribute("LiftNow") or 0) - lift else 0
+		mode = if missing > 0 then "Heavy" elseif weight and not part:GetAttribute("TrophyOwner") then "Food" else "Key"
+	end
+
+	reachGlow.Adornee = if mode == "Food" then target else nil
+	reachGlow.Enabled = mode == "Food"
+
+	local camera = Workspace.CurrentCamera
+	local show = mode == "Trophy" or mode == "Heavy" or mode == "Quirk" or (mode ~= nil and not touch)
+	if not show or not target or not camera then
+		tag.Enabled = false
 		return
 	end
-	local owner = Players:GetPlayerByUserId(part:GetAttribute("TrophyOwner"))
-	raidLabel.Adornee = part
-	raidLabel.Enabled = true
-	raidOwner.Text = string.format("%s's nest", if owner then owner.DisplayName else "Someone")
-	local name = shownPrompt.ObjectText
-	raidFood.Image = UIStyle.FoodIcons[name] or UIStyle.Icons.Trophy
-	raidItem.Text = string.format('%s  <font color="#4FAE8E">+%.1f/s</font>', name, part:GetAttribute("Income") or 0)
-	local blocked = blockedReason(shownPrompt)
-	raidBar.Visible = closed == nil and blocked == nil
-	raidStatus.Visible = not raidBar.Visible
-	raidStatus.Text = closed or (if blocked then "Raided recently: " .. blocked else "")
-	raidStatus.TextColor3 = if closed then C.Yellow else C.Grey
-	local fraction = if holdStart then math.clamp((os.clock() - holdStart) / math.max(shownPrompt.HoldDuration, 0.01), 0, 1) else 0
-	raidFill.Size = UDim2.fromScale(fraction, 1)
-	raidFill.Visible = fraction > 0
+	tag.Adornee = target
+	tag.StudsOffset = Vector3.new(0, target.Size.Y / 2 + L.TagHeight, 0)
+	tag.Enabled = true
+	UIStyle.worldFit(tagGroup, tagScale, ((if bird.Root then bird.Root.Position else camera.CFrame.Position) - target.Position).Magnitude, L.InteractDistance)
+
+	local blocked = if mode == "Trophy" then blockedReason(prompt) else nil
+	tagKey.Visible = not touch and closed == nil and blocked == nil and carried == nil
+	tagBar.Visible = false
+	tagText.TextColor3 = C.White
+	if mode == "Heavy" then
+		tagIcon.Image = UIStyle.StatIcons.Lift
+		tagText.Text = tostring(math.ceil(missing))
+		tagText.TextColor3 = C.Red
+	elseif mode == "Quirk" then
+		tagIcon.Image = UIStyle.FoodIcons[player:GetAttribute("Carrying")] or ""
+		tagText.Text = target:GetAttribute("QuirkText")
+	elseif mode == "Trophy" then
+		if closed or blocked then
+			tagIcon.Image = if closed then closedIcon or UIStyle.Icons.Lock else UIStyle.Icons.Clock
+			tagText.Text = closed or blocked
+		else
+			local name = prompt.ObjectText
+			tagIcon.Image = UIStyle.FoodIcons[name] or UIStyle.Icons.Trophy
+			tagText.Text = string.format('%s  <font color="#4FAE8E">+%.1f/s</font>', name, target:GetAttribute("Income") or 0)
+			tagBar.Visible = true
+			local fraction = if holdStart then math.clamp((os.clock() - holdStart) / math.max(prompt.HoldDuration, 0.01), 0, 1) else 0
+			tagFill.Size = UDim2.fromScale(fraction, 1)
+			tagFill.Visible = fraction > 0
+		end
+	else
+		tagIcon.Image = ""
+		tagText.Text = ""
+	end
+	tagIcon.Visible = tagIcon.Image ~= ""
+	tagText.Visible = tagText.Text ~= ""
 end
 
 local function grabPress()
@@ -626,49 +704,86 @@ ContextActionService:BindAction("FlockGrab", function(_name, inputState)
 	return Enum.ContextActionResult.Pass
 end, false, Enum.KeyCode.E, Enum.KeyCode.ButtonX)
 
--- Action buttons (bottom right) ---------------------------------------------
--- Flap is the largest, in the corner. Dive to its left, Squawk above Dive, Peck left of Dive, and
--- Grab or Drop above Flap, always in that one spot. All clear of the move stick (bottom left).
+-- Touch buttons (bottom right, touch screens only; PC uses keys) ---------------
+-- Round, white at Config.Hud.ActionOpacity, thin white outline, white icon, no label; pressed is more
+-- opaque. Flap is the largest, in the corner; Dive to its left, Squawk above Dive, Peck left of Dive,
+-- Grab or Drop above Flap, always in that spot. All clear of the move stick (bottom left).
 
 local function isPress(input: InputObject): boolean
 	return input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1
 end
 
-local function actionButton(name: string, text: string, key: string, size: Vector2, right: number, bottom: number, color: string)
-	return UIStyle.button({
-		Name = name,
-		Size = UDim2.fromOffset(size.X, size.Y),
-		Position = UDim2.new(1, -right, 1, -bottom),
-		AnchorPoint = Vector2.new(1, 1),
-		Text = text,
-		Sub = if touch then nil else key,
-		TextSize = UIStyle.TextSize.Label,
-		Color = color,
-		Parent = gui,
-	})
+-- `right` and `bottom` place the circle's centre, in points from the bottom-right corner.
+local function actionButton(name: string, size: number, right: number, bottom: number, icon: string?, glyph: string?)
+	local hit = math.max(size, H.HitArea)
+	local button = Instance.new("TextButton")
+	button.Name = name
+	button.Text = ""
+	button.AutoButtonColor = false
+	button.BackgroundTransparency = 1
+	button.Selectable = false
+	button.Size = UDim2.fromOffset(hit, hit)
+	button.AnchorPoint = Vector2.new(0.5, 0.5)
+	button.Position = UDim2.new(1, -right, 1, -bottom)
+	button.Visible = touch
+	button.Parent = gui
+	local face = Instance.new("Frame")
+	face.Name = "Face"
+	face.Size = UDim2.fromOffset(size, size)
+	face.Position = UDim2.fromScale(0.5, 0.5)
+	face.AnchorPoint = Vector2.new(0.5, 0.5)
+	face.BackgroundColor3 = C.White
+	face.BackgroundTransparency = 1 - H.ActionOpacity
+	face.BorderSizePixel = 0
+	face.Interactable = false
+	face.Parent = button
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = face
+	local rim = Instance.new("UIStroke")
+	rim.Color = C.White
+	rim.Thickness = H.ActionOutline
+	rim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	rim.Parent = face
+	local iconSize = math.floor(size * H.ActionIconShare)
+	local image = UIStyle.icon({ Name = "Icon", Image = icon, Size = UDim2.fromOffset(iconSize, iconSize), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = face, Visible = icon ~= nil })
+	local label = UIStyle.hudText({ Name = "Glyph", Text = glyph or "", TextSize = iconSize, Parent = face, Visible = glyph ~= nil })
+	label.Interactable = false
+	local object = { Button = button, Face = face, Icon = image, Glyph = label, Rim = rim, Color = C.White, Opacity = H.ActionOpacity, Held = false }
+	-- Colour and resting opacity; pressed shows Config.Hud.ActionPressedOpacity.
+	function object:setLook(color: Color3, opacity: number)
+		self.Color, self.Opacity = color, opacity
+		face.BackgroundColor3 = color
+		rim.Color = color
+		face.BackgroundTransparency = 1 - (if self.Held then math.max(opacity, H.ActionPressedOpacity) else opacity)
+	end
+	button.InputBegan:Connect(function(input)
+		if isPress(input) then
+			object.Held = true
+			object:setLook(object.Color, object.Opacity)
+		end
+	end)
+	button.InputEnded:Connect(function(input)
+		if isPress(input) then
+			object.Held = false
+			object:setLook(object.Color, object.Opacity)
+		end
+	end)
+	return object
 end
 
-local M, G, A, FL = S.Margin, S.Gap, S.Action, S.Flap
-local flapButton = actionButton("Flap", "Flap", "Space", Vector2.new(FL, FL), M, M, "Yellow")
-flapButton.Label.TextSize = UIStyle.TextSize.Heading
-local diveButton = actionButton("Dive", "Dive", "Ctrl", Vector2.new(A, A), M + FL + G, M, "Cream")
-local squawkButton = actionButton("Squawk", "Squawk", "Q", Vector2.new(A, A), M + FL + G, M + A + G, "Cream")
-local peckButton = actionButton("Peck", "Peck", "R", Vector2.new(A, A), M + FL + G + A + G, M, "Cream")
-local grabButton = actionButton("Grab", "Grab", "E", Vector2.new(FL, S.GrabHeight), M, M + FL + G, "Yellow")
+local M, G = H.Margin, H.Gap
+local FL, DV, SQ, PK, GR = H.Flap, H.Dive, H.Squawk, H.Peck, H.Grab
+-- Shortcut: Dive, Squawk and Peck have no pack icon, so they use text glyphs; swap in icons when the art exists.
+local flapButton = actionButton("Flap", FL, M + FL / 2, M + FL / 2, UIStyle.Icons.Bird)
+local diveButton = actionButton("Dive", DV, M + FL + G + DV / 2, M + DV / 2, nil, "\u{25BC}")
+local squawkButton = actionButton("Squawk", SQ, M + FL + G + DV / 2, M + DV + G + SQ / 2, nil, "!")
+local peckButton = actionButton("Peck", PK, M + FL + G + DV + G + PK / 2, M + PK / 2, nil, "\u{25B6}")
+local grabButton = actionButton("Grab", GR, M + FL / 2, M + FL + G + GR / 2, UIStyle.Icons.Pin)
 grabButton.Button.Visible = false
-
--- Hold progress for a trophy grab, drawn across the Grab button's face.
-local holdFill = Instance.new("Frame")
-holdFill.Name = "HoldFill"
-holdFill.BackgroundColor3 = C.Amber
-holdFill.BorderSizePixel = 0
-holdFill.Size = UDim2.fromScale(0, 1)
-holdFill.ZIndex = 0
-holdFill.Interactable = false
-local holdCorner = Instance.new("UICorner")
-holdCorner.CornerRadius = UDim.new(0, S.ButtonCorner)
-holdCorner.Parent = holdFill
-holdFill.Parent = grabButton.Face
+grabButton:setLook(C.Yellow, H.GrabOpacity)
+-- Hold progress for a trophy grab: a ring around the Grab button.
+local setHoldRing = UIStyle.dotRing(grabButton.Face, H.RingDots, GR / 2 + 4, 5)
 
 flapButton.Button.InputBegan:Connect(function(input)
 	if isPress(input) then
@@ -705,6 +820,13 @@ grabButton.Button.InputEnded:Connect(function(input)
 	end
 end)
 
+local function setGrabIcon(image: string?, glyph: string?)
+	grabButton.Icon.Image = image or ""
+	grabButton.Icon.Visible = image ~= nil
+	grabButton.Glyph.Text = glyph or ""
+	grabButton.Glyph.Visible = glyph ~= nil
+end
+
 local function updateControls()
 	local now = Workspace:GetServerTimeNow()
 
@@ -714,43 +836,34 @@ local function updateControls()
 	end
 	local carried = player:GetAttribute("Carrying")
 	local prompt = shownPrompt
-	local closed = if carried then nil else nestClosed(prompt)
-	updateRaidLabel(closed)
+	local closed, closedIcon = nil, nil
+	if not carried then
+		closed, closedIcon = nestClosed(prompt)
+	end
+	updateInteractTag(closed, closedIcon)
+	local grabShown = false
+	setHoldRing(0, C.White)
 	if carried then
-		-- Drop shows the food's icon, so Grab and Drop never look alike (spec 3); the name if it has none.
-		local foodIcon = UIStyle.FoodIcons[carried]
-		grabButton.Button.Visible = true
-		grabButton:setColor("Cream")
-		grabButton:setIcon(foodIcon)
-		if foodIcon then
-			grabButton:setText("Drop", if touch then nil else "E")
-		else
-			grabButton:setText("Drop", if touch then tostring(carried) else "E  " .. tostring(carried))
-		end
-		holdFill.Size = UDim2.fromScale(0, 1)
+		-- Drop shows the carried food's icon (a trophy for food the packs have no icon for).
+		grabShown = true
+		setGrabIcon(UIStyle.FoodIcons[carried] or UIStyle.Icons.Trophy)
+		grabButton:setLook(C.Yellow, H.GrabOpacity)
 	elseif closed then
-		grabButton.Button.Visible = false -- a locked or shielded nest: no Grab, the label says why
+		grabShown = false -- a locked or shielded nest: no Grab, the tag says why
 	elseif prompt and prompt.Parent then
-		grabButton.Button.Visible = true
-		grabButton:setIcon(nil)
-		local blocked = blockedReason(prompt)
+		grabShown = true
 		local isCargo = prompt.Parent:GetAttribute("Weight") ~= nil
-		local verb = if isCargo then "Grab" else prompt.ActionText
-		if blocked then
-			grabButton:setColor("Grey")
-			grabButton:setText("Wait", blocked)
-		elseif holdStart then
-			grabButton:setColor("Yellow")
-			grabButton:setText("Hold", prompt.ObjectText)
-			local fraction = math.clamp((os.clock() - holdStart) / math.max(prompt.HoldDuration, 0.01), 0, 1)
-			holdFill.Size = UDim2.fromScale(fraction, 1)
+		local isTrophy = prompt.Parent:GetAttribute("TrophyOwner") ~= nil
+		setGrabIcon(if not isCargo then UIStyle.Icons.House elseif isTrophy then UIStyle.Icons.Trophy else UIStyle.Icons.Pin)
+		if blockedReason(prompt) then
+			grabButton:setLook(C.Grey, H.ActionOpacity) -- the tag shows the time left
+			setGrabIcon(UIStyle.Icons.Clock)
 		else
-			grabButton:setColor("Yellow")
-			grabButton:setText(verb, if touch then prompt.ObjectText else "E  " .. prompt.ObjectText)
-			holdFill.Size = UDim2.fromScale(0, 1)
+			grabButton:setLook(C.Yellow, H.GrabOpacity)
+			if holdStart then
+				setHoldRing((os.clock() - holdStart) / math.max(prompt.HoldDuration, 0.01), C.Yellow)
+			end
 		end
-	else
-		grabButton.Button.Visible = false
 	end
 
 	-- The podium and results own the screen: no action buttons meanwhile.
@@ -758,23 +871,17 @@ local function updateControls()
 	local results = match and match:FindFirstChild("Results")
 	local resultsUp = results ~= nil and results.Visible
 	for _, button in { flapButton, diveButton, squawkButton, peckButton } do
-		button.Button.Visible = not resultsUp
+		button.Button.Visible = touch and not resultsUp
 	end
-	if resultsUp then
-		grabButton.Button.Visible = false
-	end
+	grabButton.Button.Visible = touch and grabShown and not resultsUp
 
-	-- Peck and Squawk show their cooldowns.
-	local peckLeft = (player:GetAttribute("PeckReadyAt") or 0) - now
-	if peckLeft > 0 then
-		peckButton:setColor("Grey")
-		peckButton:setText(string.format("%ds", math.ceil(peckLeft)), if touch then nil else "R")
-	else
-		peckButton:setColor("Cream")
-		peckButton:setText("Peck", if touch then nil else "R")
-	end
-	local squawkLeft = lastSquawk + Config.Human.SquawkCooldown - os.clock()
-	squawkButton:setColor(if squawkLeft > 0 then "Grey" else "Cream")
+	-- Peck and Squawk dim while cooling down.
+	local peckReady = (player:GetAttribute("PeckReadyAt") or 0) <= now
+	peckButton:setLook(C.White, if peckReady then H.ActionOpacity else H.ActionCooldownOpacity)
+	peckButton.Glyph.TextTransparency = if peckReady then 0 else 0.6
+	local squawkReady = lastSquawk + Config.Human.SquawkCooldown <= os.clock()
+	squawkButton:setLook(C.White, if squawkReady then H.ActionOpacity else H.ActionCooldownOpacity)
+	squawkButton.Glyph.TextTransparency = if squawkReady then 0 else 0.6
 
 	-- Stamina ring: hidden when full, red under 25%.
 	local fraction = math.clamp(bird.Stamina / staminaMax(), 0, 1)
@@ -865,198 +972,6 @@ local function updateNestPointer()
 	end
 end
 
--- Your own nest sign shrinks to one line (Compact) when you are close. Seen from behind, the spot above
--- your nest is often right where the toast is, so your sign (full or compact) takes the first of four spots
--- that is clear of the toast slot, your bird and the HUD: above the nest, right, left, up-left, up-right, under;
--- up close, the one-line chip goes beside the bird instead (placeNearBird). No clear spot: no sign.
--- (StudsOffset is in camera space, so "right" stays right on screen.) Local changes: everyone else sees the
--- full sign above the nest.
-local signAbove: { [BillboardGui]: Vector3 } = {} -- each sign's own offset, as NestService set it
-local HUD_OBSTACLES = { FlockHeistHud = { "ScoreChip", "Upgrades", "Lock", "Feed", "Order", "Timer" }, FlockHeistControls = { "Flap", "Dive", "Squawk", "Peck", "Grab", "TrackArrow", "RaidArrow", "NestArrow", "FoodArrow" }, FlockHeistMatch = { "Minimap" } }
-
-local function overlaps(a: Rect, b: Rect): boolean
-	return a.Min.X < b.Max.X and b.Min.X < a.Max.X and a.Min.Y < b.Max.Y and b.Min.Y < a.Max.Y
-end
-
-local function guiRect(object: GuiObject, extraHeight: number?): Rect
-	local at, size = object.AbsolutePosition, object.AbsoluteSize
-	return Rect.new(at.X, at.Y, at.X + size.X, at.Y + math.max(size.Y, extraHeight or 0))
-end
-
--- What the chip must not cover, in HUD pixels (below the top bar): the toast slot (as tall as a two-line
--- toast, shown or not), the bird, the visible HUD pieces and Roblox's move stick.
-local function signObstacles(camera: Camera, root: BasePart, inset: Vector2): { Rect }
-	local list = {}
-	local hud = player.PlayerGui:FindFirstChild("FlockHeistHud")
-	local toast = hud and hud:FindFirstChild("Toast")
-	if toast then
-		table.insert(list, guiRect(toast, 62 * UIStyle.scaleFor(camera.ViewportSize)))
-	end
-	-- The bird: its character's bounding box (hats and hair included), all 8 corners projected.
-	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
-	local frame, extent = CFrame.new(root.Position), Vector3.new(4, 6, 4)
-	if bird.Character then
-		frame, extent = bird.Character:GetBoundingBox()
-	end
-	for _, x in { -0.5, 0.5 } do
-		for _, y in { -0.5, 0.5 } do
-			for _, z in { -0.5, 0.5 } do
-				local v = camera:WorldToViewportPoint((frame * CFrame.new(extent * Vector3.new(x, y, z))).Position)
-				minX, minY, maxX, maxY = math.min(minX, v.X), math.min(minY, v.Y), math.max(maxX, v.X), math.max(maxY, v.Y)
-			end
-		end
-	end
-	table.insert(list, Rect.new(minX, minY - inset.Y, maxX, maxY - inset.Y))
-	-- Roblox's move stick as drawn (not its big invisible touch zone).
-	local touchGui = player.PlayerGui:FindFirstChild("TouchGui")
-	if touchGui then
-		for _, name in { "ThumbstickStart", "ThumbstickFrame" } do
-			local stick = touchGui:FindFirstChild(name, true)
-			if stick and stick:IsA("GuiObject") and stick.Visible and stick.AbsoluteSize.X > 0 then
-				table.insert(list, guiRect(stick))
-			end
-		end
-	end
-	for guiName, names in HUD_OBSTACLES do
-		local screen = player.PlayerGui:FindFirstChild(guiName)
-		for _, name in names do
-			local object = screen and screen:FindFirstChild(name)
-			-- (The feed frame counts only while it has lines.)
-			if object and object:IsA("GuiObject") and object.Visible and (name ~= "Feed" or #object:GetChildren() > 1) then
-				table.insert(list, guiRect(object))
-			end
-		end
-	end
-	return list
-end
-
--- Up close: the one-line chip goes beside your bird on screen (left, right, below or above its box), the
--- first spot clear of everything else. Its anchor sits a few studs in front of the nest, so the nest never
--- hides it. Returns false when no spot is clear (the chip hides then).
-local NEAR_GAP = 6 -- pixels between the bird and the chip
-local function placeNearBird(sign: BillboardGui, nest: BasePart, camera: Camera, bird: Rect, inset: Vector2, obstacles: { Rect }): boolean
-	local size = sign.Compact.AbsoluteSize
-	if size.X == 0 then
-		size = Vector2.new(130, 28) -- not laid out yet: about one line
-	end
-	local midX, midY = (bird.Min.X + bird.Max.X) / 2, (bird.Min.Y + bird.Max.Y) / 2
-	local viewport = camera.ViewportSize
-	for _, at in {
-		Vector2.new(bird.Min.X - NEAR_GAP - size.X, midY - size.Y / 2),
-		Vector2.new(bird.Max.X + NEAR_GAP, midY - size.Y / 2),
-		Vector2.new(midX - size.X / 2, bird.Max.Y + NEAR_GAP),
-		Vector2.new(midX - size.X / 2, bird.Min.Y - NEAR_GAP - size.Y),
-	} do
-		local box = Rect.new(at.X, at.Y, at.X + size.X, at.Y + size.Y)
-		local clear = box.Min.X >= 0 and box.Max.X <= viewport.X and box.Min.Y >= 0 and box.Max.Y <= viewport.Y - inset.Y
-		for index, obstacle in obstacles do
-			clear = clear and (index == 2 or not overlaps(box, obstacle)) -- obstacle 2 is the bird itself
-		end
-		if clear then
-			local centre = at + size / 2 + Vector2.new(0, inset.Y)
-			local ray = camera:ViewportPointToRay(centre.X, centre.Y)
-			local look = camera.CFrame.LookVector
-			local depth = math.max(2, (nest.Position - camera.CFrame.Position):Dot(look) - 6)
-			local point = ray.Origin + ray.Direction * (depth / ray.Direction:Dot(look))
-			sign.StudsOffset = camera.CFrame:VectorToObjectSpace(point - nest.Position)
-			sign.SizeOffset = Vector2.zero
-			sign.Compact.AnchorPoint = Vector2.new(0.5, 0.5)
-			sign.Compact.Position = UDim2.fromScale(0.5, 0.5)
-			return true
-		end
-	end
-	return false
-end
-
-local adjusted: { [BillboardGui]: boolean } = {} -- signs this client has moved, to put back if the nest changes hands
-local function updateOwnSign()
-	local root = bird.Root
-	local camera = Workspace.CurrentCamera
-	local inset = GuiService:GetGuiInset()
-	for _, nest in CollectionService:GetTagged("FlockHeistNest") do
-		local sign = nest:FindFirstChild("Sign")
-		if sign and sign:FindFirstChild("Chip") and sign:FindFirstChild("Compact") then
-			signAbove[sign] = signAbove[sign] or sign.StudsOffset
-			local own = nest:GetAttribute("OwnerId") == player.UserId and root ~= nil and camera ~= nil
-			if own then
-				adjusted[sign] = true
-				local close = (root.Position - nest.Position).Magnitude < Config.Raid.OwnSignCompactDistance
-				local side = nest.Size.X / 2 + 3 -- clear of the nest, which would hide part of the chip
-				local spots = {
-					{ Offset = signAbove[sign], Gui = Vector2.new(0, 0.5), Anchor = Vector2.new(0.5, 1), Box = Vector2.new(-0.5, -1) },
-					{ Offset = Vector3.new(side, 0, 0), Gui = Vector2.new(0.5, 0), Anchor = Vector2.new(0, 0.5), Box = Vector2.new(0, -0.5) },
-					{ Offset = Vector3.new(-side, 0, 0), Gui = Vector2.new(-0.5, 0), Anchor = Vector2.new(1, 0.5), Box = Vector2.new(-1, -0.5) },
-					{ Offset = Vector3.new(-side, side, 0), Gui = Vector2.new(-0.5, 0), Anchor = Vector2.new(1, 0.5), Box = Vector2.new(-1, -0.5) },
-					{ Offset = Vector3.new(side, side, 0), Gui = Vector2.new(0.5, 0), Anchor = Vector2.new(0, 0.5), Box = Vector2.new(0, -0.5) },
-					{ Offset = Vector3.new(0, -(nest.Size.Y / 2 + 0.5), 0), Gui = Vector2.new(0, -0.5), Anchor = Vector2.new(0.5, 0), Box = Vector2.new(-0.5, 0) },
-				}
-				-- The 12-thing budget: like the feed, your label steps aside while a banner or a tracking, raid or
-				-- nest pointer shows (not the guide's food pointer: the first minute is never busy).
-				local hype = player.PlayerGui:FindFirstChild("FlockHeistHype")
-				local banner = hype and hype:FindFirstChild("Banner")
-				local pointing = trackArrow.Label.Visible or raidArrow.Label.Visible or nestArrow.Label.Visible
-				if pointing or (banner and banner.Visible) then
-					sign.Chip.Visible = false
-					sign.Compact.Visible = false
-					continue
-				end
-				local obstacles = signObstacles(camera, root, inset)
-				if close then
-					sign.Chip.Visible = false
-					sign.Compact.Visible = placeNearBird(sign, nest, camera, obstacles[2], inset, obstacles)
-					continue
-				end
-				-- The full sign first; if it fits nowhere, the one-line chip; if that fits nowhere either (your
-				-- nest right behind your bird), no sign.
-				local chosen, useCompact = nil, true
-				for _, compact in { false, true } do
-					local size = (if compact then sign.Compact else sign.Chip).AbsoluteSize
-					if compact and size.X == 0 then
-						size = Vector2.new(130, 28) -- not laid out yet (never shown): about one line
-					end
-					for _, spot in spots do
-						-- Where this spot puts the chip on screen: the offset point, then the chip around it.
-						local point = camera:WorldToViewportPoint((CFrame.new(nest.Position, nest.Position + camera.CFrame.LookVector) * CFrame.new(spot.Offset)).Position)
-						local x, y = point.X + spot.Box.X * size.X, point.Y - inset.Y + spot.Box.Y * size.Y
-						local box = Rect.new(x, y, x + size.X, y + size.Y)
-						local clear = point.Z > 0
-						for _, obstacle in obstacles do
-							clear = clear and not overlaps(box, obstacle)
-						end
-						if clear then
-							chosen, useCompact = spot, compact
-							break
-						end
-					end
-					if chosen then
-						break
-					end
-				end
-				sign.Chip.Visible = chosen ~= nil and not useCompact
-				sign.Compact.Visible = chosen ~= nil and useCompact
-				if not chosen then
-					continue
-				end
-				sign.StudsOffset = chosen.Offset
-				sign.SizeOffset = chosen.Gui
-				sign.Compact.AnchorPoint = chosen.Anchor
-				sign.Compact.Position = UDim2.fromScale(chosen.Anchor.X, chosen.Anchor.Y)
-				-- The full chip is as wide as the sign: only its height needs anchoring.
-				sign.Chip.AnchorPoint = Vector2.new(0, chosen.Anchor.Y)
-				sign.Chip.Position = UDim2.fromScale(0, chosen.Anchor.Y)
-			elseif adjusted[sign] then
-				adjusted[sign] = nil
-				sign.Chip.Visible = nest:GetAttribute("OwnerId") ~= nil
-				sign.Compact.Visible = false
-				sign.SizeOffset = Vector2.new(0, 0.5)
-				sign.StudsOffset = signAbove[sign]
-				sign.Chip.AnchorPoint = Vector2.new(0, 1)
-				sign.Chip.Position = UDim2.fromScale(0, 1)
-			end
-		end
-	end
-end
-
 -- The guide's first step: the nearest food this bird can lift on its own.
 local function updateFoodPointer()
 	foodArrow.Target = nil
@@ -1083,8 +998,8 @@ local function updateFoodPointer()
 	end
 end
 
--- Revenge mark: a red marker over the bird who raided you. It is made here, on your own client,
--- so only you see it.
+-- Revenge mark: a red target icon over the bird who raided you (no text). Made on your own client, so only
+-- you see it; like every world label it does not show through walls.
 remotes:WaitForChild("RevengeMark").OnClientEvent:Connect(function(raider: Player, seconds: number)
 	revengeUntil[raider.UserId] = os.clock() + seconds
 	local head = raider.Character and raider.Character:FindFirstChild("Head")
@@ -1098,56 +1013,58 @@ remotes:WaitForChild("RevengeMark").OnClientEvent:Connect(function(raider: Playe
 	local marker = Instance.new("BillboardGui")
 	marker.Name = "Revenge_" .. raider.UserId
 	marker.Adornee = head
-	marker.Size = UDim2.fromOffset(140, 50)
+	marker.Size = UDim2.fromOffset(L.ThreatIcon, L.ThreatIcon) -- fixed pixels: never grows up close
 	marker.StudsOffset = Vector3.new(0, 4, 0)
-	marker.AlwaysOnTop = true
-	local text = Instance.new("TextLabel")
-	text.Size = UDim2.fromScale(1, 1)
-	text.BackgroundTransparency = 1
-	text.TextScaled = true
-	text.Font = UIStyle.Font
-	text.TextColor3 = UIStyle.Colors.Red
-	text.TextStrokeTransparency = 0
-	text.Text = "REVENGE"
-	text.Parent = marker
+	marker.AlwaysOnTop = false
+	UIStyle.icon({ Image = UIStyle.Icons.Target, Size = UDim2.fromScale(1, 1), Parent = marker })
 	marker.Parent = player.PlayerGui
 	task.delay(seconds, function()
 		marker:Destroy()
 	end)
 end)
 
--- Points a pointer chip at its target from a ring around the bird (the screen centre), never a corner.
+-- Places a pointer at the screen edge, toward its target. Targets on screen hide the pointer, except the
+-- guide's food pointer, which then sits over the food.
 local function updateArrow(arrow)
-	local chip = arrow.Label
+	local holder = arrow.Label
 	local camera = Workspace.CurrentCamera
 	local part = arrow.Part
 	local target = if part then (if part.Parent then part.Position else nil) else arrow.Target
 	if not target or os.clock() > arrow.Until or not camera then
-		chip.Visible = false
+		holder.Visible = false
 		return
 	end
-	local viewport = camera.ViewportSize
 	local point = camera:WorldToViewportPoint(target)
-	local centre = viewport / 2
-	local direction = Vector2.new(point.X, point.Y) - centre
-	if point.Z < 0 then
-		direction = -direction -- behind the camera: flip so the pointer points the right way
+	local viewport = camera.ViewportSize
+	local onScreen = point.Z > 0 and point.X >= 0 and point.X <= viewport.X and point.Y >= 0 and point.Y <= viewport.Y
+	if onScreen and not arrow.OnScreen then
+		holder.Visible = false
+		return
 	end
+	-- Into HUD layout points: the HUD sits below the top bar inset and is drawn at its UIScale.
+	local scale = UIStyle.hudScale()
+	local inset = GuiService:GetGuiInset()
+	local size = gui.AbsoluteSize / scale
+	local centre = size / 2
+	local at = (Vector2.new(point.X, point.Y) - inset) / scale
+	if point.Z < 0 then
+		at = centre - (at - centre) -- behind the camera: flip so the pointer points the right way
+	end
+	local direction = at - centre
 	if direction.Magnitude < 1 then
 		direction = Vector2.new(0, 1)
 	end
-	-- The gui sits below the top bar inset and is drawn at UIStyle's scale: convert pixels to layout points.
-	local inset = GuiService:GetGuiInset()
-	local scale = UIStyle.scaleFor(viewport)
-	local middle = (centre - inset) / scale
-	-- An ellipse that fits the screen: below the toast row, clear of the side columns.
-	local rx = math.min(POINTER_RING * 1.4, middle.X - 266) -- 266: clear of the Lock button (right edge 240) and the right-hand buttons
-	local ry = math.min(POINTER_RING, middle.Y - 76)
-	local unit = direction.Unit
-	local at = middle + Vector2.new(unit.X * rx, unit.Y * ry)
-	chip.Position = UDim2.fromOffset(at.X, at.Y)
+	if onScreen then
+		at -= Vector2.new(0, H.Pointer) -- over the food
+	else
+		local edge = H.PointerEdge
+		local reach = math.min((centre.X - edge) / math.max(math.abs(direction.X), 1e-3), (centre.Y - edge) / math.max(math.abs(direction.Y), 1e-3))
+		at = centre + direction * reach
+	end
+	holder.Position = UDim2.fromOffset(at.X, at.Y)
+	arrow.Arrow.Visible = not onScreen
 	arrow.Arrow.Rotation = math.deg(math.atan2(direction.Y, direction.X))
-	chip.Visible = true
+	holder.Visible = true
 end
 
 -- Fizzing soda: a sideways shove while flying.
@@ -1193,5 +1110,4 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 	gui:SetAttribute("PointerShown", shown) -- HudClient hides the feed while a pointer shows
-	updateOwnSign() -- after the pointers: it steps aside for one
 end)

@@ -372,4 +372,140 @@ end
 -- Self-check: phones stay at 1x, a 1080p PC screen is scaled up.
 assert(UIStyle.scaleFor(Vector2.new(844, 390)) == 1 and UIStyle.scaleFor(Vector2.new(1920, 1080)) > 1.5, "UIStyle scale self-check")
 
+-- The quiet in-match HUD -----------------------------------------------------------------------------
+-- One scaling rule for the whole HUD (Config.Hud): touch scales from a 375-point-high phone, mouse and
+-- keyboard from a 720-high screen, each clamped. Menus keep scaleFor above.
+local Hud = require(script.Parent:WaitForChild("Config")).Hud
+
+function UIStyle.hudScaleFor(viewport: Vector2, touch: boolean): number
+	if touch then
+		return math.clamp(viewport.Y / Hud.TouchBaseHeight, Hud.TouchMinScale, Hud.TouchMaxScale)
+	end
+	return math.clamp(viewport.Y / Hud.MouseBaseHeight, Hud.MouseMinScale, Hud.MouseMaxScale)
+end
+assert(UIStyle.hudScaleFor(Vector2.new(812, 375), true) == 1 and UIStyle.hudScaleFor(Vector2.new(1920, 1080), false) == 1.4, "UIStyle hud scale self-check")
+
+-- The HUD's current scale and its size in layout points, for code that converts screen pixels.
+function UIStyle.hudScale(): number
+	local camera = Workspace.CurrentCamera
+	return UIStyle.hudScaleFor(if camera then camera.ViewportSize else Vector2.new(812, 375), UIStyle.isTouch())
+end
+
+-- Gives a ScreenGui the HUD's UIScale, kept in step with the viewport. Returns the UIScale.
+function UIStyle.attachHudScale(gui: ScreenGui): UIScale
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	local scale = Instance.new("UIScale")
+	scale.Parent = gui
+	local function update()
+		scale.Scale = UIStyle.hudScale()
+	end
+	local function watch()
+		local camera = Workspace.CurrentCamera
+		if camera then
+			camera:GetPropertyChangedSignal("ViewportSize"):Connect(update)
+		end
+		update()
+	end
+	Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watch)
+	watch()
+	return scale
+end
+
+-- HUD text: white with a charcoal outline, no plate. props as UIStyle.label, plus Stroke (px).
+function UIStyle.hudText(props): TextLabel
+	local label = UIStyle.label(props)
+	label.TextColor3 = props.Color or UIStyle.Colors.White
+	label.TextStrokeTransparency = 1
+	local s = Instance.new("UIStroke")
+	s.Color = UIStyle.Colors.Charcoal
+	s.Thickness = props.Stroke or Hud.Stroke
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	s.Parent = label
+	return label
+end
+
+-- A ring of dots around a parent's centre; returns set(fraction, color): the first `fraction` of the dots
+-- (clockwise from the top) take `color`, the rest are hidden.
+function UIStyle.dotRing(parent: GuiObject, count: number, radius: number, dot: number)
+	local dots = {}
+	for index = 1, count do
+		local angle = (index - 1) / count * 2 * math.pi
+		local d = Instance.new("Frame")
+		d.Name = "RingDot" .. index
+		d.Size = UDim2.fromOffset(dot, dot)
+		d.AnchorPoint = Vector2.new(0.5, 0.5)
+		d.Position = UDim2.new(0.5, math.sin(angle) * radius, 0.5, -math.cos(angle) * radius)
+		d.BorderSizePixel = 0
+		d.Interactable = false
+		d.Visible = false
+		corner(d, dot)
+		d.Parent = parent
+		dots[index] = d
+	end
+	return function(fraction: number, color: Color3)
+		local lit = math.ceil(math.clamp(fraction, 0, 1) * count - 1e-6)
+		for index, d in dots do
+			d.Visible = index <= lit
+			d.BackgroundColor3 = color
+		end
+	end
+end
+
+-- World labels (Config.Labels): full size up close, smaller with distance but never larger than full size,
+-- and fading out over the last FadeShare of their range. `group` is the label's CanvasGroup, `scale` its UIScale.
+local Labels = require(script.Parent:WaitForChild("Config")).Labels
+function UIStyle.worldFit(group: CanvasGroup, scale: UIScale, distance: number, range: number)
+	scale.Scale = math.clamp(Labels.FullSizeDistance / math.max(distance, 0.01), Labels.MinScale, 1)
+	local fadeStart = range * (1 - Labels.FadeShare)
+	group.GroupTransparency = math.clamp((distance - fadeStart) / math.max(range - fadeStart, 0.01), 0, 1)
+end
+
+-- A world label: a BillboardGui (fixed pixel size: the most it will ever be) holding a CanvasGroup "Group"
+-- with a UIScale, for UIStyle.worldFit. Returns gui, group, scale.
+function UIStyle.worldLabel(name: string, size: Vector2, alwaysOnTop: boolean): (BillboardGui, CanvasGroup, UIScale)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = name
+	gui.Size = UDim2.fromOffset(size.X, size.Y)
+	gui.AlwaysOnTop = alwaysOnTop
+	gui.LightInfluence = 0
+	gui.ResetOnSpawn = false
+	gui.Enabled = false
+	local group = Instance.new("CanvasGroup")
+	group.Name = "Group"
+	group.Size = UDim2.fromScale(1, 1)
+	group.AnchorPoint = Vector2.new(0.5, 1) -- shrinks toward its bottom centre, the point it labels
+	group.Position = UDim2.fromScale(0.5, 1)
+	group.BackgroundTransparency = 1
+	group.Parent = gui
+	local scale = Instance.new("UIScale")
+	scale.Parent = group
+	return gui, group, scale
+end
+
+-- A round HUD button: a circle (`Size` points, dark at Config.Hud.RoundOpacity, no lip, no outline) inside
+-- a transparent hit area at least Config.Hud.HitArea square. props: Size, Icon, Name, Position,
+-- AnchorPoint, Parent. Returns { Button (the hit area), Face (the circle), Icon }.
+function UIStyle.roundButton(props)
+	local hit = math.max(props.Size, Hud.HitArea)
+	local button = Instance.new("TextButton")
+	button.Text = ""
+	button.AutoButtonColor = false
+	button.BackgroundTransparency = 1
+	button.Selectable = false
+	place(button, { Name = props.Name, Size = UDim2.fromOffset(hit, hit), Position = props.Position, AnchorPoint = props.AnchorPoint, Parent = props.Parent })
+	local face = Instance.new("Frame")
+	face.Name = "Face"
+	face.Size = UDim2.fromOffset(props.Size, props.Size)
+	face.Position = UDim2.fromScale(0.5, 0.5)
+	face.AnchorPoint = Vector2.new(0.5, 0.5)
+	face.BackgroundColor3 = UIStyle.Colors.Charcoal
+	face.BackgroundTransparency = 1 - Hud.RoundOpacity
+	face.BorderSizePixel = 0
+	face.Interactable = false
+	face.Parent = button
+	corner(face, props.Size)
+	local icon = UIStyle.icon({ Name = "Icon", Image = props.Icon, Size = UDim2.fromScale(0.62, 0.62), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = face })
+	return { Button = button, Face = face, Icon = icon }
+end
+
 return UIStyle

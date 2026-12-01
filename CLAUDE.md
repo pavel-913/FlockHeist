@@ -64,6 +64,7 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/HypeClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.HypeClient` | LocalScript (experiment/match branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/HudClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.HudClient` | LocalScript (experiment/match branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/GuideClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.GuideClient` | LocalScript (experiment/match branch) |
+| `StarterPlayer/StarterPlayerScripts/FlockHeist/LabelClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.LabelClient` | LocalScript (experiment/match branch) |
 
 `FlockHeist` in each service is a Folder.
 

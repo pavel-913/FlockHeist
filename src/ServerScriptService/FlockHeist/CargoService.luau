@@ -41,10 +41,6 @@ local canTakeTrophy = function(_raider: Player, _owner: Player): (boolean, strin
 end
 local onTrophyTaken = function(_owner: Player, _part: BasePart, _thief: Player, _itemName: string) end
 
-local COLOR_IDLE = Color3.new(1, 1, 1)
-local COLOR_READY = Color3.fromRGB(120, 235, 130)
-local COLOR_HEAVY = Color3.fromRGB(255, 120, 110)
-
 -- x1 for normal loot; Golden and Rainbow multiply the payout and the trophy income.
 local function rarityMultiplier(cargo): number
 	return if cargo.Rarity then Config.Rare.Kinds[cargo.Rarity].Multiplier else 1
@@ -114,37 +110,18 @@ local function totalLift(cargo): number
 	return sum
 end
 
+-- No floating text on cargo (Config.Labels): the client's interact tag reads these attributes instead.
+--   LiftNow    the carriers' total Lift, so a bird in reach sees how much Lift is still missing
+--   QuirkText  the quirk state ("3/4 slices", "80%", "FIZZ!"), shown on the carrier's tag
 local function updateLabel(cargo)
-	local def = cargo.Def
-	local title = CargoQuirks.title(cargo)
-	if cargo.Rarity then
-		title = Config.Rare.Kinds[cargo.Rarity].Label .. " " .. title
+	local part = cargo.Part
+	local lift = totalLift(cargo)
+	if part:GetAttribute("LiftNow") ~= lift then
+		part:SetAttribute("LiftNow", lift)
 	end
-	local trophy = cargo.Trophy
-	if cargo.Thief then
-		cargo.Label.Text = title .. " - grab it back!"
-		cargo.Label.TextColor3 = COLOR_HEAVY
-	elseif trophy and #cargo.Carriers == 0 then
-		cargo.Label.Text = string.format("%s - %s's trophy", title, trophy.Owner.DisplayName)
-		cargo.Label.TextColor3 = COLOR_IDLE
-	elseif trophy and cargo.Carriers[1] ~= trophy.Owner then
-		-- In the air with a raider: everyone can see who is stealing it.
-		local lift = totalLift(cargo)
-		cargo.Label.Text = string.format(
-			"%s - stolen by %s! Lift %d / %d",
-			title,
-			cargo.Carriers[1].DisplayName,
-			lift,
-			def.Weight
-		)
-		cargo.Label.TextColor3 = COLOR_HEAVY
-	elseif #cargo.Carriers == 0 then
-		cargo.Label.Text = string.format("%s - Weight %d", title, def.Weight)
-		cargo.Label.TextColor3 = COLOR_IDLE
-	else
-		local lift = totalLift(cargo)
-		cargo.Label.Text = string.format("%s - Lift %d / %d", title, lift, def.Weight)
-		cargo.Label.TextColor3 = if lift >= def.Weight then COLOR_READY else COLOR_HEAVY
+	local quirk = CargoQuirks.state(cargo)
+	if part:GetAttribute("QuirkText") ~= quirk then
+		part:SetAttribute("QuirkText", quirk)
 	end
 end
 
@@ -254,7 +231,6 @@ local function resetHome(cargo)
 	end
 	part.Transparency = 0
 	cargo.Prompt.Enabled = true
-	cargo.Billboard.Enabled = true
 	cargo.Lifted = false
 	cargo.DroppedAt = nil
 	cargo.State = "Active"
@@ -327,7 +303,6 @@ local function bank(cargo, nest)
 	part.CanCollide = false
 	part.Transparency = 1
 	cargo.Prompt.Enabled = false
-	cargo.Billboard.Enabled = false
 	cargo.Lifted = false
 
 	-- A snatched snack comes back on the snacker's schedule, other loot on the respawn timer.
@@ -464,22 +439,6 @@ function createCargo(entry, folder: Instance)
 	ropePoint.Position = Vector3.new(0, def.Size.Y / 2, 0)
 	ropePoint.Parent = part
 
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "Info"
-	billboard.Size = UDim2.fromOffset(230, 30)
-	billboard.StudsOffset = Vector3.new(0, def.Size.Y / 2 + 2.2, 0)
-	billboard.AlwaysOnTop = true
-	billboard.MaxDistance = 70
-	billboard.Parent = part
-
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
-	label.TextStrokeTransparency = 0.3
-	label.Parent = billboard
-
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Grab / let go"
 	prompt.ObjectText = def.Name
@@ -507,8 +466,6 @@ function createCargo(entry, folder: Instance)
 		OneOff = entry.OneOff, -- a rare spawn: removed once banked instead of respawning
 		Reach = reach,
 		RopePoint = ropePoint,
-		Billboard = billboard,
-		Label = label,
 		Prompt = prompt,
 		Carriers = {},
 		Ropes = {},

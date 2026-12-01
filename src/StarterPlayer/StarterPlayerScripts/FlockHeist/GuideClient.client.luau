@@ -6,7 +6,7 @@
 --   1  "Steal food. Grow your flock!"   FlightClient points at the nearest food you can lift
 --   2  "Tap Grab!"                      a dashed ring around the Grab button          (food in reach)
 --   3  "Take it to your nest!"          FlightClient's nest pointer shows while carrying (grabbed)
---   4  "Your food earns Crumbs!"        the income pill turns yellow (HudClient)    (income starts)
+--   4  "Your food earns Crumbs!"        the income line turns yellow (HudClient)    (income starts)
 --   5  "Recruit a pigeon!"              a dashed ring around Upgrades, then around Lift's price
 --                                                                                   (Lift is affordable)
 -- Done once Lift goes up. Dropping the food in step 3 goes back to step 1.
@@ -39,7 +39,7 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "FlockHeistGuide"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = false
-gui.DisplayOrder = 3
+gui.DisplayOrder = 4 -- above the HUD (2) and the Upgrades panel (3)
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local DASHES = 18
@@ -129,7 +129,7 @@ RunService.RenderStepped:Connect(function()
 		return
 	end
 
-	local controls = player.PlayerGui:FindFirstChild("FlockHeistControls")
+	local controls = player.PlayerGui:FindFirstChild("FlockHeistHud") -- the touch buttons live in the HUD root
 	local hud = player.PlayerGui:FindFirstChild("FlockHeistHud")
 	local carrying = player:GetAttribute("Carrying") ~= nil
 	local target = nil
@@ -178,7 +178,8 @@ RunService.RenderStepped:Connect(function()
 			finished = true
 		elseif level < Config.Stats.Lift.MaxLevel and stat("Crumbs") >= Config.statCost("Lift", level) then
 			show(5, TEXT[5])
-			local panel = hud and hud:FindFirstChild("UpgradePanel")
+			local menu = player.PlayerGui:FindFirstChild("FlockHeistMenu")
+			local panel = menu and menu:FindFirstChild("UpgradePanel")
 			if panel and panel.Visible then
 				target = panel:FindFirstChild("BuyLift")
 			else

@@ -3,7 +3,7 @@
 --
 --   Centre        at match end: a podium for the top three (medals), then a results list for everyone with
 --                 score, XP and awards. A cream panel that fits a 280-point-tall phone screen.
---   Top right     a rounded-square minimap that turns with the camera: faint outlines of the landmarks (tree,
+--   Top right     a round minimap (in the HUD root) that turns with the camera: faint outlines of the landmarks (tree,
 --                 bandstand, cafe, cart, the path loop), free nest spots, you, your nest, other nests in owner colours,
 --                 the crown, rare spawns, and a trophy you track (its local TrackUntil attribute, after the "stolen" banner).
 --
@@ -197,18 +197,21 @@ end)
 
 -- Minimap ------------------------------------------------------------------
 
+-- Round, Config.Hud.Minimap points, in the HUD root (HudClient's ScreenGui and its one UIScale).
+local H = Config.Hud
 local map = Instance.new("CanvasGroup") -- a CanvasGroup clips its children to the round corner
 map.Name = "Minimap"
-map.Size = UDim2.fromOffset(S.Minimap, S.Minimap)
-map.Position = UDim2.new(1, -S.Margin, 0, S.Margin) -- top right; HudClient puts the timer under it
+map.Size = UDim2.fromOffset(H.Minimap, H.Minimap)
+map.Position = UDim2.new(1, -H.Margin, 0, H.Margin) -- top right; HudClient puts the timer under it
 map.AnchorPoint = Vector2.new(1, 0)
 map.BackgroundColor3 = Color3.fromRGB(60, 110, 60)
-map.BackgroundTransparency = 0.25
-map.Parent = gui
-corner(map, UDim.new(0, S.ChipCorner))
+map.BackgroundTransparency = 1 - H.MinimapOpacity
+map.Interactable = false
+map.Parent = player.PlayerGui:WaitForChild("FlockHeistHud")
+corner(map, UDim.new(1, 0))
 local rim = Instance.new("UIStroke")
-rim.Thickness = S.Outline
-rim.Color = C.Charcoal
+rim.Thickness = H.MinimapOutline
+rim.Color = C.White
 rim.Parent = map
 
 local me = UIStyle.label({ Name = "Me", Text = "\u{25B2}", TextSize = T.Label, Color = C.White, Outlined = true, Size = UDim2.fromOffset(18, 18), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = map })
@@ -278,7 +281,7 @@ local function updateMap()
 	end
 	forward = forward.Unit
 	local right = Vector3.new(-forward.Z, 0, forward.X)
-	local radius = S.Minimap / 2
+	local radius = H.Minimap / 2
 	local scale = radius / tuning.MinimapRange
 	local center = root.Position
 

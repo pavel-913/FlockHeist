@@ -21,7 +21,7 @@ local PestControl = {}
 local runId = 0
 local groundY = 0
 local folder: Instance? = nil
-local current = nil -- { Van, Man, Label, Leader, StunnedUntil }
+local current = nil -- { Van, Man, Leader, StunnedUntil }
 
 local api = {
 	Leader = function(): Player?
@@ -53,24 +53,6 @@ local function makePart(name: string, size: Vector3, color: Color3, cframe: CFra
 	return part
 end
 
-local function label(part: BasePart, text: string, height: number): TextLabel
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(220, 50)
-	gui.StudsOffset = Vector3.new(0, height, 0)
-	gui.MaxDistance = 300
-	gui.Parent = part
-	local text_ = Instance.new("TextLabel")
-	text_.Size = UDim2.fromScale(1, 1)
-	text_.BackgroundTransparency = 1
-	text_.TextScaled = true
-	text_.Font = Enum.Font.GothamBlack
-	text_.TextColor3 = Color3.fromRGB(150, 255, 120)
-	text_.TextStrokeTransparency = 0.2
-	text_.Text = text
-	text_.Parent = gui
-	return text_
-end
-
 local function finish()
 	if not current then
 		return
@@ -90,7 +72,6 @@ local function onPecked(id: number, pecker: Player)
 	end
 	local tuning = Config.Timeline.PestControl
 	visit.StunnedUntil = os.clock() + tuning.StunSeconds
-	visit.Label.Text = "Exterminator\nSTUNNED"
 	Sfx.play("Dizzy", visit.Man)
 	api.Notify(pecker, string.format("You stunned the exterminator for %d s!", tuning.StunSeconds))
 end
@@ -114,7 +95,6 @@ function PestControl.start()
 	out = if out.Magnitude > 1 then out.Unit else Vector3.new(1, 0, 0)
 	local parkAt = foot + out * 10 + Vector3.new(0, 3.5, 0)
 	local van = makePart("PestVan", Vector3.new(7, 7, 14), Color3.fromRGB(245, 245, 245), CFrame.lookAt(parkAt + out * tuning.VanFrom, parkAt))
-	label(van, "PEST CONTROL", 6)
 	TweenService:Create(van, TweenInfo.new(tuning.VanDriveSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		CFrame = CFrame.lookAt(parkAt, parkAt - out),
 	}):Play()
@@ -122,8 +102,7 @@ function PestControl.start()
 	-- The exterminator stands at the edge of the nest itself, where he can reach the trophies.
 	local standAt = nest.Top + out * 4 + Vector3.new(0, 3.25, 0)
 	local man = makePart("Exterminator", Vector3.new(3, 6.5, 2), Color3.fromRGB(70, 140, 70), CFrame.lookAt(standAt, nest.Top + Vector3.new(0, 3.25, 0)))
-	local text = label(man, "Exterminator", 5)
-	current = { Van = van, Man = man, Label = text, Leader = leader, StunnedUntil = 0 }
+	current = { Van = van, Man = man, Leader = leader, StunnedUntil = 0 }
 	api.AddTarget(man, function(pecker)
 		onPecked(id, pecker)
 	end)
@@ -137,7 +116,6 @@ function PestControl.start()
 			local now = os.clock()
 			local visit = current
 			if visit and now >= visit.StunnedUntil then
-				visit.Label.Text = "Exterminator"
 				if now >= nextFling then
 					nextFling = now + tuning.FlingEverySeconds
 					local angle = math.random() * 2 * math.pi

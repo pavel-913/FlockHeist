@@ -7,6 +7,12 @@ updated: 2026-12-01
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-01: A quiet HUD and one world tag
+
+**Decision:** On `experiment/match` the in-match HUD is a quiet layer: outlined text, no plates or lips, round icon buttons, one HUD root with one UIScale (Config.Hud). In the world, at most one text tag shows at a time (the thing in reach, else the nearest nest or bird); everything else is an icon, a colour or nothing (Config.Labels). Cargo labels, human names, nest signs and landmark signs were removed from the server; the client draws tags from attributes (LiftNow, QuirkText, TargetId, WindupEndsAt, Multiplier).
+**Why:** The old HUD covered about 15% of a phone screen and up to 24 food labels could float at once. Pavel asked for both to be much quieter.
+**Trade-off:** Less information at a glance: food weight, owners of far nests and the cake's quality for helpers are no longer visible from afar. The old HUD is the git tag `hud-before-quiet-pass`. Menus keep the chunky look, so the game now has two visual registers. [[UI Design Spec]] has not been rewritten yet.
+
 ## 2026-12-01: The HUD uses the downloaded icon packs
 
 **Decision:** Pavel chose to use all four packs in `art/` for HUD icons. 20 icons were uploaded to his Roblox account (15 from Free Icon Pack v3.1 Basic, 2 from Zxgly Icons v3, 2 from 20Free_icons), and 6 images from the Ui Pack Version 6 By Zxgly are used by their existing asset ids. UIStyle.Icons names the pack of each.

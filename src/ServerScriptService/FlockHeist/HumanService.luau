@@ -20,7 +20,9 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
@@ -55,9 +57,7 @@ local function setMark(human, text: string, holdSeconds: number?)
 		return -- keep a short-lived mark like "huh?" readable
 	end
 	human.MarkHoldUntil = if holdSeconds then now + holdSeconds else 0
-	if human.Mark.Text ~= text then
-		human.Mark.Text = text
-	end
+	human.Body:SetAttribute("Mark", if text ~= "" then text else nil) -- for debugging only: clients draw icons, not marks
 end
 
 -- A speech bubble with a random line from Config.Shouts[kind].
@@ -80,12 +80,14 @@ local function setState(human, state: string, target: Player?)
 		human.WindupUntil = nil
 		human.WindupTarget = nil
 		human.Body.CFrame = human.Upright
+		human.Body:SetAttribute("WindupEndsAt", nil)
 	end
 	if human.State == "Shocked" then
 		human.Body.CFrame = human.FlailBase -- stop flailing upright, whatever comes next
 	end
 	human.State = state
 	human.Target = target
+	human.Body:SetAttribute("TargetId", if target then target.UserId else nil) -- clients: who is being chased
 	human.StateSince = os.clock()
 	human.Body:SetAttribute("State", state) -- visible in the Explorer and to playtest checks
 end
@@ -135,6 +137,7 @@ local function startSwat(human, target: Player, root: BasePart, now: number)
 		return
 	end
 	human.WindupUntil = now + Config.Human.SwatWindupSeconds
+	human.Body:SetAttribute("WindupEndsAt", Workspace:GetServerTimeNow() + Config.Human.SwatWindupSeconds) -- clients fill the threat ring
 	human.WindupTarget = target
 	human.Upright = human.Body.CFrame
 	human.Body.CFrame = human.Upright * CFrame.Angles(math.rad(Config.Human.WindupTiltDegrees), 0, 0)
@@ -145,6 +148,7 @@ end
 local function finishSwat(human, now: number)
 	local target = human.WindupTarget
 	human.WindupUntil = nil
+	human.Body:SetAttribute("WindupEndsAt", nil)
 	human.WindupTarget = nil
 	human.Body.CFrame = human.Upright
 	human.LastSwat = now -- a miss still costs the full cooldown
@@ -254,6 +258,7 @@ local function stepHuman(human, dt: number, now: number)
 				return
 			end
 			human.Target = target
+			human.Body:SetAttribute("TargetId", target.UserId)
 		end
 
 		local root = getRoot(target)
@@ -319,42 +324,12 @@ local function createHuman(post, folder: Instance, groundY: number)
 	weld.Part1 = head
 	weld.Parent = head
 
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "Info"
-	billboard.Size = UDim2.fromOffset(200, 70)
-	billboard.StudsOffset = Vector3.new(0, size.Y / 2 + 5, 0)
-	billboard.AlwaysOnTop = true
-	billboard.MaxDistance = 160
-	billboard.Parent = body
-
-	local nameLabel = Instance.new("TextLabel")
-	nameLabel.Size = UDim2.fromScale(1, 0.4)
-	nameLabel.Position = UDim2.fromScale(0, 0.6)
-	nameLabel.BackgroundTransparency = 1
-	nameLabel.TextScaled = true
-	nameLabel.Font = Enum.Font.GothamBold
-	nameLabel.TextColor3 = Color3.new(1, 1, 1)
-	nameLabel.TextStrokeTransparency = 0.3
-	nameLabel.Text = post.Name
-	nameLabel.Parent = billboard
-
-	local mark = Instance.new("TextLabel")
-	mark.Name = "Mark"
-	mark.Size = UDim2.fromScale(1, 0.6)
-	mark.BackgroundTransparency = 1
-	mark.TextScaled = true
-	mark.Font = Enum.Font.GothamBlack
-	mark.TextColor3 = Color3.fromRGB(255, 220, 70)
-	mark.TextStrokeTransparency = 0.2
-	mark.Text = ""
-	mark.Parent = billboard
-
 	local bubble = Instance.new("BillboardGui")
 	bubble.Name = "Bubble"
 	bubble.Size = UDim2.fromOffset(220, 46)
 	bubble.StudsOffset = Vector3.new(0, size.Y / 2 + 8.5, 0)
-	bubble.AlwaysOnTop = true
-	bubble.MaxDistance = 160
+	bubble.AlwaysOnTop = false -- nothing shows through walls but the threat icon and the own-nest pointer
+	bubble.MaxDistance = Config.Labels.ShoutDistance -- LabelClient also shows only the nearest one
 	bubble.Enabled = false
 	bubble.Parent = body
 
@@ -375,12 +350,12 @@ local function createHuman(post, folder: Instance, groundY: number)
 
 	local snacker = post.Loop ~= nil
 	body:SetAttribute("State", if snacker then "Walk" else "Idle")
+	CollectionService:AddTag(body, "FlockHeistHuman") -- LabelClient draws the threat icon; HudClient keeps danger toasts up
 	body.Parent = folder
 
 	table.insert(humans, {
 		Id = post.Id,
 		Body = body,
-		Mark = mark,
 		Bubble = bubble,
 		BubbleText = bubbleText,
 		BubbleToken = 0,

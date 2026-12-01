@@ -13,17 +13,17 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | --- | --- | --- | --- |
 | Config | ReplicatedStorage.FlockHeist.Config | ModuleScript | Every tuning number, the loot table, shout lines and sound ids |
 | Sfx | ReplicatedStorage.FlockHeist.Sfx | ModuleScript | Plays a sound from Config.Sounds at a part (server or client) |
-| UIStyle | ReplicatedStorage.FlockHeist.UIStyle | ModuleScript | The UI kit from [[UI Design Spec]]: colour tokens, Fredoka One, text sizes, layout sizes, and builders for a lipped button, info chip, panel and toast; phone detection and the PC scale. All UI uses it |
+| UIStyle | ReplicatedStorage.FlockHeist.UIStyle | ModuleScript | The UI kit from [[UI Design Spec]]: colour tokens, Fredoka One, text sizes, layout sizes, and builders for a lipped button, info chip, panel and toast (menus); the quiet HUD kit (hudText, roundButton, dotRing, the HUD scale rule from Config.Hud) and world labels (worldLabel, worldFit from Config.Labels); phone detection. All UI uses it |
 | Main | ServerScriptService.FlockHeist.Main | Script | Players, remotes, squawk, wiring the services together |
 | Greybox | ServerScriptService.FlockHeist.Greybox | ModuleScript | Builds the test park from code at server start; tags the landmark footprints the minimap outlines |
 | CargoService | ServerScriptService.FlockHeist.CargoService | ModuleScript | Grab, combined Lift, carrying, banking, respawn, snacks held by Snackers |
 | Celebration | ServerScriptService.FlockHeist.Celebration | ModuleScript | Bank burst, sound, floating "+value", server-wide message for big loot |
-| CargoQuirks | ServerScriptService.FlockHeist.CargoQuirks | ModuleScript | Cargo personality: pizza slices, cake quality, soda fizz. Label text, payout, tilt |
+| CargoQuirks | ServerScriptService.FlockHeist.CargoQuirks | ModuleScript | Cargo personality: pizza slices, cake quality, soda fizz. The state text for the carrier's tag, payout, tilt |
 | SeagullService | ServerScriptService.FlockHeist.SeagullService | ModuleScript | The seagull bandit: circle, approach, telegraph, swoop, flee with stolen cargo |
 | OrderService | ServerScriptService.FlockHeist.OrderService | ModuleScript | Order Up: a new ordered loot type every 60 s, pays x3 once |
-| NestService | ServerScriptService.FlockHeist.NestService | ModuleScript | Raid experiment: 8 nest spots, move prompt, signs, trophy income with spot multipliers, shields, Lock, raid alerts, revenge marks (the owner swat became the peck) |
+| NestService | ServerScriptService.FlockHeist.NestService | ModuleScript | Raid experiment: 8 nest spots, move prompt, nest attributes for client labels, trophy income with spot multipliers, shields, Lock, raid alerts, revenge marks (the owner swat became the peck) |
 | RareService | ServerScriptService.FlockHeist.RareService | ModuleScript | Raid/match experiment: spawns and announces a Golden or Rainbow rare when MatchTimeline calls it |
-| HumanService | ServerScriptService.FlockHeist.HumanService | ModuleScript | Vendor, Chef, Guard and Snackers: chase, swat, distraction, shouts |
+| HumanService | ServerScriptService.FlockHeist.HumanService | ModuleScript | Vendor, Chef, Guard and Snackers: chase, swat, distraction, shouts. Tags bodies FlockHeistHuman and sets State, TargetId and WindupEndsAt for client labels |
 | DataService | ServerScriptService.FlockHeist.DataService | ModuleScript | Raid/match experiment: loads and saves XP and the peak Nest Value with ProfileStore. Match mode no longer loads or writes Crumbs, stat levels or trophies |
 | StatService | ServerScriptService.FlockHeist.StatService | ModuleScript | Stat ladder (Lift, Speed, Stamina, Grip): levels, purchases, Grip rolls. Match mode: in-match upgrades, reset each match; a human swat scatters one Lift level (pigeon) |
 | MatchService | ServerScriptService.FlockHeist.MatchService | ModuleScript | Match experiment: match loop and intermission, score, leader crown, results and XP, catch-up Crumbs for late joiners |
@@ -33,11 +33,12 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | PestControl | ServerScriptService.FlockHeist.PestControl | ModuleScript | Match experiment: the 6:00 van and exterminator at the leader's nest: lock off, flings trophies, peckable stun |
 | RaidFairness | ServerScriptService.FlockHeist.RaidFairness | ModuleScript | Raid/match experiment: repeat-raid lock (90 s, cleared each match, revenge exception) and insurance. Raid Rating was removed |
 | ProfileStore | ServerStorage.ProfileStore | ModuleScript | Third-party saving library, see "How saving works". Do not edit |
-| FlightClient | StarterPlayer.StarterPlayerScripts.FlockHeist.FlightClient | LocalScript | Flight (with Speed and Stamina levels), input (R: peck wind-up lean and dash), the action buttons (Flap, Dive, Squawk, Peck, Grab/Drop with the trophy hold bar and the food icon), the raid label on a rival's trophy, the stamina ring, the tracking, raid, nest and food pointers, swat knockback, dive FOV, wind |
-| HudClient | StarterPlayer.StarterPlayerScripts.FlockHeist.HudClient | LocalScript | The HUD: score chip and top 5, Upgrades button and panel (left half), Lock button, timer, Order Up chip, toasts (with the tappable red "stolen" banner and the guide's hint), event feed; landscape lock and PC chat position |
+| FlightClient | StarterPlayer.StarterPlayerScripts.FlockHeist.FlightClient | LocalScript | Flight (with Speed and Stamina levels), input (R: peck wind-up lean and dash), the round touch buttons (Flap, Dive, Squawk, Peck, Grab/Drop with the hold ring and the food icon; touch only), the interact tag (rival trophy, too-heavy food, quirk state, PC key) and the reach highlight, the stamina ring, the edge pointers (tracking, raid, nest, food), swat knockback, dive FOV, wind |
+| HudClient | StarterPlayer.StarterPlayerScripts.FlockHeist.HudClient | LocalScript | The quiet HUD and its root (FlockHeistHud, one UIScale): score and income, top 5, round Upgrades and Lock buttons, timer, Order Up, one-line toasts (the tappable "stolen" toast and the guide's hint), event feed; the Upgrades panel in its own FlockHeistMenu gui; landscape lock and PC chat position |
+| LabelClient | StarterPlayer.StarterPlayerScripts.FlockHeist.LabelClient | LocalScript | Match experiment: world labels on this screen (Config.Labels): at most one text tag (nearest other nest or bird, when the interact tag is not up), nest markers in owner colours, the human threat icon with its wind-up ring, one shout at a time, Roblox name tags off |
 | GuideClient | StarterPlayer.StarterPlayerScripts.FlockHeist.GuideClient | LocalScript | Match experiment: the first-minute guide (spec section 5) in a player's first match: five action-triggered steps and the dashed ring |
-| MatchClient | StarterPlayer.StarterPlayerScripts.FlockHeist.MatchClient | LocalScript | Match experiment: podium and results screens (medals, awards), rotating minimap with icon blips and the tracked trophy |
-| PigeonClient | StarterPlayer.StarterPlayerScripts.FlockHeist.PigeonClient | LocalScript | Match experiment: draws every bird's recruited pigeons in a V (max 8, then a count) and flies scattered ones away |
+| MatchClient | StarterPlayer.StarterPlayerScripts.FlockHeist.MatchClient | LocalScript | Match experiment: podium and results screens (medals, awards), rotating round minimap (in the HUD root) with icon blips and the tracked trophy |
+| PigeonClient | StarterPlayer.StarterPlayerScripts.FlockHeist.PigeonClient | LocalScript | Match experiment: draws every bird's recruited pigeons in a V (max 8, no count) and flies scattered ones away |
 | HypeClient | StarterPlayer.StarterPlayerScripts.FlockHeist.HypeClient | LocalScript | Match experiment: rain around the camera, event banners (yellow plate with an icon) with a fanfare, the final countdown badge with ticks, the crown ding |
 
 Source files live in `src/` with the same folder layout. Rojo syncs `src/` into Studio through `default.project.json`.
@@ -147,10 +148,13 @@ flowchart LR
 | RemoteEvent | Banner | Server to every client | Match experiment: a big centre-screen banner for a match event (text, optional icon name from UIStyle.Icons or FoodIcons); HypeClient plays the fanfare |
 | RemoteEvent | Countdown | Server to every client | Match experiment: the final countdown runs until this server time |
 | Folder attribute | Weather | Server sets | Match experiment: "Rain" during the Rainstorm, otherwise unset |
-| Part attribute | LockedUntil, JoinShieldUntil, RaidShieldUntil (nests) | Server sets | Server times the nest's lock and shields end (nil when over), for the raid label's "Locked for Ns" |
-| Part attribute | Income (trophies) | Server sets | The trophy's Crumbs per second on its nest, for the raid label |
+| Part attribute | LockedUntil, JoinShieldUntil, RaidShieldUntil (nests) | Server sets | Server times the nest's lock and shields end (nil when over), for the interact tag's lock time and LabelClient's lock icon |
+| Part attribute | Income (trophies) | Server sets | The trophy's Crumbs per second on its nest, for the interact tag |
+| Part attribute | LiftNow, QuirkText (cargo) | Server sets | The carriers' total Lift (the client shows the Lift still missing) and the quirk state for the carrier's tag |
+| Part attribute | State, TargetId, WindupEndsAt (humans, tagged FlockHeistHuman) | Server sets | Who the human chases and when its swat wind-up ends (server time), for the threat icon and for keeping danger toasts up |
+| Part attribute | Multiplier (nests) | Server sets | The spot multiplier, for a free spot's tag |
 | Player attribute | Guide | Server sets | True until the end of the player's first match (profile GuideDone): GuideClient runs the first-minute guide |
-| Local attributes | GuideStep, GuideText (player); TrackUntil (trophy part); PointerShown (FlockHeistControls) | Client sets, never replicated | How the client scripts talk to each other |
+| Local attributes | GuideStep, GuideText (player); TrackUntil (trophy part); PointerShown (FlockHeistHud) | Client sets, never replicated | How the client scripts talk to each other |
 | Player attribute | Income | Server sets | Match experiment: this player's nest income per second (NestService), for the score chip |
 | Player attribute | LockOff | Server sets | Match experiment: true while this player's lock is off (Pest Control or Golden Hour); the Lock button shows grey "Off" |
 | Player attribute | PeckReadyAt, OnRoll | Server sets | Match experiment: server time the next peck is allowed; true while the bird is on a roll |

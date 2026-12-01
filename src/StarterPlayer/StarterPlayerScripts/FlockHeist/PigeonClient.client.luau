@@ -2,8 +2,8 @@
 -- PigeonClient (match experiment): draws every bird's recruited pigeons.
 --
 -- Each Lift level above 1 is one recruited pigeon (the server keeps it as the LiftLevel attribute).
--- They fly behind their bird in a loose V. Only Config.Match.MaxVisiblePigeons are drawn per bird;
--- above that the last pigeon carries an "xN" count. When LiftLevel drops (a human swat scattered one),
+-- They fly behind their bird in a loose V. Only Config.Match.MaxVisiblePigeons are drawn per bird (no
+-- count label: world text is kept to one tag, Config.Labels). When LiftLevel drops (a human swat scattered one),
 -- a pigeon flies off and disappears. Purely visual and local to this client: nothing here is replicated.
 
 local Players = game:GetService("Players")
@@ -46,36 +46,8 @@ local function makePigeon(at: CFrame)
 	return { Body = body, Head = head }
 end
 
-local function setCount(pigeon, count: number?)
-	local gui = pigeon.Body:FindFirstChild("Count")
-	if not count then
-		if gui then
-			gui:Destroy()
-		end
-		return
-	end
-	if not gui then
-		gui = Instance.new("BillboardGui")
-		gui.Name = "Count"
-		gui.Size = UDim2.fromOffset(60, 26)
-		gui.StudsOffset = Vector3.new(0, 1.6, 0)
-		gui.MaxDistance = 150
-		local text = Instance.new("TextLabel")
-		text.Size = UDim2.fromScale(1, 1)
-		text.BackgroundTransparency = 1
-		text.Font = Enum.Font.GothamBlack
-		text.TextScaled = true
-		text.TextColor3 = Color3.new(1, 1, 1)
-		text.TextStrokeTransparency = 0.3
-		text.Parent = gui
-		gui.Parent = pigeon.Body
-	end
-	gui.TextLabel.Text = "x" .. count
-end
-
 local function scatter(pigeon, from: CFrame)
 	local away = (from.RightVector * (math.random() - 0.5) * 2 + from.LookVector * -0.5).Unit
-	setCount(pigeon, nil)
 	table.insert(leaving, {
 		Body = pigeon.Body,
 		Head = pigeon.Head,
@@ -128,7 +100,6 @@ local function stepFlock(p: Player, dt: number, t: number)
 		local at = pigeon.Body.CFrame:Lerp(target, alpha)
 		pigeon.Body.CFrame = at
 		pigeon.Head.CFrame = at * CFrame.new(0, 0.4, -0.7)
-		setCount(pigeon, if index == #pigeons and count > visible then count else nil)
 	end
 end
 

@@ -155,25 +155,25 @@ function CargoQuirks.payout(cargo): number
 	return def.Value
 end
 
--- The name shown on the cargo's label, with its quirk state.
-function CargoQuirks.title(cargo): string
+-- The quirk state the carrier's tag shows ("3/4 slices", "80%", "FIZZ!"), or nil.
+function CargoQuirks.state(cargo): string?
 	local def, q = cargo.Def, cargo.Quirk
 	if not q or not def.Quirk then
-		return def.Name
+		return nil
 	end
 	if def.Quirk == "Slices" then
-		return string.format("%s %d/%d slices", def.Name, q.Slices, Config.Quirks.Slices.Count)
+		return string.format("%d/%d slices", q.Slices, Config.Quirks.Slices.Count)
 	elseif def.Quirk == "Quality" then
-		return string.format("%s %d%%", def.Name, math.floor(q.Quality + 0.5))
+		return string.format("%d%%", math.floor(q.Quality + 0.5))
 	elseif def.Quirk == "Fizz" then
 		local now = os.clock()
 		if now < q.FizzShownUntil then
-			return def.Name .. " FIZZ!"
+			return "FIZZ!"
 		elseif now - q.LastStep < FRESH_GAP and q.NextFizz - now < Config.Quirks.Fizz.WarnSeconds then
-			return def.Name .. " (shaking...)"
+			return "shaking..."
 		end
 	end
-	return def.Name
+	return nil
 end
 
 return CargoQuirks

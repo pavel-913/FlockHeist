@@ -380,7 +380,8 @@ squawkRemote.OnServerEvent:Connect(function(player)
 		local bubble = Instance.new("BillboardGui")
 		bubble.Size = UDim2.fromOffset(160, 40)
 		bubble.StudsOffset = Vector3.new(0, 3, 0)
-		bubble.AlwaysOnTop = true
+		bubble.AlwaysOnTop = false -- nothing shows through walls but the threat icon and the own-nest pointer
+		bubble.MaxDistance = Config.Labels.EffectDistance
 		local text = Instance.new("TextLabel")
 		text.Size = UDim2.fromScale(1, 1)
 		text.BackgroundTransparency = 1
