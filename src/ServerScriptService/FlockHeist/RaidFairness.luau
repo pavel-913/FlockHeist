@@ -44,7 +44,7 @@ function RaidFairness.check(raider: Player, owner: Player): (boolean, string?)
 	end
 	local left = math.ceil(cooldownLeft(raider, owner))
 	if left > 0 and not api.HasRevenge(raider, owner) then
-		return false, string.format("You raided %s recently. Again in %d:%02d", owner.DisplayName, left // 60, left % 60)
+		return false, string.format("Raided recently: %d:%02d", left // 60, left % 60)
 	end
 	return true, nil
 end

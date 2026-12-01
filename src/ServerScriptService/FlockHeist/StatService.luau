@@ -79,12 +79,12 @@ function StatService.buy(player: Player, stat: any)
 	local def = Stats[stat]
 	local level = levelOf(player, stat)
 	if level >= def.MaxLevel then
-		notify(player, string.format("%s is maxed out.", def.Label))
+		notify(player, string.format("%s maxed", def.Label))
 		return
 	end
 	local cost = Config.statCost(stat, level)
 	if crumbs.Value < cost then
-		notify(player, string.format("%s %d costs %d Crumbs. You have %d.", def.Label, level + 1, cost, crumbs.Value))
+		notify(player, string.format("Need %d Crumbs", cost))
 		return
 	end
 
@@ -92,7 +92,7 @@ function StatService.buy(player: Player, stat: any)
 	setLevel(player, stat, level + 1)
 	local character = player.Character
 	Sfx.play("Upgrade", character and character:FindFirstChild("HumanoidRootPart"))
-	notify(player, string.format("%s is now level %d!", def.Label, level + 1))
+	notify(player, string.format("%s level %d!", def.Label, level + 1))
 end
 
 function StatService.init(options)

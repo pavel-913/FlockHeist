@@ -184,7 +184,7 @@ end
 local function assign(player: Player)
 	local free = freeNests()
 	if #free == 0 then
-		api.Notify(player, "All nests are taken. Fly to a free one when it opens up.")
+		api.Notify(player, "No free nest yet")
 		return
 	end
 	local nest = free[math.random(#free)]
@@ -201,7 +201,7 @@ function move(player: Player, nest)
 	local now = os.clock()
 	local wait = Config.Raid.MoveCooldown - (now - (lastMove[player] or -math.huge))
 	if wait > 0 then
-		api.Notify(player, string.format("You can move your nest again in %ds.", math.ceil(wait)))
+		api.Notify(player, string.format("Move again in %ds", math.ceil(wait)))
 		return
 	end
 	lastMove[player] = now
@@ -219,7 +219,7 @@ function move(player: Player, nest)
 		nest.ProtectedUntil = now + Config.Raid.JoinProtectSeconds
 	end
 	setOwner(nest, player)
-	api.Notify(player, string.format("Your nest moved to the %s (x%.3g income).", nest.Name, nest.Multiplier))
+	api.Notify(player, string.format("Nest moved: x%.3g income", nest.Multiplier))
 end
 
 -- The player left: their nest and the trophies on it leave with them.
@@ -380,7 +380,7 @@ function NestService.lock(player: Player)
 	local now = os.clock()
 	local wait = (lockReadyAt[player] or -math.huge) - now
 	if wait > 0 then
-		api.Notify(player, string.format("Lock recharging: %ds.", math.ceil(wait)))
+		api.Notify(player, string.format("Lock ready in %ds", math.ceil(wait)))
 		return
 	end
 	nest.LockedUntil = now + tuning.DurationSeconds
@@ -418,7 +418,7 @@ function NestService.onRaided(nest, thieves: { Player }, value: number)
 			if hasRevenge(thief, victim, now) then
 				local bonus = math.floor(value * tuning.BonusMultiplier)
 				addCrumbs(thief, bonus)
-				api.Notify(thief, string.format("REVENGE on %s! +%d bonus Crumbs", victim.DisplayName, bonus))
+				api.Notify(thief, string.format("Revenge! +%d", bonus))
 			end
 		end
 	end
@@ -426,7 +426,7 @@ function NestService.onRaided(nest, thieves: { Player }, value: number)
 		local insurance = api.OnRaided(victim, thieves, value)
 		api.Notify(
 			victim,
-			string.format("%s raided you! Insurance +%d Crumbs. Steal back for a revenge bonus", thieves[1].DisplayName, insurance)
+			string.format("%s raided you! +%d", thieves[1].DisplayName, insurance)
 		)
 		revenge[victim] = revenge[victim] or {}
 		for _, thief in thieves do

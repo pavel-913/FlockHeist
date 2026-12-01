@@ -3,7 +3,8 @@
 -- the server's Guide attribute is set on the player (DataService: until their first match ends) and a
 -- match is running. Each step starts when the previous action is done, never on a timer:
 --
---   1  "Steal food. Grow your flock!"   FlightClient points at the nearest food you can lift
+--   1  "Steal food. Grow your flock!"   FlightClient points at the nearest food you can lift (the hint
+--                                      shows Config.Guide.HintSeconds, then returns after HintReturnSeconds)
 --   2  "Tap Grab!"                      a dashed ring around the Grab button          (food in reach)
 --   3  "Take it to your nest!"          FlightClient's nest pointer shows while carrying (grabbed)
 --   4  "Your food earns Crumbs!"        the income line turns yellow (HudClient)    (income starts)
@@ -108,6 +109,7 @@ local letGoAt = nil -- step 3: when the food left your hands; banking adds the s
 local incomeSince = nil -- step 4: when the income started
 local liftAtStart = nil -- step 5: the Lift level to beat
 local finished = false
+local hintShownAt, hintHiddenAt = nil, nil -- step 1: the hint shows for HintSeconds, then waits HintReturnSeconds
 
 local function show(number: number?, text: string?)
 	if player:GetAttribute("GuideStep") ~= number then
@@ -135,8 +137,17 @@ RunService.RenderStepped:Connect(function()
 	local target = nil
 
 	if step == 1 then
-		show(1, TEXT[1])
+		-- The hint fades after Config.Guide.HintSeconds and returns only after HintReturnSeconds without a grab.
+		local now = os.clock()
+		hintShownAt = hintShownAt or now
+		if hintHiddenAt and now - hintHiddenAt >= Config.Guide.HintReturnSeconds then
+			hintShownAt, hintHiddenAt = now, nil
+		elseif not hintHiddenAt and now - hintShownAt >= Config.Guide.HintSeconds then
+			hintHiddenAt = now
+		end
+		show(1, if hintHiddenAt then nil else TEXT[1])
 		if carrying then
+			hintShownAt, hintHiddenAt = nil, nil -- a grab: the next time step 1 comes round, its hint shows at once
 			step, scoreAtGrab = 3, stat("Score") -- already carrying something (a raided trophy, too): take it home
 		elseif foodInReach > 0 then
 			step = 2
@@ -145,6 +156,7 @@ RunService.RenderStepped:Connect(function()
 		show(2, TEXT[2])
 		target = controls and controls:FindFirstChild("Grab")
 		if carrying then
+			hintShownAt, hintHiddenAt = nil, nil
 			step, scoreAtGrab = 3, stat("Score")
 		elseif foodInReach == 0 then
 			step = 1

@@ -89,7 +89,7 @@ function MatchTimeline.startGoldenHour()
 	local id = runId
 	local tuning = Config.Timeline.GoldenHour
 	api.SetCrumbMultiplier(tuning.CrumbMultiplier)
-	api.SetLocksOff("Golden Hour: every lock is off!")
+	api.SetLocksOff("Lock off: Golden Hour")
 	api.Announce(string.format("GOLDEN HOUR! All Crumbs x%d, locks off, rares everywhere!", tuning.CrumbMultiplier), "Coin")
 	local tint = Instance.new("ColorCorrectionEffect")
 	tint.Name = "GoldenHour"

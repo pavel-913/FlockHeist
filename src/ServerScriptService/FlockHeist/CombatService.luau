@@ -158,7 +158,7 @@ local function hit(pecker: Player, victim: Player, from: Vector3)
 		bountyDue = true
 		if bountyReady then
 			addCrumbs(pecker, tuning.ShutdownBonus)
-			api.Notify(pecker, string.format("SHUTDOWN! %s's roll is over. +%d Crumbs", victim.DisplayName, tuning.ShutdownBonus))
+			api.Notify(pecker, string.format("Shutdown! +%d Crumbs", tuning.ShutdownBonus))
 			api.Feed(string.format("%s shut down %s's roll! +%d", pecker.DisplayName, victim.DisplayName, tuning.ShutdownBonus))
 		else
 			api.Feed(string.format("%s shut down %s's roll!", pecker.DisplayName, victim.DisplayName))
@@ -168,7 +168,7 @@ local function hit(pecker: Player, victim: Player, from: Vector3)
 		bountyDue = true
 		if bountyReady then
 			addCrumbs(pecker, tuning.LeaderPeckBounty)
-			api.Notify(pecker, string.format("Pecked the leader! Bounty +%d Crumbs", tuning.LeaderPeckBounty))
+			api.Notify(pecker, string.format("Leader bounty +%d", tuning.LeaderPeckBounty))
 		end
 	end
 	if bountyDue then
@@ -176,7 +176,7 @@ local function hit(pecker: Player, victim: Player, from: Vector3)
 			paid[victim.UserId] = os.clock()
 		else
 			local left = math.ceil(paid[victim.UserId] + tuning.BountyPairCooldown - os.clock())
-			api.Notify(pecker, string.format("No bounty: you claimed one on %s recently (%ds).", victim.DisplayName, left))
+			api.Notify(pecker, string.format("No bounty for %ds", left))
 		end
 	end
 	local victimRoot = getRoot(victim)
@@ -186,12 +186,12 @@ local function hit(pecker: Player, victim: Player, from: Vector3)
 	bubble(victim.Character and victim.Character:FindFirstChild("Head"), "PECK!", Color3.fromRGB(255, 160, 80), 0.8)
 	if loot then
 		Sfx.play("Dizzy", victimRoot)
-		api.Notify(victim, string.format("%s pecked you! You dropped the %s.", pecker.DisplayName, loot))
+		api.Notify(victim, string.format("%s pecked you!", pecker.DisplayName))
 		if grabbed then
-			api.Notify(pecker, string.format("Snatched the %s from %s!", loot, victim.DisplayName))
+			api.Notify(pecker, string.format("Snatched the %s!", string.lower(loot)))
 			api.Feed(string.format("%s snatched %s's %s!", pecker.DisplayName, victim.DisplayName, loot))
 		else
-			api.Notify(pecker, string.format("Pecked %s: the %s dropped!", victim.DisplayName, loot))
+			api.Notify(pecker, string.format("Knocked the %s loose!", string.lower(loot)))
 		end
 	else
 		api.Notify(victim, string.format("%s pecked you!", pecker.DisplayName))
@@ -271,7 +271,7 @@ function CombatService.onBanked(carriers: { Player }, value: number)
 			local bonus = math.floor(value * tuning.RollBonus + 0.5)
 			if bonus > 0 then
 				addCrumbs(player, bonus)
-				api.Notify(player, string.format("On a roll! +%d bonus Crumbs", bonus))
+				api.Notify(player, string.format("On a roll! +%d", bonus))
 			end
 		else
 			local times = bankTimes[player] or {}
@@ -284,7 +284,7 @@ function CombatService.onBanked(carriers: { Player }, value: number)
 				onRoll[player] = true
 				player:SetAttribute("OnRoll", true)
 				setGlow(player, true)
-				api.Notify(player, string.format("ON A ROLL! +%d%% Crumbs on every bank until you are pecked or swatted.", tuning.RollBonus * 100))
+				api.Notify(player, string.format("On a roll! +%d%% per bank", tuning.RollBonus * 100))
 				api.Feed(string.format("%s is on a roll!", player.DisplayName))
 			end
 		end
@@ -301,7 +301,7 @@ function CombatService.onRaided(victim: Player, thieves: { Player }, value: numb
 	for _, thief in thieves do
 		if thief ~= victim and bonus > 0 then
 			addCrumbs(thief, bonus)
-			api.Notify(thief, string.format("Raided the leader! Bounty +%d Crumbs", bonus))
+			api.Notify(thief, string.format("Leader bounty +%d", bonus))
 		end
 	end
 end

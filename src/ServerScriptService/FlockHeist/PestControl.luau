@@ -73,7 +73,7 @@ local function onPecked(id: number, pecker: Player)
 	local tuning = Config.Timeline.PestControl
 	visit.StunnedUntil = os.clock() + tuning.StunSeconds
 	Sfx.play("Dizzy", visit.Man)
-	api.Notify(pecker, string.format("You stunned the exterminator for %d s!", tuning.StunSeconds))
+	api.Notify(pecker, string.format("Exterminator stunned %ds", tuning.StunSeconds))
 end
 
 -- The visit: van in, man on the nest, flings on a timer, everything gone after Seconds.
@@ -106,7 +106,7 @@ function PestControl.start()
 	api.AddTarget(man, function(pecker)
 		onPecked(id, pecker)
 	end)
-	api.SetLockOff(leader, "Pest Control switched off your lock!")
+	api.SetLockOff(leader, "Lock off: Pest Control")
 	api.Announce(string.format("PEST CONTROL is raiding %s's nest!", leader.DisplayName), "Warning")
 
 	task.spawn(function()

@@ -6,7 +6,7 @@
 --             and everyone respawns at their nest. Saved data (XP) is untouched.
 --   Score     Crumbs earned this match, kept in leaderstats.Score. Any rise in Crumbs while a match
 --             runs adds to it; spending lowers Crumbs but never the score.
---   Leader    the highest score wears a crown visible across the map (ties keep the current leader).
+--   Leader    the highest score is MatchLeader; clients draw the crown (LabelClient). Ties keep the current leader.
 --   End       ranking, XP by placement and actions (saved by DataService), results sent to every client.
 --             Awards (Config.Match.Awards): at most one per player, +AwardXp each.
 --   Late join a player who first joins mid-match gets CatchUpShare of the median score in Crumbs (once per match). Their nest
@@ -27,7 +27,6 @@ local MatchService = {}
 local running = false
 local crumbMultiplier = 1 -- Golden Hour: every Crumb earned is multiplied by this
 local leader: Player? = nil
-local crown: BillboardGui? = nil
 local actions: { [Player]: { Banks: number, Raids: number, PeckHits: number, BiggestBank: number } } = {}
 local joinedThisMatch: { [number]: boolean } = {} -- UserIds that already had their chance at catch-up Crumbs
 
@@ -104,26 +103,6 @@ local function spawnAtNest(player: Player, character: Model)
 	end
 end
 
--- Crown -------------------------------------------------------------------
-
-local function makeCrown(): BillboardGui
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "LeaderCrown"
-	gui.Size = UDim2.fromOffset(56, 56) -- fixed pixels, so it reads at any distance
-	gui.StudsOffset = Vector3.new(0, Config.Match.CrownHeight, 0)
-	gui.AlwaysOnTop = false -- nothing shows through walls but the threat icon and the own-nest pointer
-	gui.MaxDistance = math.huge
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.TextScaled = true
-	label.Font = Enum.Font.GothamBlack
-	label.Text = "👑"
-	label.TextColor3 = Color3.fromRGB(255, 210, 60)
-	label.Parent = gui
-	return gui
-end
-
 local function updateLeader()
 	local best, bestScore = leader, if leader and leader.Parent then scoreOf(leader) else 0
 	if best and not best.Parent then
@@ -144,21 +123,6 @@ local function updateLeader()
 		if best then
 			api.Feed(string.format("%s takes the crown!", best.DisplayName))
 		end
-	end
-	-- The crown sits on the leader's head; it dies with the character, so make a new one when needed.
-	local head = leader and leader.Character and leader.Character:FindFirstChild("Head")
-	if not head then
-		if crown then
-			crown:Destroy()
-			crown = nil
-		end
-		return
-	end
-	if not crown or crown.Parent == nil then
-		crown = makeCrown()
-	end
-	if crown.Parent ~= head then
-		crown.Parent = head
 	end
 end
 
@@ -186,8 +150,7 @@ local function startMatch()
 	sharedFolder:SetAttribute("MatchState", "Running")
 	running = true
 	api.OnMatchStart()
-	local length = Config.Match.LengthSeconds
-	api.NotifyAll(string.format("New match! Earn the most Crumbs in %d:%02d.", length // 60, length % 60))
+	api.NotifyAll("New match! Most Crumbs wins")
 end
 
 -- Config.Match.Awards in order: each goes to the best player without an award yet (ties: higher rank).
@@ -238,7 +201,7 @@ local function endMatch()
 		})
 	end
 	leader = nil
-	updateLeader() -- removes the crown
+	updateLeader() -- clears MatchLeader (LabelClient drops the crown)
 	sharedFolder:SetAttribute("MatchLeader", nil)
 	sharedFolder:SetAttribute("NextMatchAt", Workspace:GetServerTimeNow() + Config.Match.IntermissionSeconds)
 	sharedFolder:SetAttribute("MatchState", "Intermission")
@@ -288,7 +251,7 @@ local function onPlayerAdded(player: Player)
 		local catchUp = math.floor(medianScore(player) * Config.Match.CatchUpShare)
 		if catchUp > 0 then
 			crumbs.Value += catchUp -- counts toward their score, like any Crumbs earned in the match
-			api.Notify(player, string.format("Match in progress! Catch-up bonus: +%d Crumbs.", catchUp))
+			api.Notify(player, string.format("Catch-up bonus +%d", catchUp))
 		end
 	end
 end

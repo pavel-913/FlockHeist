@@ -89,6 +89,25 @@ UIStyle.FoodIcons = {
 	["Soda six-pack"] = asset(99522293302450), -- 20Free_icons, BottleWater
 }
 
+-- Text glyphs standing in for icons the packs lack (emoji draw in colour, the rest take the text colour).
+-- shortcut: glyphs, not images; swap in pack icons when the art exists.
+UIStyle.Glyphs = {
+	Grab = "\u{270A}", -- a grabbing fist
+	Squawk = "\u{25C0})", -- a speaker
+	Peck = "\u{25B6}",
+	Dive = "\u{25BC}",
+	Hint = "\u{25C9}", -- the yellow hint marker (the guide's food pointer)
+}
+-- Food without a pack icon gets an emoji; any other food the generic one.
+UIStyle.FoodGlyphs = { ["French fry"] = "\u{1F35F}", ["Hot dog"] = "\u{1F32D}", ["Wedding cake"] = "\u{1F382}" }
+UIStyle.GenericFoodGlyph = "\u{1F354}"
+
+-- A food's icon: an image id, or else a glyph to draw as text.
+function UIStyle.foodIcon(name: string?): (string?, string)
+	local image = name and UIStyle.FoodIcons[name]
+	return image, if image then "" else (name and UIStyle.FoodGlyphs[name] or UIStyle.GenericFoodGlyph)
+end
+
 -- The icon for each stat in the Upgrades panel.
 UIStyle.StatIcons = { Lift = UIStyle.Icons.Bird, Speed = UIStyle.Icons.Speed, Stamina = UIStyle.Icons.Stamina, Grip = UIStyle.Icons.Grip }
 
@@ -396,9 +415,22 @@ function UIStyle.attachHudScale(gui: ScreenGui): UIScale
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	local scale = Instance.new("UIScale")
 	scale.Parent = gui
+	-- Text never renders under Config.Hud.MinTextPx: at a scale under 1 its size grows to make up for it.
+	local function fitText(label: Instance)
+		local base = label:GetAttribute("BaseTextSize")
+		if base and label:IsA("TextLabel") then
+			label.TextSize = math.max(base, math.ceil(Hud.MinTextPx / math.max(scale.Scale, 0.01)))
+		end
+	end
 	local function update()
 		scale.Scale = UIStyle.hudScale()
+		for _, label in gui:GetDescendants() do
+			fitText(label)
+		end
 	end
+	gui.DescendantAdded:Connect(function(label)
+		task.defer(fitText, label) -- after its creator has set BaseTextSize
+	end)
 	local function watch()
 		local camera = Workspace.CurrentCamera
 		if camera then
@@ -414,6 +446,7 @@ end
 -- HUD text: white with a charcoal outline, no plate. props as UIStyle.label, plus Stroke (px).
 function UIStyle.hudText(props): TextLabel
 	local label = UIStyle.label(props)
+	label:SetAttribute("BaseTextSize", label.TextSize) -- attachHudScale raises it so it never renders under Hud.MinTextPx
 	label.TextColor3 = props.Color or UIStyle.Colors.White
 	label.TextStrokeTransparency = 1
 	local s = Instance.new("UIStroke")
@@ -453,11 +486,16 @@ end
 
 -- World labels (Config.Labels): full size up close, smaller with distance but never larger than full size,
 -- and fading out over the last FadeShare of their range. `group` is the label's CanvasGroup, `scale` its UIScale.
+-- With `textSize` (its text's full size) the label hides once that text would render under Hud.MinTextPx.
 local Labels = require(script.Parent:WaitForChild("Config")).Labels
-function UIStyle.worldFit(group: CanvasGroup, scale: UIScale, distance: number, range: number)
-	scale.Scale = math.clamp(Labels.FullSizeDistance / math.max(distance, 0.01), Labels.MinScale, 1)
+function UIStyle.worldFit(group: CanvasGroup, scale: UIScale, distance: number, range: number, textSize: number?)
+	local shrink = math.min(Labels.FullSizeDistance / math.max(distance, 0.01), 1)
+	scale.Scale = math.max(shrink, Labels.MinScale)
 	local fadeStart = range * (1 - Labels.FadeShare)
 	group.GroupTransparency = math.clamp((distance - fadeStart) / math.max(range - fadeStart, 0.01), 0, 1)
+	if textSize and textSize * shrink < Hud.MinTextPx then
+		group.GroupTransparency = 1 -- too small to read: hidden, not shrunk
+	end
 end
 
 -- A world label: a BillboardGui (fixed pixel size: the most it will ever be) holding a CanvasGroup "Group"

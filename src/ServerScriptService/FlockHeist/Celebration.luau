@@ -86,7 +86,7 @@ function Celebration.celebrate(def, carriers: { Player }, value: number, positio
 	fade:Play()
 
 	if big and carriers[1] then
-		notifyAll(string.format("%s's flock stole a %s!", carriers[1].DisplayName, string.lower(def.Name)))
+		notifyAll(string.format("%s stole a %s!", carriers[1].DisplayName, string.lower(def.Name)))
 	end
 end
 

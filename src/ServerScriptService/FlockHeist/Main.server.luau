@@ -351,11 +351,8 @@ HumanService.init({
 		swattedRemote:FireClient(player, human.Body.Position)
 		local character = player.Character
 		Sfx.play("Dizzy", character and character:FindFirstChild("HumanoidRootPart"))
-		local text = if dropped
-			then "Swatted! You dropped your loot."
-			elseif CargoService.isCarrying(player) then "Swatted! Your Grip held on to the loot."
-			else "Swatted! You are dizzy."
-		notify(player, text .. (if scattered then " A pigeon flew off." else ""))
+		local text = if dropped then "Swatted! Loot dropped" elseif CargoService.isCarrying(player) then "Swatted! Grip held" else "Swatted!"
+		notify(player, text .. (if scattered then ", pigeon lost" else ""))
 	end,
 })
 

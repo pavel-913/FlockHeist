@@ -253,7 +253,7 @@ local function moveTrophy(cargo, nest)
 	if oldNest ~= nest then
 		Sfx.play("Bank", cargo.Part)
 		for _, player in carriers do
-			notify(player, string.format("Raided a %s! It earns for %s now.", cargo.Def.Name, nest.Owner.DisplayName))
+			notify(player, string.format("Raided a %s!", string.lower(cargo.Def.Name)))
 		end
 		-- After the "Raided" toasts, so a revenge bonus toast is the one the raider sees last.
 		Nests.onRaided(oldNest, carriers, cargo.Def.Value * rarityMultiplier(cargo))
@@ -268,7 +268,7 @@ local function bank(cargo, nest)
 	-- Quirks can lower the payout (fallen slices, a squashed cake); an order can multiply it.
 	local multiplier = payoutMultiplier(def.Id, carriers)
 	local value = math.floor(CargoQuirks.payout(cargo) * multiplier * rarityMultiplier(cargo) + 0.5) -- x1.5 can leave a half
-	local bonus = if multiplier > 1 then string.format(" (Order Up x%d!)", multiplier) else ""
+	local bonus = if multiplier > 1 then string.format(" (x%d)", multiplier) else ""
 	for _, player in carriers do
 		local stats = player:FindFirstChild("leaderstats")
 		local crumbs = stats and stats:FindFirstChild("Crumbs")
@@ -276,7 +276,7 @@ local function bank(cargo, nest)
 			-- Full payout to every carrier. Never split: one more bird must never cost anyone.
 			crumbs.Value += value
 		end
-		notify(player, string.format("Banked %s: +%d Crumbs%s", def.Name, value, bonus))
+		notify(player, string.format("+%d Crumbs%s", value, bonus))
 		removeCarrier(cargo, player)
 	end
 	-- After the personal "Banked" toasts, so a server-wide message is not overwritten by them.
@@ -322,7 +322,7 @@ local function tryGrab(cargo, player: Player)
 		return
 	end
 	if carrying[player] then
-		notify(player, "Drop what you are carrying first (F)")
+		notify(player, "Drop your food first")
 		return
 	end
 	local root = getRoot(player)
@@ -341,7 +341,7 @@ local function tryGrab(cargo, player: Player)
 	if trophy and player ~= trophy.Owner then
 		local ok, reason = canTakeTrophy(player, trophy.Owner)
 		if not ok then
-			notify(player, reason .. ".")
+			notify(player, reason)
 			return
 		end
 	end
@@ -350,7 +350,7 @@ local function tryGrab(cargo, player: Player)
 		local resting = not cargo.DroppedAt
 		local ok, left, reason = Nests.canRaid(player, trophy.Nest, resting)
 		if not ok then
-			notify(player, string.format("%s's nest is %s for %ds.", trophy.Owner.DisplayName, reason, math.ceil(left)))
+			notify(player, string.format("Nest %s: %ds", reason, math.ceil(left)))
 			return
 		end
 		if resting and player ~= trophy.Owner then
@@ -393,8 +393,8 @@ local function tryGrab(cargo, player: Player)
 	if lift < cargo.Def.Weight then
 		notify(
 			player,
-			-- Headline, then a hint line the HUD shows only the first few times.
-			string.format("Too heavy! Need %d more Lift\nBring more birds or recruit pigeons in Upgrades.", cargo.Def.Weight - lift)
+			-- A hint (white); the HUD shows it the first Config.Hud.HeavyHintTimes times, then the tag says it.
+			string.format("Too heavy: need %d Lift", cargo.Def.Weight - lift)
 		)
 	end
 end
@@ -498,7 +498,7 @@ local function stepCargo(cargo, dt: number, now: number)
 			removeCarrier(cargo, player)
 		elseif (root.Position - part.Position).Magnitude > leash then
 			removeCarrier(cargo, player)
-			notify(player, "You lost your grip!")
+			notify(player, "Lost your grip!")
 		end
 	end
 
@@ -807,7 +807,7 @@ function CargoService.knockLooseTrophies(nest)
 			for _, player in table.clone(cargo.Carriers) do
 				if player ~= trophy.Owner then
 					removeCarrier(cargo, player)
-					notify(player, string.format("%s locked their nest! You lost your grip.", trophy.Owner.DisplayName))
+					notify(player, "Nest locked! Grip lost")
 				end
 			end
 		end

@@ -53,7 +53,7 @@ function OrderService.init(options)
 			local lootId = pool[math.random(#pool)]
 			setOrder(lootId)
 			notifyAll(
-				string.format("ORDER UP! The next %s banked pays x%d!", Config.getLoot(lootId).Name, Config.Order.Multiplier)
+				string.format("Order Up: %s x%d", string.lower(Config.getLoot(lootId).Name), Config.Order.Multiplier)
 			)
 			local nextAt = os.clock() + Config.Order.IntervalSeconds
 			while os.clock() < nextAt and matchRunning() do

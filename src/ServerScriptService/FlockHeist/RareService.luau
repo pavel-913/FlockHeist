@@ -41,7 +41,7 @@ function RareService.spawnNow()
 		return nil
 	end
 	local name = string.upper(Config.getLoot(entry.Id).Name)
-	api.NotifyAll(string.format("A %s %s appeared at %s!", Config.Rare.Kinds[rarity].Label, name, entry.Place))
+	api.NotifyAll(string.format("%s %s at %s!", Config.Rare.Kinds[rarity].Label, string.lower(name), entry.Place))
 	return position
 end
 

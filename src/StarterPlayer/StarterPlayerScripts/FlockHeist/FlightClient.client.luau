@@ -108,7 +108,7 @@ local gui = player:WaitForChild("PlayerGui"):WaitForChild("FlockHeistHud")
 --   FoodArrow    the nearest food you can lift, in the guide's first step
 -- One pointer at a time, in that order. All but the food pointer show only while their target is off
 -- screen; the food pointer sits over the food when it is on screen. Rare spawns are on the minimap.
-local function makeArrow(name: string, icon: string, color: Color3, onScreen: boolean)
+local function makeArrow(name: string, icon: string?, color: Color3, onScreen: boolean, glyph: string?)
 	local holder = Instance.new("Frame")
 	holder.Name = name
 	holder.BackgroundTransparency = 1
@@ -117,7 +117,11 @@ local function makeArrow(name: string, icon: string, color: Color3, onScreen: bo
 	holder.Interactable = false
 	holder.Visible = false
 	holder.Parent = gui
-	UIStyle.icon({ Image = icon, Size = UDim2.fromScale(1, 1), Parent = holder })
+	if glyph then
+		UIStyle.hudText({ Name = "Glyph", Text = glyph, TextSize = H.Pointer, Color = color, Parent = holder })
+	else
+		UIStyle.icon({ Image = icon, Size = UDim2.fromScale(1, 1), Parent = holder })
+	end
 	-- The arrow turns around the icon's centre: a holder the icon's size, rotated, with the arrow at its right edge.
 	local turn = Instance.new("Frame")
 	turn.Name = "Turn"
@@ -131,7 +135,7 @@ end
 local trackArrow = makeArrow("TrackArrow", UIStyle.Icons.Target, C.Red, false)
 local raidArrow = makeArrow("RaidArrow", UIStyle.Icons.Warning, C.Red, false)
 local nestArrow = makeArrow("NestArrow", UIStyle.Icons.House, C.Green, false)
-local foodArrow = makeArrow("FoodArrow", UIStyle.Icons.Pin, C.Yellow, true)
+local foodArrow = makeArrow("FoodArrow", nil, C.Yellow, true, UIStyle.Glyphs.Hint) -- yellow: a hint, never red
 local POINTERS = { trackArrow, raidArrow, nestArrow, foodArrow } -- priority order
 
 -- Stamina ring beside the bird: 12 dots, hidden when full, red under 25%.
@@ -629,9 +633,9 @@ local function updateInteractTag(closed: string?, closedIcon: string?)
 		return
 	end
 	tag.Adornee = target
-	tag.StudsOffset = Vector3.new(0, target.Size.Y / 2 + L.TagHeight, 0)
+	tag.StudsOffset = Vector3.new(0, target.Size.Y / 2 + (if mode == "Trophy" then L.TrophyTagHeight else L.TagHeight), 0)
 	tag.Enabled = true
-	UIStyle.worldFit(tagGroup, tagScale, ((if bird.Root then bird.Root.Position else camera.CFrame.Position) - target.Position).Magnitude, L.InteractDistance)
+	UIStyle.worldFit(tagGroup, tagScale, ((if bird.Root then bird.Root.Position else camera.CFrame.Position) - target.Position).Magnitude, L.InteractDistance, L.TagText)
 
 	local blocked = if mode == "Trophy" then blockedReason(prompt) else nil
 	tagKey.Visible = not touch and closed == nil and blocked == nil and carried == nil
@@ -640,7 +644,6 @@ local function updateInteractTag(closed: string?, closedIcon: string?)
 	if mode == "Heavy" then
 		tagIcon.Image = UIStyle.StatIcons.Lift
 		tagText.Text = tostring(math.ceil(missing))
-		tagText.TextColor3 = C.Red
 	elseif mode == "Quirk" then
 		tagIcon.Image = UIStyle.FoodIcons[player:GetAttribute("Carrying")] or ""
 		tagText.Text = target:GetAttribute("QuirkText")
@@ -775,9 +778,9 @@ local FL, DV, SQ, PK, GR = H.Flap, H.Dive, H.Squawk, H.Peck, H.Grab
 -- Shortcut: Dive, Squawk and Peck have no pack icon, so they use text glyphs; swap in icons when the art exists.
 local flapButton = actionButton("Flap", FL, M + FL / 2, M + FL / 2, UIStyle.Icons.Bird)
 local diveButton = actionButton("Dive", DV, M + FL + G + DV / 2, M + DV / 2, nil, "\u{25BC}")
-local squawkButton = actionButton("Squawk", SQ, M + FL + G + DV / 2, M + DV + G + SQ / 2, nil, "!")
+local squawkButton = actionButton("Squawk", SQ, M + FL + G + DV / 2, M + DV + G + SQ / 2, nil, UIStyle.Glyphs.Squawk) -- a speaker: "!" is the swat warning's
 local peckButton = actionButton("Peck", PK, M + FL + G + DV + G + PK / 2, M + PK / 2, nil, "\u{25B6}")
-local grabButton = actionButton("Grab", GR, M + FL / 2, M + FL + G + GR / 2, UIStyle.Icons.Pin)
+local grabButton = actionButton("Grab", GR, M + FL / 2, M + FL + G + GR / 2, nil, UIStyle.Glyphs.Grab)
 grabButton.Button.Visible = false
 grabButton:setLook(C.Yellow, H.GrabOpacity)
 -- Hold progress for a trophy grab: a ring around the Grab button.
@@ -822,7 +825,7 @@ local function setGrabIcon(image: string?, glyph: string?)
 	grabButton.Icon.Image = image or ""
 	grabButton.Icon.Visible = image ~= nil
 	grabButton.Glyph.Text = glyph or ""
-	grabButton.Glyph.Visible = glyph ~= nil
+	grabButton.Glyph.Visible = glyph ~= nil and glyph ~= ""
 end
 
 local function updateControls()
@@ -844,15 +847,18 @@ local function updateControls()
 	if carried then
 		-- Drop shows the carried food's icon (a trophy for food the packs have no icon for).
 		grabShown = true
-		setGrabIcon(UIStyle.FoodIcons[carried] or UIStyle.Icons.Trophy)
+		setGrabIcon(UIStyle.foodIcon(carried)) -- the food's icon, or its emoji, never text
 		grabButton:setLook(C.Yellow, H.GrabOpacity)
 	elseif closed then
 		grabShown = false -- a locked or shielded nest: no Grab, the tag says why
 	elseif prompt and prompt.Parent then
 		grabShown = true
 		local isCargo = prompt.Parent:GetAttribute("Weight") ~= nil
-		local isTrophy = prompt.Parent:GetAttribute("TrophyOwner") ~= nil
-		setGrabIcon(if not isCargo then UIStyle.Icons.House elseif isTrophy then UIStyle.Icons.Trophy else UIStyle.Icons.Pin)
+		if isCargo then
+			setGrabIcon(nil, UIStyle.Glyphs.Grab)
+		else
+			setGrabIcon(UIStyle.Icons.House) -- "Move nest here"
+		end
 		if blockedReason(prompt) then
 			grabButton:setLook(C.Grey, H.ActionOpacity) -- the tag shows the time left
 			setGrabIcon(UIStyle.Icons.Clock)
@@ -977,6 +983,11 @@ local function updateFoodPointer()
 	local world = Workspace:FindFirstChild("FlockHeist")
 	local loot = world and world:FindFirstChild("Loot")
 	if player:GetAttribute("GuideStep") ~= 1 or not root or not loot or player:GetAttribute("Carrying") then
+		return
+	end
+	-- Tags first: the hint marker never sits on top of a world tag (FlightClient's or LabelClient's).
+	local worldTag = player.PlayerGui:FindFirstChild("WorldTag")
+	if tag.Enabled or (worldTag and worldTag.Enabled) then
 		return
 	end
 	local lift = player:GetAttribute("Lift") or Config.Lift.Base

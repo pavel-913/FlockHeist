@@ -9,7 +9,7 @@
 --   humans   no names. A red warning icon over a human winding up a swat, its ring filling with the
 --            wind-up, and pulsing while that human chases you. The only label that shows through walls.
 --            Speech bubbles: only the nearest one, within ShoutDistance.
---   birds    Roblox's own name tags are off; the leader keeps MatchService's crown.
+--   birds    Roblox's own name tags are off; the leader wears a crown icon (drawn here, sized like a marker).
 -- Every label shrinks with distance (never past its full size) and fades over the last 20% of its range.
 
 local CollectionService = game:GetService("CollectionService")
@@ -41,6 +41,13 @@ tagLayout.Parent = tagGroup
 local tagText = UIStyle.hudText({ Name = "Text", TextSize = L.TagText, Size = UDim2.fromOffset(0, 22), LayoutOrder = 1, Parent = tagGroup })
 tagText.AutomaticSize = Enum.AutomaticSize.X
 local tagIcon = UIStyle.icon({ Name = "Icon", Size = UDim2.fromOffset(L.TagIcon, L.TagIcon), LayoutOrder = 2, Parent = tagGroup })
+
+-- The leader's crown: an icon just above their head (yours too), at most Config.Labels.Crown pixels,
+-- shrinking with distance like the other markers.
+local crown, crownGroup, crownScale = UIStyle.worldLabel("LeaderCrown", Vector2.new(L.Crown, L.Crown), false)
+UIStyle.icon({ Image = UIStyle.Icons.Crown, Size = UDim2.fromScale(1, 1), Parent = crownGroup })
+crown.StudsOffset = Vector3.new(0, L.CrownHeight, 0)
+crown.Parent = playerGui
 
 -- Per-thing markers, made on first sight and dropped when the thing goes ------
 
@@ -159,7 +166,7 @@ RunService.RenderStepped:Connect(function()
 		tagIcon.Visible = icon ~= nil
 		tag.Adornee = tagNest
 		tag.StudsOffset = Vector3.new(0, tagNest.Size.Y / 2 + L.TagHeight, 0)
-		UIStyle.worldFit(tagGroup, tagScale, nestDistance, L.NestNameDistance)
+		UIStyle.worldFit(tagGroup, tagScale, nestDistance, L.NestNameDistance, L.TagText)
 		tag.Enabled = true
 		tagBird = nil
 	elseif tagBird then
@@ -167,8 +174,17 @@ RunService.RenderStepped:Connect(function()
 		tagIcon.Visible = false
 		tag.Adornee = tagBird.Character.Head
 		tag.StudsOffset = Vector3.new(0, L.TagHeight - 1, 0)
-		UIStyle.worldFit(tagGroup, tagScale, birdDistance, L.BirdNameDistance)
+		UIStyle.worldFit(tagGroup, tagScale, birdDistance, L.BirdNameDistance, L.TagText)
 		tag.Enabled = true
+	end
+
+	-- The crown (MatchService sets MatchLeader).
+	local leader = Players:GetPlayerByUserId(sharedFolder:GetAttribute("MatchLeader") or 0)
+	local leaderHead = leader and leader.Character and leader.Character:FindFirstChild("Head")
+	crown.Adornee = leaderHead
+	crown.Enabled = leaderHead ~= nil
+	if leaderHead then
+		UIStyle.worldFit(crownGroup, crownScale, (leaderHead.Position - eye).Magnitude, L.NestMarkerDistance)
 	end
 
 	-- Nest markers: the owner's colour, none on your own nest or under the tag.

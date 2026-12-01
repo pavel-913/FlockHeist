@@ -214,7 +214,7 @@ local function step(dt: number)
 				local away = Vector3.new(newPosition.X - root.Position.X, 0, newPosition.Z - root.Position.Z)
 				gull.FleeDirection = if away.Magnitude > 0.1 then away.Unit else gull.SwoopDirection
 				Sfx.play("Screech", gull.Body)
-				api.Notify(target, "A seagull stole your loot! Chase it and grab it back!")
+				api.Notify(target, "Seagull took it! Chase it!")
 				setState("Flee")
 				return
 			end

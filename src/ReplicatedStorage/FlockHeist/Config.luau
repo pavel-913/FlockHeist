@@ -201,6 +201,11 @@ Config.Hud = {
 	Margin = 8, -- from the screen edges (below Roblox's top bar)
 	Gap = 6, -- between neighbours
 	Stroke = 2, -- charcoal outline on all HUD text (px)
+	MinTextPx = 13, -- no HUD or world text renders smaller than this: HUD text grows to it at small scales,
+	-- and a world label that would shrink below it hides instead
+	CoinIcon = 16, -- the Crumb icon between rank and score
+	RankGap = 8, -- gap between the yellow rank and the Crumb icon
+	HeavyHintTimes = 3, -- "Too heavy: need N Lift" shows this many times; after that the tag on the item is enough
 	ScoreText = 18, -- rank and score
 	SmallText = 13, -- income, Crumbs, feed, key prompts: nothing smaller
 	ToastText = 15,
@@ -244,11 +249,14 @@ Config.Hud = {
 -- Distances in studs, sizes in pixels.
 Config.Labels = {
 	FadeShare = 0.2, -- every label fades out over the last 20% of its range
-	FullSizeDistance = 12, -- labels are full size this close and shrink beyond it, never growing past full size
-	MinScale = 0.55, -- and never shrink below this share of full size
-	TagText = 13, -- the one text tag, at full size
+	FullSizeDistance = 24, -- labels are full size this close and shrink beyond it, never growing past full size
+	MinScale = 0.55, -- icons never shrink below this share of full size (text hides first, see TagText)
+	TagText = 18, -- the one text tag, at full size; it hides once it would render under Hud.MinTextPx
 	TagIcon = 18,
 	TagHeight = 3, -- studs above the thing the tag is on
+	TrophyTagHeight = 7, -- a trophy's tag sits higher, clear of a bird standing beside it
+	Crown = 24, -- the leader's crown, at most this many pixels; it shrinks with distance like a marker
+	CrownHeight = 1.4, -- studs above the leader's head centre
 	InteractDistance = 20, -- the interact tag's range (grab range is Config.Cargo.GrabDistance plus reach)
 	BirdNameDistance = 40, -- other birds' names show this close only
 	NestNameDistance = 25, -- another nest's owner (and lock) shows this close only
@@ -283,6 +291,8 @@ Config.Data = {
 Config.Guide = {
 	ForceShow = false, -- testing aid: true shows the guide every match, saved or not. Keep false
 	IncomeStepSeconds = 6, -- "Your food earns Crumbs!" stays this long once income starts
+	HintSeconds = 6, -- step 1's hint ("Steal food. Grow your flock!") fades after this long
+	HintReturnSeconds = 20, -- and comes back after this long without a grab
 }
 
 -- Lock button (raid experiment): the owner seals their nest for a short time.
@@ -354,7 +364,6 @@ Config.Match = {
 		{ Label = "Master Thief", Stat = "Raids" }, -- most trophies raided into your nest
 		{ Label = "Biggest Flock", Stat = "Pigeons" }, -- most recruited pigeons at the end
 	},
-	CrownHeight = 4, -- studs above the leader's head
 	MaxVisiblePigeons = 8, -- recruited pigeons drawn per player (no count is shown above this)
 	PigeonSpacing = 2.6, -- studs between pigeons in the V
 	PigeonFollow = 6, -- how tightly pigeons follow (higher = stiffer)

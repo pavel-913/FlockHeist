@@ -20,6 +20,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -113,7 +114,29 @@ scoreTap.BackgroundTransparency = 1
 scoreTap.Size = UDim2.fromOffset(120, H.HitArea)
 scoreTap.Position = UDim2.fromOffset(H.Margin, H.Margin)
 scoreTap.Parent = gui
-local scoreLabel = text({ Name = "Score", TextSize = H.ScoreText, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, H.ScoreText + 4), Parent = scoreTap })
+-- Rank in yellow ("you"), a clear gap, the Crumb icon, then the score: "#1 0" never reads as "#10".
+local scoreRow = Instance.new("Frame")
+scoreRow.Name = "ScoreRow"
+scoreRow.BackgroundTransparency = 1
+scoreRow.Size = UDim2.new(1, 0, 0, H.ScoreText + 4)
+scoreRow.Interactable = false
+scoreRow.Parent = scoreTap
+local scoreLayout = Instance.new("UIListLayout")
+scoreLayout.FillDirection = Enum.FillDirection.Horizontal
+scoreLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+scoreLayout.SortOrder = Enum.SortOrder.LayoutOrder
+scoreLayout.Padding = UDim.new(0, 3)
+scoreLayout.Parent = scoreRow
+local rankLabel = text({ Name = "Rank", TextSize = H.ScoreText, Color = C.Yellow, Size = UDim2.fromOffset(0, H.ScoreText + 4), LayoutOrder = 1, Parent = scoreRow })
+rankLabel.AutomaticSize = Enum.AutomaticSize.X
+local rankGap = Instance.new("Frame")
+rankGap.BackgroundTransparency = 1
+rankGap.Size = UDim2.fromOffset(H.RankGap - 3, 1)
+rankGap.LayoutOrder = 2
+rankGap.Parent = scoreRow
+UIStyle.icon({ Name = "Coin", Image = UIStyle.Icons.Coin, Size = UDim2.fromOffset(H.CoinIcon, H.CoinIcon), LayoutOrder = 3, Parent = scoreRow })
+local scoreLabel = text({ Name = "Score", TextSize = H.ScoreText, Size = UDim2.fromOffset(0, H.ScoreText + 4), LayoutOrder = 4, Parent = scoreRow })
+scoreLabel.AutomaticSize = Enum.AutomaticSize.X
 local incomeLabel = text({ Name = "Income", TextSize = H.SmallText, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, H.SmallText + 4), Position = UDim2.fromOffset(0, H.ScoreText + 4), Parent = scoreTap })
 scoreLabel.Interactable, incomeLabel.Interactable = false, false
 
@@ -337,8 +360,12 @@ local TOAST_ICON = { Danger = UIStyle.Icons.Warning, Reward = UIStyle.Icons.Coin
 
 -- shortcut: the server sends plain text, so the kind is guessed from words in it. Give Notify a kind
 -- argument at each call site if a toast ever lands in the wrong colour.
-local DANGER_WORDS = { "chasing", "swatted", "pecked you", "raided you", "being raided", "dropped", "lost your grip", "stolen", "stole", "too heavy", "locked their nest", "switched off your lock" }
-local REWARD_WORDS = { "got it", "revenge!", "banked", "snatched", "shutdown", "bounty", "revenge on", "on a roll", "is now level", "catch-up", "%+%d" }
+-- Red is only for danger: being raided (and a stolen trophy, sent as its own toast). Everything else is white.
+local DANGER_WORDS = { "raided you" }
+local REWARD_WORDS = { "got it", "revenge", "snatched", "shutdown", "bounty", "on a roll", "level %d", "catch%-up", "stole a", "raided a", "%+%d" }
+-- Hints that show only their first few times (the tag on the item says it after that).
+local LIMITED_HINTS = { ["too heavy"] = H.HeavyHintTimes }
+local hintCount: { [string]: number } = {}
 
 local function kindOf(line: string): string
 	local lower = string.lower(line)
@@ -403,7 +430,9 @@ end
 local function layoutToast()
 	local width = toastFrame.AbsoluteSize.X / math.max(hudScale.Scale, 0.01)
 	local icon = if toastIcon.Visible then H.ToastIcon + 4 else 0
-	local textWidth = math.min(toastText.TextBounds.X / math.max(hudScale.Scale, 0.01), width - icon)
+	-- Measured from the text itself (TextBounds would report the truncated text once the label is narrow).
+	local full = TextService:GetTextSize(toastText.Text, toastText.TextSize, toastText.Font, Vector2.new(10000, 100)).X
+	local textWidth = math.min(full + 4, width - icon)
 	local left = (width - icon - textWidth) / 2
 	toastIcon.Position = UDim2.new(0, left, 0.5, 0)
 	toastText.Size = UDim2.new(0, textWidth + 2, 1, 0)
@@ -475,6 +504,14 @@ end
 -- One line only: a server message's second line (an old hint detail) is dropped.
 remotes:WaitForChild("Notify").OnClientEvent:Connect(function(message: string)
 	local headline = string.match(message, "^(.-)\n") or message
+	for start, times in LIMITED_HINTS do
+		if string.find(string.lower(headline), start, 1, true) == 1 then
+			hintCount[start] = (hintCount[start] or 0) + 1
+			if hintCount[start] > times then
+				return
+			end
+		end
+	end
 	push({ Kind = kindOf(headline), Headline = headline })
 end)
 
@@ -484,7 +521,7 @@ remotes:WaitForChild("TrophyTaken").OnClientEvent:Connect(function(part: BasePar
 	local takenAt = os.clock()
 	push({
 		Kind = "Danger",
-		Headline = string.format("%s stolen! %s to track %s", itemName or "Trophy", if touch then "Tap" else "Click", if thief then thief.DisplayName else "the thief"),
+		Headline = string.format("%s stolen! %s to track", itemName or "Trophy", if touch then "Tap" else "Click"),
 		Icon = UIStyle.FoodIcons[itemName or ""] or UIStyle.Icons.Target,
 		Seconds = Config.Raid.StolenBannerSeconds,
 		Action = function()
@@ -515,11 +552,12 @@ local function update()
 
 	-- Score.
 	local rank = table.find(list, player) or 1
-	scoreLabel.Text = string.format("#%d  %s", rank, commas(stat(player, "Score")))
+	rankLabel.Text = "#" .. rank
+	scoreLabel.Text = commas(stat(player, "Score"))
 	local income = player:GetAttribute("Income") or 0
 	incomeLabel.Text = string.format("+%s/s", if income < 10 then string.format("%.1f", income) else tostring(math.floor(income)))
 	incomeLabel.TextColor3 = if player:GetAttribute("GuideStep") == 4 then C.Yellow else C.White -- spec 5.4
-	scoreTap.Size = UDim2.fromOffset(math.max(H.HitArea, scoreLabel.TextBounds.X / scale + 4), H.HitArea)
+	scoreTap.Size = UDim2.fromOffset(math.max(H.HitArea, scoreLayout.AbsoluteContentSize.X / scale + 4), H.HitArea)
 
 	top5.Position = UDim2.fromOffset(H.Margin + scoreTap.Size.X.Offset + H.Gap * 2, H.Margin)
 	local hype = player.PlayerGui:FindFirstChild("FlockHeistHype")
@@ -641,10 +679,10 @@ local function update()
 	local orderName = sharedFolder:GetAttribute("OrderLoot")
 	local endsAt = sharedFolder:GetAttribute("OrderEndsAt")
 	if orderName and endsAt and now < endsAt then
-		local foodIcon = UIStyle.FoodIcons[orderName]
+		local foodIcon, glyph = UIStyle.foodIcon(orderName)
 		orderIcon.Image = foodIcon or ""
 		orderIcon.Visible = foodIcon ~= nil
-		orderLabel.Text = string.format("%sx%d", if foodIcon then "" else orderName .. " ", Config.Order.Multiplier)
+		orderLabel.Text = glyph .. "x" .. Config.Order.Multiplier
 		orderRow.Visible = not toastFrame.Visible and not bannerUp()
 	else
 		orderRow.Visible = false
