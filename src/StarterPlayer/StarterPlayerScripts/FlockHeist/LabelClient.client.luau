@@ -173,7 +173,7 @@ RunService.RenderStepped:Connect(function()
 		tagText.Text = tagBird.DisplayName
 		tagIcon.Visible = false
 		tag.Adornee = tagBird.Character.Head
-		tag.StudsOffset = Vector3.new(0, L.TagHeight - 1, 0)
+		tag.StudsOffset = Vector3.new(0, L.NameHeight, 0)
 		UIStyle.worldFit(tagGroup, tagScale, birdDistance, L.BirdNameDistance, L.TagText)
 		tag.Enabled = true
 	end

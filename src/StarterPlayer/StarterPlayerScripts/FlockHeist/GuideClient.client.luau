@@ -3,14 +3,14 @@
 -- the server's Guide attribute is set on the player (DataService: until their first match ends) and a
 -- match is running. Each step starts when the previous action is done, never on a timer:
 --
---   1  "Steal food. Grow your flock!"   FlightClient points at the nearest food you can lift (the hint
---                                      shows Config.Guide.HintSeconds, then returns after HintReturnSeconds)
+--   1  "Steal food. Grow your flock!"   FlightClient points at the nearest food you can lift
 --   2  "Tap Grab!"                      a dashed ring around the Grab button          (food in reach)
 --   3  "Take it to your nest!"          FlightClient's nest pointer shows while carrying (grabbed)
 --   4  "Your food earns Crumbs!"        the income line turns yellow (HudClient)    (income starts)
 --   5  "Recruit a pigeon!"              a dashed ring around Upgrades, then around Lift's price
 --                                                                                   (Lift is affordable)
 -- Done once Lift goes up. Dropping the food in step 3 goes back to step 1.
+-- Each hint (toast and ring) shows Config.Guide.HintSeconds, then returns after HintReturnSeconds without the action.
 --
 -- Talks to the other scripts through local attributes on the player: GuideStep (the number) and
 -- GuideText (HudClient shows it as a hint toast whenever no other toast needs the slot).
@@ -109,7 +109,7 @@ local letGoAt = nil -- step 3: when the food left your hands; banking adds the s
 local incomeSince = nil -- step 4: when the income started
 local liftAtStart = nil -- step 5: the Lift level to beat
 local finished = false
-local hintShownAt, hintHiddenAt = nil, nil -- step 1: the hint shows for HintSeconds, then waits HintReturnSeconds
+local hintStep, hintShownAt, hintHiddenAt = nil, nil, nil
 
 local function show(number: number?, text: string?)
 	if player:GetAttribute("GuideStep") ~= number then
@@ -120,11 +120,30 @@ local function show(number: number?, text: string?)
 	end
 end
 
+-- Every hint (its toast and its dashed ring) shows for Config.Guide.HintSeconds, then waits HintReturnSeconds
+-- before showing again. Doing the expected action moves to a later step, whose hint starts fresh; falling back
+-- to an earlier step (food out of reach, dropped) keeps the timer, so the hint does not nag.
+local function hint(number: number): boolean
+	local now = os.clock()
+	if hintStep == nil or number > hintStep then
+		hintShownAt, hintHiddenAt = now, nil
+	end
+	hintStep = number
+	if hintHiddenAt and now - hintHiddenAt >= Config.Guide.HintReturnSeconds then
+		hintShownAt, hintHiddenAt = now, nil
+	elseif not hintHiddenAt and now - hintShownAt >= Config.Guide.HintSeconds then
+		hintHiddenAt = now
+	end
+	show(number, if hintHiddenAt then nil else TEXT[number])
+	return hintHiddenAt == nil
+end
+
 RunService.RenderStepped:Connect(function()
 	local active = player:GetAttribute("Guide") == true and sharedFolder:GetAttribute("MatchState") == "Running" and not finished
 	if not active then
 		show(nil, nil)
 		ring(nil)
+		hintStep = nil
 		if player:GetAttribute("Guide") ~= true then
 			step, finished = 1, false -- a later first match (Studio tests) starts again from the top
 		end
@@ -137,32 +156,23 @@ RunService.RenderStepped:Connect(function()
 	local target = nil
 
 	if step == 1 then
-		-- The hint fades after Config.Guide.HintSeconds and returns only after HintReturnSeconds without a grab.
-		local now = os.clock()
-		hintShownAt = hintShownAt or now
-		if hintHiddenAt and now - hintHiddenAt >= Config.Guide.HintReturnSeconds then
-			hintShownAt, hintHiddenAt = now, nil
-		elseif not hintHiddenAt and now - hintShownAt >= Config.Guide.HintSeconds then
-			hintHiddenAt = now
-		end
-		show(1, if hintHiddenAt then nil else TEXT[1])
+		hint(1)
 		if carrying then
-			hintShownAt, hintHiddenAt = nil, nil -- a grab: the next time step 1 comes round, its hint shows at once
 			step, scoreAtGrab = 3, stat("Score") -- already carrying something (a raided trophy, too): take it home
 		elseif foodInReach > 0 then
 			step = 2
 		end
 	elseif step == 2 then
-		show(2, TEXT[2])
-		target = controls and controls:FindFirstChild("Grab")
+		if hint(2) then
+			target = controls and controls:FindFirstChild("Grab")
+		end
 		if carrying then
-			hintShownAt, hintHiddenAt = nil, nil
 			step, scoreAtGrab = 3, stat("Score")
 		elseif foodInReach == 0 then
 			step = 1
 		end
 	elseif step == 3 then
-		show(3, TEXT[3])
+		hint(3)
 		if carrying then
 			letGoAt = nil
 		else
@@ -176,7 +186,7 @@ RunService.RenderStepped:Connect(function()
 	elseif step == 4 then
 		if (player:GetAttribute("Income") or 0) > 0 then
 			incomeSince = incomeSince or os.clock()
-			show(4, TEXT[4])
+			hint(4)
 			if os.clock() - incomeSince > Config.Guide.IncomeStepSeconds then
 				step = 5
 			end
@@ -189,13 +199,14 @@ RunService.RenderStepped:Connect(function()
 		if level > liftAtStart then
 			finished = true
 		elseif level < Config.Stats.Lift.MaxLevel and stat("Crumbs") >= Config.statCost("Lift", level) then
-			show(5, TEXT[5])
 			local menu = player.PlayerGui:FindFirstChild("FlockHeistMenu")
 			local panel = menu and menu:FindFirstChild("UpgradePanel")
-			if panel and panel.Visible then
-				target = panel:FindFirstChild("BuyLift")
+			if not hint(5) then
+				target = nil
+			elseif panel and panel.Visible then
+				target = panel:FindFirstChild("BuyLift", true)
 			else
-				target = hud and hud:FindFirstChild("Upgrades")
+				target = hud and hud:FindFirstChild("Upgrades", true) -- inside the HUD's left column
 			end
 		else
 			show(nil, nil) -- saving up for the first pigeon

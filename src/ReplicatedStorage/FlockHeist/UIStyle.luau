@@ -13,6 +13,8 @@
 
 local Workspace = game:GetService("Workspace")
 
+local ConfigIcons = require(script.Parent:WaitForChild("Config")).Icons
+
 local UIStyle = {}
 
 local hex = Color3.fromHex
@@ -57,56 +59,61 @@ UIStyle.Font = Enum.Font.FredokaOne
 local function asset(id: number): string
 	return "rbxassetid://" .. id
 end
+-- An image from Config.Icons (where the HUD icons live), or the fallback while that entry is a glyph.
+local function configImage(name: string, fallback: string): string
+	local value = ConfigIcons[name]
+	return if value and string.sub(value, 1, 6) ~= "glyph:" then value else fallback
+end
 UIStyle.Icons = {
-	Crown = asset(109230427508564), -- v3.1 Basic, Item/Crown
+	Crown = configImage("Crown", asset(109230427508564)), -- v3.1 Basic, Item/Crown
 	Trophy = asset(72077829398731), -- v3.1 Basic, Item/Trophy (golden)
 	MedalGold = asset(131579458394548), -- v3.1 Basic, Item/Medal
 	MedalSilver = asset(108804755346000),
 	MedalBronze = asset(84490346401294),
 	Star = asset(136540690756502), -- v3.1 Basic, Main/Star (golden): rare spawns
 	Target = asset(131392812071886), -- v3.1 Basic, Item/Target: a tracked thief
-	House = asset(101654747123463), -- v3.1 Basic, Main/House (green): your nest
-	Shield = asset(97055262032908), -- v3.1 Basic, Item/Shield: protected
-	Warning = asset(86494625555650), -- v3.1 Basic, UI/Warning: danger
+	House = configImage("Nest", asset(101654747123463)), -- v3.1 Basic, Main/House (green): your nest
+	Shield = configImage("Shield", asset(97055262032908)), -- v3.1 Basic, Item/Shield: protected
+	Warning = configImage("Warning", asset(86494625555650)), -- v3.1 Basic, UI/Warning: danger
 	Close = asset(80694655498682), -- v3.1 Basic, UI/Close Button
 	Speed = asset(71802769894897), -- v3.1 Basic, Main/Lighting
 	Grip = asset(98620051384185), -- v3.1 Basic, Item/Magnet
 	Stamina = asset(115152587350421), -- v3.1 Basic, Item/Potion (blue)
 	Pin = asset(123534997484079), -- v3.1 Basic, Item/Location Pin: food to steal
-	Upgrade = asset(75947395652701), -- Zxgly Icons v3, General/Upgrades
+	Upgrade = configImage("Upgrades", asset(75947395652701)), -- Zxgly Icons v3, General/Upgrades
 	Flock = asset(131216694553755), -- Zxgly Icons v3, General/Friends
-	Lock = asset(112484290706454), -- UI Pack
-	Coin = asset(124704156595059), -- UI Pack: Crumbs
+	Lock = configImage("Lock", asset(112484290706454)), -- UI Pack
+	Coin = configImage("Crumb", asset(124704156595059)), -- UI Pack: Crumbs
 	Check = asset(79375303783769), -- UI Pack
 	Clock = asset(107794977982643), -- UI Pack: stopwatch
 	Bird = asset(88814515540431), -- UI Pack: the little white bird, for pigeons and Lift
 }
 
--- Food icons by Config.Loot name. Loot with no icon in the packs shows its name only.
-UIStyle.FoodIcons = {
-	["Whole pizza"] = asset(138979703607323), -- v3.1 Basic, Food/Pizza
-	["Bread piece"] = asset(118018489812526), -- 20Free_icons, Loaf
-	["Soda six-pack"] = asset(99522293302450), -- 20Free_icons, BottleWater
-}
-
--- Text glyphs standing in for icons the packs lack (emoji draw in colour, the rest take the text colour).
--- shortcut: glyphs, not images; swap in pack icons when the art exists.
-UIStyle.Glyphs = {
-	Grab = "\u{270A}", -- a grabbing fist
-	Squawk = "\u{25C0})", -- a speaker
-	Peck = "\u{25B6}",
-	Dive = "\u{25BC}",
-	Hint = "\u{25C9}", -- the yellow hint marker (the guide's food pointer)
-}
--- Food without a pack icon gets an emoji; any other food the generic one.
-UIStyle.FoodGlyphs = { ["French fry"] = "\u{1F35F}", ["Hot dog"] = "\u{1F32D}", ["Wedding cake"] = "\u{1F382}" }
-UIStyle.GenericFoodGlyph = "\u{1F354}"
-
--- A food's icon: an image id, or else a glyph to draw as text.
-function UIStyle.foodIcon(name: string?): (string?, string)
-	local image = name and UIStyle.FoodIcons[name]
-	return image, if image then "" else (name and UIStyle.FoodGlyphs[name] or UIStyle.GenericFoodGlyph)
+-- Food icons by Config.Loot name: the images among Config.Icons.Foods (the rest are glyph placeholders).
+UIStyle.FoodIcons = {}
+for name, value in ConfigIcons.Foods do
+	if not string.find(value, "^glyph:") then
+		UIStyle.FoodIcons[name] = value
+	end
 end
+
+-- A Config.Icons name (or a raw value) as (image, glyph): exactly one of the two is set, or neither.
+function UIStyle.resolveIcon(value: string?): (string?, string?)
+	local v = if value then ConfigIcons[value] or value else nil
+	if type(v) ~= "string" or v == "" then
+		return nil, nil
+	end
+	if string.sub(v, 1, 6) == "glyph:" then
+		return nil, string.sub(v, 7)
+	end
+	return v, nil
+end
+
+-- A food's icon (image, glyph): its own entry in Config.Icons.Foods, else the generic Drop icon.
+function UIStyle.foodIcon(name: string?): (string?, string?)
+	return UIStyle.resolveIcon(name and ConfigIcons.Foods[name] or ConfigIcons.Drop)
+end
+
 
 -- The icon for each stat in the Upgrades panel.
 UIStyle.StatIcons = { Lift = UIStyle.Icons.Bird, Speed = UIStyle.Icons.Speed, Stamina = UIStyle.Icons.Stamina, Grip = UIStyle.Icons.Grip }
@@ -190,6 +197,33 @@ function UIStyle.icon(props): ImageLabel
 	image.Interactable = false
 	place(image, { Name = props.Name or "Icon", Size = props.Size, Position = props.Position, AnchorPoint = props.AnchorPoint, Parent = props.Parent, LayoutOrder = props.LayoutOrder, Visible = props.Visible })
 	return image
+end
+
+-- An icon that is either an image or a glyph (Config.Icons). props: Icon, Color (glyph colour), plus
+-- placement. Returns the holder frame and set(icon) to change it.
+function UIStyle.iconView(props): (Frame, (string?) -> ())
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.Interactable = false
+	place(holder, { Name = props.Name or "Icon", Size = props.Size, Position = props.Position, AnchorPoint = props.AnchorPoint, Parent = props.Parent, LayoutOrder = props.LayoutOrder })
+	local image = UIStyle.icon({ Name = "Image", Size = UDim2.fromScale(1, 1), Parent = holder })
+	local glyph = UIStyle.label({ Name = "Glyph", Size = UDim2.fromScale(1, 1), Color = props.Color or UIStyle.Colors.White, Parent = holder })
+	glyph.TextScaled = true
+	glyph.Interactable = false
+	local outline = Instance.new("UIStroke")
+	outline.Color = UIStyle.Colors.Charcoal
+	outline.Thickness = 1.5
+	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	outline.Parent = glyph
+	local function set(icon: string?)
+		local img, text = UIStyle.resolveIcon(icon)
+		image.Image = img or ""
+		image.Visible = img ~= nil
+		glyph.Text = text or ""
+		glyph.Visible = text ~= nil
+	end
+	set(props.Icon)
+	return holder, set
 end
 
 -- A lipped button. props: Color ("Yellow", "Cream", "Red", "Green", "Grey"), Text, TextSize, Sub (a

@@ -37,15 +37,9 @@ local H = Config.Hud
 
 local touch = UIStyle.isTouch()
 
--- On PC Roblox's chat window opens top left, over the score. Bottom left is free on PC (no move stick
--- there), so the chat goes there. Phones keep Roblox's own chat placement.
-if not touch then
-	local chatWindow = game:GetService("TextChatService"):FindFirstChildOfClass("ChatWindowConfiguration")
-	if chatWindow then
-		chatWindow.VerticalAlignment = Enum.VerticalAlignment.Bottom
-		chatWindow.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	end
-end
+-- On PC Roblox's chat window stays top left; the left column (score, Upgrades, Lock, feed) sits to its right,
+-- so chat never covers it (update() places it). Phones have no chat window there.
+local chatWindow = game:GetService("TextChatService"):FindFirstChildOfClass("ChatWindowConfiguration")
 
 -- The HUD is designed for landscape only; phones may not turn to portrait.
 player:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
@@ -57,6 +51,14 @@ gui.IgnoreGuiInset = false -- everything stays below Roblox's top bar (menu butt
 gui.DisplayOrder = 2 -- above Roblox's invisible move-stick touch area, so taps land
 gui.Parent = player:WaitForChild("PlayerGui")
 local hudScale = UIStyle.attachHudScale(gui)
+
+-- The left column: score, top 5, Upgrades, Lock and the feed move together.
+local left = Instance.new("Frame")
+left.Name = "LeftColumn"
+left.BackgroundTransparency = 1
+left.Size = UDim2.fromScale(0, 0)
+left.Interactable = false
+left.Parent = gui
 
 local menu = Instance.new("ScreenGui")
 menu.Name = "FlockHeistMenu"
@@ -113,7 +115,7 @@ scoreTap.Text = ""
 scoreTap.BackgroundTransparency = 1
 scoreTap.Size = UDim2.fromOffset(120, H.HitArea)
 scoreTap.Position = UDim2.fromOffset(H.Margin, H.Margin)
-scoreTap.Parent = gui
+scoreTap.Parent = left
 -- Rank in yellow ("you"), a clear gap, the Crumb icon, then the score: "#1 0" never reads as "#10".
 local scoreRow = Instance.new("Frame")
 scoreRow.Name = "ScoreRow"
@@ -146,7 +148,7 @@ top5.Name = "Top5"
 top5.BackgroundTransparency = 1
 top5.Size = UDim2.fromOffset(170, H.Top5Row * 5)
 top5.Visible = false
-top5.Parent = gui
+top5.Parent = left
 local topRows = {}
 for index = 1, 5 do
 	local row = Instance.new("Frame")
@@ -176,10 +178,10 @@ end)
 -- Upgrades and Lock ---------------------------------------------------------
 
 local rowY = H.Margin + H.HitArea + H.Gap
-local upgrades = UIStyle.roundButton({ Name = "Upgrades", Size = H.RoundButton, Icon = UIStyle.Icons.Upgrade, Position = UDim2.fromOffset(H.Margin, rowY), Parent = gui })
+local upgrades = UIStyle.roundButton({ Name = "Upgrades", Size = H.RoundButton, Icon = UIStyle.Icons.Upgrade, Position = UDim2.fromOffset(H.Margin, rowY), Parent = left })
 local upgradesPop = pulse(upgrades.Face)
-local crumbsLabel = text({ Name = "Crumbs", TextSize = H.SmallText, XAlign = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(60, H.HitArea), Position = UDim2.fromOffset(H.Margin + H.HitArea, rowY) })
-local lock = UIStyle.roundButton({ Name = "Lock", Size = H.RoundButton, Icon = UIStyle.Icons.Lock, Position = UDim2.fromOffset(H.Margin + H.HitArea + 60, rowY), Parent = gui })
+local crumbsLabel = text({ Name = "Crumbs", TextSize = H.SmallText, XAlign = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(60, H.HitArea), Position = UDim2.fromOffset(H.Margin + H.HitArea, rowY), Parent = left })
+local lock = UIStyle.roundButton({ Name = "Lock", Size = H.RoundButton, Icon = UIStyle.Icons.Lock, Position = UDim2.fromOffset(H.Margin + H.HitArea + 60, rowY), Parent = left })
 local lockPop = pulse(lock.Face)
 local setLockRing = UIStyle.dotRing(lock.Face, H.RingDots, H.RoundButton / 2 + 3, 4)
 lock.Button.Activated:Connect(function()
@@ -193,15 +195,8 @@ local PANEL_WIDTH = 340 -- under half of a 705-point-wide phone screen
 local panel = UIStyle.panel({ Name = "UpgradePanel", Size = UDim2.fromOffset(PANEL_WIDTH, 56 + PANEL_ROW * #Config.Stats.Order), Position = UDim2.fromOffset(S.Margin, S.Margin), Parent = menu, Visible = false })
 UIStyle.icon({ Image = UIStyle.Icons.Upgrade, Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(12, 10), Parent = panel })
 UIStyle.label({ Name = "Title", Text = "Upgrades", TextSize = T.Heading, Size = UDim2.new(1, -110, 0, 40), Position = UDim2.fromOffset(52, 6), XAlign = Enum.TextXAlignment.Left, Parent = panel })
-local close = Instance.new("ImageButton") -- the pack's round close button is its own lip and outline
-close.Name = "Close"
-close.Image = UIStyle.Icons.Close
-close.ScaleType = Enum.ScaleType.Fit
-close.BackgroundTransparency = 1
-close.Size = UDim2.fromOffset(S.MinTouch, S.MinTouch)
-close.Position = UDim2.new(1, -6, 0, 4)
-close.AnchorPoint = Vector2.new(1, 0)
-close.Parent = panel
+-- Close buttons are cream, never red (red is only for danger).
+local close = UIStyle.button({ Name = "Close", Color = "Cream", Text = "X", TextSize = T.Heading, Size = UDim2.fromOffset(S.MinTouch, S.MinTouch), Position = UDim2.new(1, -6, 0, 4), AnchorPoint = Vector2.new(1, 0), Parent = panel }).Button
 close.Activated:Connect(function()
 	panel.Visible = false
 end)
@@ -292,7 +287,7 @@ feed.BackgroundTransparency = 1
 feed.Size = UDim2.fromOffset(H.FeedWidth, H.FeedRow * FEED_LINES)
 feed.Position = UDim2.fromOffset(H.Margin, rowY + H.HitArea + H.Gap)
 feed.Interactable = false
-feed.Parent = gui
+feed.Parent = left
 local feedLayout = Instance.new("UIListLayout")
 feedLayout.SortOrder = Enum.SortOrder.LayoutOrder
 feedLayout.Parent = feed
@@ -638,17 +633,28 @@ local function update()
 	-- The toast slot sits between the left column and the minimap; while the Upgrades panel or the top 5 is
 	-- open it moves into the gap beside it.
 	local viewport = gui.AbsoluteSize / scale
-	local left = H.Margin + 150
+	-- On PC the left column starts right of Roblox's chat window (top left), so chat never covers it.
+	local columnX = 0
+	if not touch and chatWindow and chatWindow.Enabled then
+		local ok, at, size = pcall(function()
+			return chatWindow.AbsolutePosition, chatWindow.AbsoluteSize
+		end)
+		if ok and size.X > 0 and at.X < viewport.X * scale / 2 then
+			columnX = (at.X + size.X) / scale + H.Gap - H.Margin
+		end
+	end
+	left.Position = UDim2.fromOffset(columnX, 0)
+	local slotLeft = columnX + H.Margin + 150
 	if panel.Visible then
-		left = (panel.AbsolutePosition.X + panel.AbsoluteSize.X) / scale + H.Gap
+		slotLeft = (panel.AbsolutePosition.X + panel.AbsoluteSize.X) / scale + H.Gap
 	elseif top5.Visible then
-		left = top5.Position.X.Offset + top5.Size.X.Offset + H.Gap
+		slotLeft = columnX + top5.Position.X.Offset + top5.Size.X.Offset + H.Gap
 	end
 	local right = viewport.X - H.Margin - H.Minimap - H.Gap
-	local centred = not panel.Visible and not top5.Visible
-	local width = if centred then viewport.X - 2 * (H.Margin + H.Minimap + H.Gap) else right - left
+	local centred = not panel.Visible and not top5.Visible and columnX == 0
+	local width = if centred then viewport.X - 2 * (H.Margin + H.Minimap + H.Gap) else right - slotLeft
 	toastFrame.Size = UDim2.fromOffset(math.max(120, width), H.HitArea)
-	toastFrame.Position = if centred then UDim2.new(0.5, 0, 0, H.Margin) else UDim2.fromOffset((left + right) / 2, H.Margin)
+	toastFrame.Position = if centred then UDim2.new(0.5, 0, 0, H.Margin) else UDim2.fromOffset((slotLeft + right) / 2, H.Margin)
 	if toastFrame.Visible then
 		layoutToast()
 	end
@@ -682,7 +688,7 @@ local function update()
 		local foodIcon, glyph = UIStyle.foodIcon(orderName)
 		orderIcon.Image = foodIcon or ""
 		orderIcon.Visible = foodIcon ~= nil
-		orderLabel.Text = glyph .. "x" .. Config.Order.Multiplier
+		orderLabel.Text = (glyph or "") .. "x" .. Config.Order.Multiplier
 		orderRow.Visible = not toastFrame.Visible and not bannerUp()
 	else
 		orderRow.Visible = false

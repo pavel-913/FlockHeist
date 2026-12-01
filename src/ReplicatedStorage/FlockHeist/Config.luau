@@ -242,6 +242,38 @@ Config.Hud = {
 	ActionIconShare = 0.55, -- icon size as a share of the button
 	Pointer = 30, -- own-nest, raid, tracking and food pointer icon
 	PointerEdge = 34, -- pointers sit this far in from the screen edge
+	StaminaRing = 24, -- the stamina ring beside the bird (pixels); hidden when full, red under 25%
+	StaminaDot = 4,
+	StaminaOffset = Vector3.new(3.2, 0.6, 0), -- studs right of and above the bird's centre, so it sits beside it
+}
+
+-- Every HUD icon by name. Swap the art by changing one line: a value is an image ("rbxassetid://...") or, until
+-- the art exists, a text glyph ("glyph:" then the characters). Glyphs are placeholders.
+Config.Icons = {
+	Flap = "glyph:\u{25B2}", -- placeholder: single up arrow
+	Dive = "glyph:\u{25BC}", -- placeholder: single down arrow
+	Squawk = "glyph:\u{25C0})", -- placeholder: speaker with sound waves
+	Peck = "glyph:\u{25B6}", -- placeholder: the peck dashes forward (a star or curved arrow glyph does not render)
+	Grab = "glyph:\u{270B}", -- placeholder: open hand
+	Drop = "glyph:\u{1F354}", -- placeholder: generic food, for food with no entry in Foods
+	Upgrades = "rbxassetid://75947395652701", -- Zxgly Icons v3, General/Upgrades: double chevron up
+	Lock = "rbxassetid://112484290706454", -- Ui Pack v6: padlock
+	Shield = "rbxassetid://97055262032908", -- Free Icon Pack v3.1, Item/Shield
+	Crumb = "rbxassetid://124704156595059", -- Ui Pack v6: coin
+	Feather = "rbxassetid://88814515540431", -- placeholder: Ui Pack v6 bird (the feather emoji does not render); unused, no Feathers yet
+	Crown = "rbxassetid://109230427508564", -- Free Icon Pack v3.1, Item/Crown
+	Nest = "rbxassetid://101654747123463", -- Free Icon Pack v3.1, Main/House (placeholder for a nest)
+	Warning = "rbxassetid://86494625555650", -- Free Icon Pack v3.1, UI/Warning
+	Pin = "glyph:\u{25C9}", -- placeholder: the yellow hint marker
+	-- The carried food on Drop, by Config.Loot name.
+	Foods = {
+		["Whole pizza"] = "rbxassetid://138979703607323", -- Free Icon Pack v3.1, Food/Pizza
+		["Bread piece"] = "rbxassetid://118018489812526", -- 20Free_icons, Loaf
+		["Soda six-pack"] = "rbxassetid://99522293302450", -- 20Free_icons, BottleWater
+		["French fry"] = "glyph:\u{1F35F}", -- placeholder
+		["Hot dog"] = "glyph:\u{1F32D}", -- placeholder
+		["Wedding cake"] = "glyph:\u{1F382}", -- placeholder
+	},
 }
 
 -- World labels: at most one text tag on screen, on the nearest thing you can interact with (FlightClient's
@@ -253,8 +285,8 @@ Config.Labels = {
 	MinScale = 0.55, -- icons never shrink below this share of full size (text hides first, see TagText)
 	TagText = 18, -- the one text tag, at full size; it hides once it would render under Hud.MinTextPx
 	TagIcon = 18,
-	TagHeight = 3, -- studs above the thing the tag is on
-	TrophyTagHeight = 7, -- a trophy's tag sits higher, clear of a bird standing beside it
+	TagHeight = 7, -- studs above the thing a tag is on: clear of your own bird standing beside it
+	NameHeight = 2, -- a bird's name, studs above its head
 	Crown = 24, -- the leader's crown, at most this many pixels; it shrinks with distance like a marker
 	CrownHeight = 1.4, -- studs above the leader's head centre
 	InteractDistance = 20, -- the interact tag's range (grab range is Config.Cargo.GrabDistance plus reach)
@@ -291,8 +323,8 @@ Config.Data = {
 Config.Guide = {
 	ForceShow = false, -- testing aid: true shows the guide every match, saved or not. Keep false
 	IncomeStepSeconds = 6, -- "Your food earns Crumbs!" stays this long once income starts
-	HintSeconds = 6, -- step 1's hint ("Steal food. Grow your flock!") fades after this long
-	HintReturnSeconds = 20, -- and comes back after this long without a grab
+	HintSeconds = 6, -- every first-minute hint (toast and dashed ring) fades after this long
+	HintReturnSeconds = 20, -- and comes back after this long without the expected action
 }
 
 -- Lock button (raid experiment): the owner seals their nest for a short time.

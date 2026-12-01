@@ -97,6 +97,12 @@ local C = UIStyle.Colors
 local H = Config.Hud
 local L = Config.Labels
 local touch = UIStyle.isTouch()
+-- A laptop with a touch screen (or the Studio device emulator) can switch: the buttons follow every frame.
+pcall(function()
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+		touch = UIStyle.isTouch()
+	end)
+end)
 
 -- The HUD root and its one UIScale belong to HudClient; the buttons and pointers live in it too.
 local gui = player:WaitForChild("PlayerGui"):WaitForChild("FlockHeistHud")
@@ -108,7 +114,7 @@ local gui = player:WaitForChild("PlayerGui"):WaitForChild("FlockHeistHud")
 --   FoodArrow    the nearest food you can lift, in the guide's first step
 -- One pointer at a time, in that order. All but the food pointer show only while their target is off
 -- screen; the food pointer sits over the food when it is on screen. Rare spawns are on the minimap.
-local function makeArrow(name: string, icon: string?, color: Color3, onScreen: boolean, glyph: string?)
+local function makeArrow(name: string, icon: string, color: Color3, onScreen: boolean)
 	local holder = Instance.new("Frame")
 	holder.Name = name
 	holder.BackgroundTransparency = 1
@@ -117,11 +123,7 @@ local function makeArrow(name: string, icon: string?, color: Color3, onScreen: b
 	holder.Interactable = false
 	holder.Visible = false
 	holder.Parent = gui
-	if glyph then
-		UIStyle.hudText({ Name = "Glyph", Text = glyph, TextSize = H.Pointer, Color = color, Parent = holder })
-	else
-		UIStyle.icon({ Image = icon, Size = UDim2.fromScale(1, 1), Parent = holder })
-	end
+	UIStyle.iconView({ Icon = icon, Color = color, Size = UDim2.fromScale(1, 1), Parent = holder }) -- a Config.Icons name or an image
 	-- The arrow turns around the icon's centre: a holder the icon's size, rotated, with the arrow at its right edge.
 	local turn = Instance.new("Frame")
 	turn.Name = "Turn"
@@ -134,32 +136,33 @@ local function makeArrow(name: string, icon: string?, color: Color3, onScreen: b
 end
 local trackArrow = makeArrow("TrackArrow", UIStyle.Icons.Target, C.Red, false)
 local raidArrow = makeArrow("RaidArrow", UIStyle.Icons.Warning, C.Red, false)
-local nestArrow = makeArrow("NestArrow", UIStyle.Icons.House, C.Green, false)
-local foodArrow = makeArrow("FoodArrow", nil, C.Yellow, true, UIStyle.Glyphs.Hint) -- yellow: a hint, never red
+local nestArrow = makeArrow("NestArrow", "Nest", C.Green, false)
+local foodArrow = makeArrow("FoodArrow", "Pin", C.Yellow, true) -- yellow: a hint, never red
 local POINTERS = { trackArrow, raidArrow, nestArrow, foodArrow } -- priority order
 
--- Stamina ring beside the bird: 12 dots, hidden when full, red under 25%.
+-- Stamina ring beside the bird (Config.Hud.StaminaRing, offset to its side): 12 dots, hidden when full, red under 25%.
 local RING_DOTS = 12
 local staminaRing = Instance.new("BillboardGui")
 staminaRing.Name = "StaminaRing"
-staminaRing.Size = UDim2.fromOffset(40, 40)
-staminaRing.StudsOffset = Vector3.new(2.6, 1.2, 0)
-staminaRing.AlwaysOnTop = true
+staminaRing.Size = UDim2.fromOffset(H.StaminaRing, H.StaminaRing)
+staminaRing.StudsOffset = H.StaminaOffset
+staminaRing.AlwaysOnTop = false -- nothing shows through walls but the threat icon and the own-nest pointer
 staminaRing.Enabled = false
 local ringDots = {}
 for index = 1, RING_DOTS do
 	local angle = (index - 1) / RING_DOTS * 2 * math.pi
 	local dot = Instance.new("Frame")
-	dot.Size = UDim2.fromOffset(8, 8)
+	local radius = (H.StaminaRing - H.StaminaDot) / 2
+	dot.Size = UDim2.fromOffset(H.StaminaDot, H.StaminaDot)
 	dot.AnchorPoint = Vector2.new(0.5, 0.5)
-	dot.Position = UDim2.new(0.5, math.sin(angle) * 14, 0.5, -math.cos(angle) * 14)
+	dot.Position = UDim2.new(0.5, math.sin(angle) * radius, 0.5, -math.cos(angle) * radius)
 	dot.BorderSizePixel = 0
 	local round = Instance.new("UICorner")
 	round.CornerRadius = UDim.new(1, 0)
 	round.Parent = dot
 	local outline = Instance.new("UIStroke")
 	outline.Color = C.Charcoal
-	outline.Thickness = 1.5
+	outline.Thickness = 1
 	outline.Parent = dot
 	dot.Parent = staminaRing
 	ringDots[index] = dot
@@ -633,7 +636,7 @@ local function updateInteractTag(closed: string?, closedIcon: string?)
 		return
 	end
 	tag.Adornee = target
-	tag.StudsOffset = Vector3.new(0, target.Size.Y / 2 + (if mode == "Trophy" then L.TrophyTagHeight else L.TagHeight), 0)
+	tag.StudsOffset = Vector3.new(0, target.Size.Y / 2 + L.TagHeight, 0)
 	tag.Enabled = true
 	UIStyle.worldFit(tagGroup, tagScale, ((if bird.Root then bird.Root.Position else camera.CFrame.Position) - target.Position).Magnitude, L.InteractDistance, L.TagText)
 
@@ -715,7 +718,8 @@ local function isPress(input: InputObject): boolean
 end
 
 -- `right` and `bottom` place the circle's centre, in points from the bottom-right corner.
-local function actionButton(name: string, size: number, right: number, bottom: number, icon: string?, glyph: string?)
+-- `icon` is a Config.Icons name (an image or a glyph placeholder). No text on any button.
+local function actionButton(name: string, size: number, right: number, bottom: number, icon: string)
 	local hit = math.max(size, H.HitArea)
 	local button = Instance.new("TextButton")
 	button.Name = name
@@ -747,10 +751,13 @@ local function actionButton(name: string, size: number, right: number, bottom: n
 	rim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	rim.Parent = face
 	local iconSize = math.floor(size * H.ActionIconShare)
-	local image = UIStyle.icon({ Name = "Icon", Image = icon, Size = UDim2.fromOffset(iconSize, iconSize), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = face, Visible = icon ~= nil })
-	local label = UIStyle.hudText({ Name = "Glyph", Text = glyph or "", TextSize = iconSize, Parent = face, Visible = glyph ~= nil })
-	label.Interactable = false
-	local object = { Button = button, Face = face, Icon = image, Glyph = label, Rim = rim, Color = C.White, Opacity = H.ActionOpacity, Held = false }
+	local view, setIcon = UIStyle.iconView({ Icon = icon, Size = UDim2.fromOffset(iconSize, iconSize), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = face })
+	local object = { Button = button, Face = face, SetIcon = setIcon, Rim = rim, Color = C.White, Opacity = H.ActionOpacity, Held = false }
+	-- Dimmed icon while cooling down.
+	function object:setDim(dim: boolean)
+		view.Image.ImageTransparency = if dim then 0.6 else 0
+		view.Glyph.TextTransparency = if dim then 0.6 else 0
+	end
 	-- Colour and resting opacity; pressed shows Config.Hud.ActionPressedOpacity.
 	function object:setLook(color: Color3, opacity: number)
 		self.Color, self.Opacity = color, opacity
@@ -775,12 +782,11 @@ end
 
 local M, G = H.Margin, H.Gap
 local FL, DV, SQ, PK, GR = H.Flap, H.Dive, H.Squawk, H.Peck, H.Grab
--- Shortcut: Dive, Squawk and Peck have no pack icon, so they use text glyphs; swap in icons when the art exists.
-local flapButton = actionButton("Flap", FL, M + FL / 2, M + FL / 2, UIStyle.Icons.Bird)
-local diveButton = actionButton("Dive", DV, M + FL + G + DV / 2, M + DV / 2, nil, "\u{25BC}")
-local squawkButton = actionButton("Squawk", SQ, M + FL + G + DV / 2, M + DV + G + SQ / 2, nil, UIStyle.Glyphs.Squawk) -- a speaker: "!" is the swat warning's
-local peckButton = actionButton("Peck", PK, M + FL + G + DV + G + PK / 2, M + PK / 2, nil, "\u{25B6}")
-local grabButton = actionButton("Grab", GR, M + FL / 2, M + FL + G + GR / 2, nil, UIStyle.Glyphs.Grab)
+local flapButton = actionButton("Flap", FL, M + FL / 2, M + FL / 2, "Flap")
+local diveButton = actionButton("Dive", DV, M + FL + G + DV / 2, M + DV / 2, "Dive")
+local squawkButton = actionButton("Squawk", SQ, M + FL + G + DV / 2, M + DV + G + SQ / 2, "Squawk")
+local peckButton = actionButton("Peck", PK, M + FL + G + DV + G + PK / 2, M + PK / 2, "Peck")
+local grabButton = actionButton("Grab", GR, M + FL / 2, M + FL + G + GR / 2, "Grab")
 grabButton.Button.Visible = false
 grabButton:setLook(C.Yellow, H.GrabOpacity)
 -- Hold progress for a trophy grab: a ring around the Grab button.
@@ -822,10 +828,7 @@ grabButton.Button.InputEnded:Connect(function(input)
 end)
 
 local function setGrabIcon(image: string?, glyph: string?)
-	grabButton.Icon.Image = image or ""
-	grabButton.Icon.Visible = image ~= nil
-	grabButton.Glyph.Text = glyph or ""
-	grabButton.Glyph.Visible = glyph ~= nil and glyph ~= ""
+	grabButton.SetIcon(image or (if glyph then "glyph:" .. glyph else nil))
 end
 
 local function updateControls()
@@ -855,7 +858,7 @@ local function updateControls()
 		grabShown = true
 		local isCargo = prompt.Parent:GetAttribute("Weight") ~= nil
 		if isCargo then
-			setGrabIcon(nil, UIStyle.Glyphs.Grab)
+			grabButton.SetIcon("Grab")
 		else
 			setGrabIcon(UIStyle.Icons.House) -- "Move nest here"
 		end
@@ -882,10 +885,10 @@ local function updateControls()
 	-- Peck and Squawk dim while cooling down.
 	local peckReady = (player:GetAttribute("PeckReadyAt") or 0) <= now
 	peckButton:setLook(C.White, if peckReady then H.ActionOpacity else H.ActionCooldownOpacity)
-	peckButton.Glyph.TextTransparency = if peckReady then 0 else 0.6
+	peckButton:setDim(not peckReady)
 	local squawkReady = lastSquawk + Config.Human.SquawkCooldown <= os.clock()
 	squawkButton:setLook(C.White, if squawkReady then H.ActionOpacity else H.ActionCooldownOpacity)
-	squawkButton.Glyph.TextTransparency = if squawkReady then 0 else 0.6
+	squawkButton:setDim(not squawkReady)
 
 	-- Stamina ring: hidden when full, red under 25%.
 	local fraction = math.clamp(bird.Stamina / staminaMax(), 0, 1)
