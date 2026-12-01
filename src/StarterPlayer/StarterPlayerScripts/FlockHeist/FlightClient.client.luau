@@ -875,8 +875,54 @@ grabButton.Button.InputEnded:Connect(function(input)
 	end
 end)
 
+-- PC: a small key list in the same corner instead of buttons. One line per action, icon then key, translucent,
+-- no box. Grab's line shows only when Grab (or Drop) can be used.
+local keyList = Instance.new("Frame")
+keyList.Name = "KeyList"
+keyList.BackgroundTransparency = 1
+keyList.Size = UDim2.fromOffset(120, H.KeyListRow * 5)
+keyList.Position = UDim2.new(1, -H.Margin, 1, -H.Margin)
+keyList.AnchorPoint = Vector2.new(1, 1)
+keyList.Interactable = false
+keyList.Parent = gui
+local keyListLayout = Instance.new("UIListLayout")
+keyListLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+keyListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+keyListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+keyListLayout.Parent = keyList
+local function keyLine(order: number, icon: string, key: string)
+	local row = Instance.new("Frame")
+	row.Name = icon .. "Key"
+	row.BackgroundTransparency = 1
+	row.AutomaticSize = Enum.AutomaticSize.X
+	row.Size = UDim2.fromOffset(0, H.KeyListRow)
+	row.LayoutOrder = order
+	row.Parent = keyList
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 4)
+	layout.Parent = row
+	local view, set = UIStyle.iconView({ Icon = icon, Size = UDim2.fromOffset(H.KeyListIcon, H.KeyListIcon), LayoutOrder = 1, Parent = row })
+	view.Image.ImageTransparency = H.KeyTransparency
+	view.Glyph.TextTransparency = H.KeyTransparency
+	local label = UIStyle.hudText({ Name = "Key", Text = key, TextSize = H.SmallText, Size = UDim2.fromOffset(0, H.KeyListRow), LayoutOrder = 2, Parent = row })
+	label.AutomaticSize = Enum.AutomaticSize.X
+	label.TextTransparency = H.KeyTransparency
+	return { Row = row, Set = set }
+end
+local grabKeyLine = keyLine(1, "Grab", "E")
+keyLine(2, "Squawk", "Q")
+keyLine(3, "Peck", "R")
+keyLine(4, "Dive", "Ctrl")
+keyLine(5, "Flap", "Space")
+
 local function setGrabIcon(image: string?, glyph: string?)
-	grabButton.SetIcon(image or (if glyph then "glyph:" .. glyph else nil))
+	local icon = image or (if glyph then "glyph:" .. glyph else nil)
+	grabButton.SetIcon(icon)
+	grabKeyLine.Set(icon)
 end
 
 local function updateControls()
@@ -907,6 +953,7 @@ local function updateControls()
 		local isCargo = prompt.Parent:GetAttribute("Weight") ~= nil
 		if isCargo then
 			grabButton.SetIcon("Grab")
+			grabKeyLine.Set("Grab")
 		else
 			setGrabIcon(UIStyle.Icons.House) -- "Move nest here"
 		end
@@ -929,6 +976,8 @@ local function updateControls()
 		button.Button.Visible = touch and not resultsUp
 	end
 	grabButton.Button.Visible = touch and grabShown and not resultsUp
+	keyList.Visible = not touch and not resultsUp
+	grabKeyLine.Row.Visible = grabShown
 
 	-- Peck and Squawk dim while cooling down.
 	local peckReady = (player:GetAttribute("PeckReadyAt") or 0) <= now
