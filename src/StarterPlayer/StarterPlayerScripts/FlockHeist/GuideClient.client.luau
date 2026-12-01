@@ -204,7 +204,8 @@ RunService.RenderStepped:Connect(function()
 			if not hint(5) then
 				target = nil
 			elseif panel and panel.Visible then
-				target = panel:FindFirstChild("BuyLift", true)
+				local tiles = panel:FindFirstChild("Tiles")
+				target = if tiles and tiles.Visible then tiles:FindFirstChild("BuyLift") else panel:FindFirstChild("Rows") and panel.Rows:FindFirstChild("BuyLift", true) -- phone tiles or PC rows
 			else
 				target = hud and hud:FindFirstChild("Upgrades", true) -- inside the HUD's left column
 			end

@@ -34,10 +34,10 @@ Config.Lift = {
 Config.Stats = {
 	CostGrowth = 1.35,
 	Order = { "Lift", "Speed", "Stamina", "Grip" }, -- panel order, and the only stat names the server accepts
-	Lift = { BaseCost = 40, MaxLevel = 25, PerLevel = 1, Label = "Lift", Effect = "+1 Lift: recruit a pigeon" },
-	Speed = { BaseCost = 30, MaxLevel = 15, PerLevel = 0.03, Label = "Speed", Effect = "+3% flight speed" },
-	Stamina = { BaseCost = 30, MaxLevel = 15, PerLevel = 8, Label = "Stamina", Effect = "+8 max stamina" },
-	Grip = { BaseCost = 60, MaxLevel = 10, PerLevel = 0.05, Label = "Grip", Effect = "+5% chance to keep loot when a human swats" },
+	Lift = { BaseCost = 40, MaxLevel = 25, PerLevel = 1, Label = "Lift", Effect = "+1 Lift: recruit a pigeon", Short = "+1 Lift" },
+	Speed = { BaseCost = 30, MaxLevel = 15, PerLevel = 0.03, Label = "Speed", Effect = "+3% flight speed", Short = "Faster" },
+	Stamina = { BaseCost = 30, MaxLevel = 15, PerLevel = 8, Label = "Stamina", Effect = "+8 max stamina", Short = "Longer climbs" },
+	Grip = { BaseCost = 60, MaxLevel = 10, PerLevel = 0.05, Label = "Grip", Effect = "+5% chance to keep loot when a human swats", Short = "Keep loot" },
 }
 
 -- Crumbs to go from `level` to `level + 1`, rounded to a whole Crumb.
@@ -258,6 +258,13 @@ Config.Hud = {
 Config.Menu = {
 	UpgradeWidthShare = 0.4, -- the Upgrades panel is this share of the screen wide, sliding in from the left
 	StickClearance = 8, -- phone: the panel ends this far above the move stick's ring
+	-- Phone: the rows become a two-column grid of tiles, all visible at once (no scrolling).
+	TileColumns = 2,
+	TileHeight = 60,
+	TileGap = 6,
+	TileIcon = 30,
+	LevelBadge = 18, -- the level, as a small number on the tile's icon
+	SlimHeader = 30, -- the header shrinks to this one slim line if the tiles would not fit under the full one
 	SlideSeconds = 0.25,
 	Header = 52, -- panel header height
 	Row = 52, -- one upgrade row (four rows fit a 375-point phone)

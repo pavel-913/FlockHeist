@@ -311,6 +311,67 @@ for index, statName in Config.Stats.Order do
 	upgradeRows[statName] = { Name = name, Effect = effect, Buy = buy, Def = def }
 end
 
+-- Touch screens: the rows become a grid of tiles (Config.Menu.TileColumns), all visible at once, no scrolling.
+-- The whole tile is the button: yellow with a lip when affordable, flat grey when not. The level is a small number
+-- on the icon.
+local tilesFrame = Instance.new("Frame")
+tilesFrame.Name = "Tiles"
+tilesFrame.BackgroundTransparency = 1
+tilesFrame.Visible = false
+tilesFrame.Parent = panel
+local tilesLayout = Instance.new("UIGridLayout")
+tilesLayout.SortOrder = Enum.SortOrder.LayoutOrder
+tilesLayout.CellPadding = UDim2.fromOffset(MENU.TileGap, MENU.TileGap)
+tilesLayout.CellSize = UDim2.new(1 / MENU.TileColumns, -MENU.TileGap, 0, MENU.TileHeight)
+tilesLayout.Parent = tilesFrame
+local upgradeTiles = {}
+for index, statName in Config.Stats.Order do
+	local def = Config.Stats[statName]
+	local tile = UIStyle.button({ Name = "Buy" .. statName, Text = "", Color = "Grey", LayoutOrder = index, Size = UDim2.fromOffset(150, MENU.TileHeight), Parent = tilesFrame })
+	tile.Button.LayoutOrder = index
+	local face = tile.Face
+	UIStyle.icon({ Name = "StatIcon", Image = UIStyle.StatIcons[statName], Size = UDim2.fromOffset(MENU.TileIcon, MENU.TileIcon), Position = UDim2.new(0, 6, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = face })
+	local badge = Instance.new("Frame")
+	badge.Name = "Level"
+	badge.Size = UDim2.fromOffset(MENU.LevelBadge, MENU.LevelBadge)
+	badge.Position = UDim2.new(0, 6 + MENU.TileIcon - 4, 0.5, MENU.TileIcon / 2 - 4)
+	badge.AnchorPoint = Vector2.new(0.5, 0.5)
+	badge.BackgroundColor3 = C.Charcoal
+	badge.Interactable = false
+	badge.Parent = face
+	local badgeCorner = Instance.new("UICorner")
+	badgeCorner.CornerRadius = UDim.new(1, 0)
+	badgeCorner.Parent = badge
+	local levelLabel = UIStyle.label({ Name = "Number", TextSize = T.Body, Color = C.White, Parent = badge })
+	local textLeft = 6 + MENU.TileIcon + 8
+	local name = UIStyle.label({ Name = "Name", Text = def.Label, TextSize = T.Label, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -textLeft - 4, 0, 17), Position = UDim2.fromOffset(textLeft, 3), Parent = face })
+	local effect = UIStyle.label({ Name = "Effect", Text = def.Short, TextSize = T.Body, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -textLeft - 4, 0, 15), Position = UDim2.fromOffset(textLeft, 20), Parent = face })
+	local priceRow = Instance.new("Frame")
+	priceRow.Name = "Price"
+	priceRow.BackgroundTransparency = 1
+	priceRow.Size = UDim2.new(1, -textLeft - 4, 0, 16)
+	priceRow.Position = UDim2.fromOffset(textLeft, 36)
+	priceRow.Interactable = false
+	priceRow.Parent = face
+	local priceLayout = Instance.new("UIListLayout")
+	priceLayout.FillDirection = Enum.FillDirection.Horizontal
+	priceLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	priceLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	priceLayout.Padding = UDim.new(0, 3)
+	priceLayout.Parent = priceRow
+	local coin = UIStyle.icon({ Name = "Coin", Image = UIStyle.Icons.Coin, Size = UDim2.fromOffset(15, 15), LayoutOrder = 1, Parent = priceRow })
+	local price = UIStyle.label({ Name = "Amount", TextSize = T.Body, XAlign = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(0, 16), LayoutOrder = 2, Parent = priceRow })
+	price.AutomaticSize = Enum.AutomaticSize.X
+	for _, label in { name, effect, price, levelLabel } do
+		label.Interactable = false
+		label.TextTruncate = Enum.TextTruncate.AtEnd
+	end
+	tile.Button.Activated:Connect(function()
+		remotes:WaitForChild("BuyStat"):FireServer(statName)
+	end)
+	upgradeTiles[statName] = { Tile = tile, Level = levelLabel, Price = price, Coin = coin, Name = name, Effect = effect, Def = def }
+end
+
 local function level(statName: string): number
 	return player:GetAttribute(statName .. "Level") or 1
 end
@@ -330,6 +391,23 @@ end
 local function refreshPanel()
 	local crumbs = stat(player, "Crumbs")
 	walletLabel.Text = commas(crumbs)
+	for statName, tile in upgradeTiles do
+		local lv = level(statName)
+		tile.Level.Text = tostring(lv)
+		if lv >= tile.Def.MaxLevel then
+			tile.Price.Text = "MAX"
+			tile.Coin.Visible = false
+			tile.Tile:setColor("Grey")
+			tile.Tile:setLipped(false)
+		else
+			local cost = Config.statCost(statName, lv)
+			local affordable = crumbs >= cost
+			tile.Price.Text = commas(cost)
+			tile.Coin.Visible = true
+			tile.Tile:setColor(if affordable then "Yellow" else "Grey")
+			tile.Tile:setLipped(affordable)
+		end
+	end
 	for statName, row in upgradeRows do
 		local lv = level(statName)
 		row.Name.Text = string.format("%s  Lv %d", row.Def.Label, lv)
@@ -362,6 +440,24 @@ local function sizePanel()
 		bottom = math.min(bottom, ring.AbsolutePosition.Y / ms - MENU.StickClearance)
 	end
 	panel.Size = UDim2.fromOffset(math.floor(view.X * MENU.UpgradeWidthShare), math.floor(math.max(MENU.Header + MENU.Row, bottom - S.Margin)))
+	-- Touch: tiles. The header shrinks to one slim line only if the tiles would not fit under the full one.
+	local tiles = touch
+	rowsFrame.Visible, tilesFrame.Visible = not tiles, tiles
+	local headerHeight = MENU.Header
+	if tiles then
+		local tileRows = math.ceil(#Config.Stats.Order / MENU.TileColumns)
+		local gridHeight = tileRows * MENU.TileHeight + (tileRows - 1) * MENU.TileGap
+		if MENU.Header + gridHeight + 8 > panel.Size.Y.Offset then
+			headerHeight = MENU.SlimHeader
+		end
+		tilesFrame.Position = UDim2.fromOffset(8, headerHeight)
+		tilesFrame.Size = UDim2.new(1, -16 + MENU.TileGap, 0, gridHeight)
+		panel:SetAttribute("TilesFit", headerHeight + gridHeight + 8 <= panel.Size.Y.Offset) -- for playtest checks
+	end
+	header.Size = UDim2.new(1, -(S.MinTouch / 2 + 24), 0, headerHeight)
+	local headerText = if headerHeight == MENU.Header then T.Heading else T.Label
+	title.TextSize, walletLabel.TextSize = headerText, headerText
+	title.Size, walletLabel.Size = UDim2.fromOffset(0, headerHeight), UDim2.fromOffset(0, headerHeight)
 end
 
 local panelOpen = false
