@@ -96,6 +96,7 @@ end
 local C = UIStyle.Colors
 local H = Config.Hud
 local L = Config.Labels
+local S_CHIP = UIStyle.Size.ChipOpacity
 local touch = UIStyle.isTouch()
 -- A laptop with a touch screen (or the Studio device emulator) can switch: the buttons follow every frame.
 pcall(function()
@@ -538,9 +539,21 @@ local tag, tagGroup, tagScale = UIStyle.worldLabel("InteractTag", Vector2.new(22
 tag.Parent = player:WaitForChild("PlayerGui")
 local tagRow = Instance.new("Frame")
 tagRow.Name = "Row"
+-- The row sizes to its content and centres, so a "too heavy" tag can sit on a dark chip (the mockup's bubble).
+tagRow.BackgroundColor3 = C.Charcoal
 tagRow.BackgroundTransparency = 1
-tagRow.Size = UDim2.new(1, 0, 0, 22)
+tagRow.AutomaticSize = Enum.AutomaticSize.X
+tagRow.Size = UDim2.fromOffset(0, 26)
+tagRow.Position = UDim2.fromScale(0.5, 0)
+tagRow.AnchorPoint = Vector2.new(0.5, 0)
 tagRow.Parent = tagGroup
+local tagCorner = Instance.new("UICorner")
+tagCorner.CornerRadius = UDim.new(0, 8)
+tagCorner.Parent = tagRow
+local tagPadding = Instance.new("UIPadding")
+tagPadding.PaddingLeft = UDim.new(0, 6)
+tagPadding.PaddingRight = UDim.new(0, 6)
+tagPadding.Parent = tagRow
 local tagLayout = Instance.new("UIListLayout")
 tagLayout.FillDirection = Enum.FillDirection.Horizontal
 tagLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -548,16 +561,29 @@ tagLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 tagLayout.SortOrder = Enum.SortOrder.LayoutOrder
 tagLayout.Padding = UDim.new(0, 4)
 tagLayout.Parent = tagRow
-local tagKey = UIStyle.hudText({ Name = "Key", Text = "E", TextSize = L.TagText, Color = C.Yellow, Size = UDim2.fromOffset(0, 22), LayoutOrder = 1, Parent = tagRow })
+-- PC: the key as a small white key cap.
+local tagKey = Instance.new("Frame")
+tagKey.Name = "Key"
+tagKey.Size = UDim2.fromOffset(L.TagText + 6, L.TagText + 6)
+tagKey.BackgroundColor3 = C.White
+tagKey.LayoutOrder = 1
+tagKey.Parent = tagRow
+local keyCorner = Instance.new("UICorner")
+keyCorner.CornerRadius = UDim.new(0, 5)
+keyCorner.Parent = tagKey
+local keyRim = Instance.new("UIStroke")
+keyRim.Color = C.Charcoal
+keyRim.Thickness = 2
+keyRim.Parent = tagKey
+UIStyle.label({ Name = "Letter", Text = "E", TextSize = L.TagText - 2, Color = C.Charcoal, Parent = tagKey })
 local tagIcon = UIStyle.icon({ Name = "Icon", Size = UDim2.fromOffset(L.TagIcon, L.TagIcon), LayoutOrder = 2, Parent = tagRow })
 local tagText = UIStyle.hudText({ Name = "Text", TextSize = L.TagText, Size = UDim2.fromOffset(0, 22), LayoutOrder = 3, Parent = tagRow })
-tagKey.AutomaticSize = Enum.AutomaticSize.X
 tagText.AutomaticSize = Enum.AutomaticSize.X
 tagText.RichText = true
 local tagBar = Instance.new("Frame")
 tagBar.Name = "Bar"
 tagBar.Size = UDim2.new(0.5, 0, 0, 6)
-tagBar.Position = UDim2.new(0.5, 0, 0, 26) -- just under the text
+tagBar.Position = UDim2.new(0.5, 0, 0, 30) -- just under the text
 tagBar.AnchorPoint = Vector2.new(0.5, 0)
 tagBar.BackgroundColor3 = C.Charcoal
 tagBar.BackgroundTransparency = 0.4
@@ -643,6 +669,7 @@ local function updateInteractTag(closed: string?, closedIcon: string?)
 	local blocked = if mode == "Trophy" then blockedReason(prompt) else nil
 	tagKey.Visible = not touch and closed == nil and blocked == nil and carried == nil
 	tagBar.Visible = false
+	tagRow.BackgroundTransparency = if mode == "Heavy" then 1 - S_CHIP else 1 -- too heavy: on a dark chip
 	tagText.TextColor3 = C.White
 	if mode == "Heavy" then
 		tagIcon.Image = UIStyle.StatIcons.Lift

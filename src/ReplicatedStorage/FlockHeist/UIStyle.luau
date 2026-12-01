@@ -265,12 +265,18 @@ function UIStyle.button(props)
 	-- The icon is a square on the left, two thirds of the face's height; the text centres in what is left.
 	local faceHeight = (if props.Size then props.Size.Y.Offset else 48) - size.Lip
 	local iconPx = math.floor(faceHeight * 0.66)
-	local icon = UIStyle.icon({ Name = "Icon", Image = props.Icon, Size = UDim2.fromOffset(iconPx, iconPx), Position = UDim2.new(0, 6, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = face, Visible = props.Icon ~= nil })
+	-- props.IconRight puts it on the right instead (a price: the number, then the coin).
+	local icon = UIStyle.icon({ Name = "Icon", Image = props.Icon, Size = UDim2.fromOffset(iconPx, iconPx), Position = if props.IconRight then UDim2.new(1, -6, 0.5, 0) else UDim2.new(0, 6, 0.5, 0), AnchorPoint = Vector2.new(if props.IconRight then 1 else 0, 0.5), Parent = face, Visible = props.Icon ~= nil })
 
 	local object = { Button = button, Face = face, Lip = lip, Label = text, SubLabel = sub, Icon = icon, Color = nil }
 
 	local function layout()
 		local left = if icon.Visible then iconPx + 8 else 0
+		if props.IconRight then
+			text.Size = UDim2.new(1, -left, 1, 0)
+			text.Position = UDim2.fromOffset(0, 0)
+			return
+		end
 		-- With a second line, the main text sits higher and the small line under it.
 		if sub.Visible then
 			text.Size = UDim2.new(1, -left, 0.6, 0)

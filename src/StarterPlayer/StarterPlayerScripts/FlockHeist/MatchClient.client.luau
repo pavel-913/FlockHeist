@@ -80,24 +80,25 @@ local function clockText(seconds: number): string
 	return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 
-local results = UIStyle.panel({ Name = "Results", Size = UDim2.fromOffset(MENU.ResultsWidth, MENU.ResultsHeight), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = gui, Visible = false })
+-- No outer panel (the mockup): the podium stands on the scene, the rewards panel and the button are the only plates.
+local results = Instance.new("Frame")
+results.Name = "Results"
+results.BackgroundTransparency = 1
+results.Size = UDim2.fromOffset(MENU.ResultsWidth, MENU.ResultsHeight)
+results.Position = UDim2.fromScale(0.5, 0.5)
+results.AnchorPoint = Vector2.new(0.5, 0.5)
+results.Visible = false
 results.ZIndex = 20
-UIStyle.icon({ Image = I.Trophy, Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(12, 8), Parent = results })
-UIStyle.label({ Name = "Title", Text = "MATCH OVER", TextSize = T.Heading, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -64, 0, 40), Position = UDim2.fromOffset(50, 4), Parent = results })
+results.Parent = gui
 
 local podium = Instance.new("Frame")
 podium.Name = "Podium"
 podium.BackgroundTransparency = 1
 podium.Parent = results
 
-local rewards = Instance.new("Frame")
-rewards.Name = "Rewards"
-rewards.BackgroundColor3 = C.CreamLip
-rewards.BorderSizePixel = 0
-rewards.Parent = results
-corner(rewards, UDim.new(0, S.ButtonCorner))
+local rewards = UIStyle.panel({ Name = "Rewards", Size = UDim2.fromOffset(200, 200), Parent = results })
 
-local nextButton = UIStyle.button({ Name = "NextMatch", Color = "Yellow", Text = "Next match", TextSize = T.Label, Size = UDim2.fromOffset(MENU.NextButtonWidth, MENU.NextButtonHeight), Position = UDim2.new(1, -10, 1, -10), AnchorPoint = Vector2.new(1, 1), Parent = results })
+local nextButton = UIStyle.button({ Name = "NextMatch", Color = "Yellow", Text = "Next match", TextSize = T.Heading, Size = UDim2.fromOffset(MENU.NextButtonWidth, MENU.NextButtonHeight), Position = UDim2.fromScale(0.5, 1), AnchorPoint = Vector2.new(0.5, 1), Parent = results })
 nextButton.Button.Activated:Connect(function()
 	results.Visible = false -- back to the park until the next match starts
 end)
@@ -111,13 +112,15 @@ local function fitPanel()
 	local width = math.min(MENU.ResultsWidth, area.X - 2 * S.Margin)
 	local height = math.min(MENU.ResultsHeight, area.Y - 2 * S.Margin)
 	results.Size = UDim2.fromOffset(width, height)
-	local top = 46
+	-- Podium large on the left, rewards panel on the right (centred on the podium), one button centred below.
 	local podiumWidth = math.floor(width * MENU.PodiumShare)
-	podium.Position = UDim2.fromOffset(8, top)
-	podium.Size = UDim2.fromOffset(podiumWidth - 12, height - top - 8)
-	rewards.Position = UDim2.fromOffset(podiumWidth, top)
-	rewards.Size = UDim2.fromOffset(width - podiumWidth - 10, height - top - MENU.NextButtonHeight - 18)
-	nextButton.Button.Size = UDim2.fromOffset(math.min(MENU.NextButtonWidth, width - podiumWidth - 10), MENU.NextButtonHeight)
+	local podiumHeight = height - MENU.NextButtonHeight - 10
+	podium.Position = UDim2.fromOffset(0, 0)
+	podium.Size = UDim2.fromOffset(podiumWidth, podiumHeight)
+	local rewardsHeight = math.floor(podiumHeight * MENU.RewardsHeightShare)
+	rewards.Position = UDim2.fromOffset(podiumWidth + 12, (podiumHeight - rewardsHeight) / 2)
+	rewards.Size = UDim2.fromOffset(width - podiumWidth - 12, rewardsHeight)
+	nextButton.Button.Size = UDim2.fromOffset(math.min(MENU.NextButtonWidth, width), MENU.NextButtonHeight)
 end
 
 -- A player's bird for the podium: a copy of their character, posed upright, facing the camera.
@@ -170,46 +173,50 @@ end
 local function showResults(list)
 	podium:ClearAllChildren()
 	for _, child in rewards:GetChildren() do
-		if not child:IsA("UICorner") then
+		if not child:IsA("UICorner") and not child:IsA("UIStroke") then
 			child:Destroy()
 		end
 	end
 	fitPanel()
 	local area = podium.Size
 	local columnWidth = area.X.Offset / 3
-	local blockMax = area.Y.Offset - MENU.BirdHeight - MENU.PlateHeight - 8
+	local birdHeight = math.min(MENU.BirdHeight, math.floor(area.Y.Offset * 0.45))
+	local blockMax = area.Y.Offset - birdHeight
 	for column, place in PODIUM_SLOTS do
 		local entry = list[place]
 		local x = (column - 1) * columnWidth
-		local blockHeight = math.max(24, math.floor(blockMax * PODIUM_HEIGHTS[place]))
-		local blockTop = area.Y.Offset - MENU.PlateHeight - 4 - blockHeight
+		-- A cream block to the bottom of the podium area, its number in gold, silver or bronze; the name plate
+		-- sits on the block's foot (the mockup).
+		local blockHeight = math.max(MENU.PlateHeight + 30, math.floor(blockMax * PODIUM_HEIGHTS[place]))
+		local blockTop = area.Y.Offset - blockHeight
 		local block = Instance.new("Frame")
 		block.Name = "Place" .. place
-		block.Size = UDim2.fromOffset(columnWidth - 10, blockHeight)
-		block.Position = UDim2.fromOffset(x + 5, blockTop)
-		block.BackgroundColor3 = PODIUM_COLORS[place]
+		block.Size = UDim2.fromOffset(columnWidth - 8, blockHeight)
+		block.Position = UDim2.fromOffset(x + 4, blockTop)
+		block.BackgroundColor3 = C.Cream
 		block.Parent = podium
 		corner(block, UDim.new(0, S.ButtonCorner))
 		outline(block)
-		UIStyle.label({ Name = "Number", Text = tostring(place), TextSize = T.Number, Color = C.White, Outlined = true, Parent = block })
+		local number = UIStyle.label({ Name = "Number", Text = tostring(place), TextSize = T.Number + 8, Color = PODIUM_COLORS[place], Outlined = true, Size = UDim2.new(1, 0, 1, -(MENU.PlateHeight + 6)), Parent = block })
+		number.TextStrokeTransparency = 0
 		if entry then
 			local you = entry.UserId == player.UserId
 			-- The bird stands on its block; first place wears the crown.
-			local birdSize = Vector2.new(math.min(columnWidth - 10, MENU.BirdHeight), MENU.BirdHeight)
+			local birdSize = Vector2.new(math.min(columnWidth - 8, birdHeight), birdHeight)
 			local bird = birdView(entry.UserId, podium, birdSize)
 			bird.Name = "Bird" .. place
 			bird.Position = UDim2.fromOffset(x + columnWidth / 2, blockTop)
 			bird.AnchorPoint = Vector2.new(0.5, 1)
 			if place == 1 then
-				UIStyle.icon({ Name = "Crown", Image = I.Crown, Size = UDim2.fromOffset(MENU.CrownIcon, MENU.CrownIcon), Position = UDim2.fromOffset(x + columnWidth / 2, blockTop - MENU.BirdHeight + 2), AnchorPoint = Vector2.new(0.5, 0.5), Parent = podium })
+				UIStyle.icon({ Name = "Crown", Image = I.Crown, Size = UDim2.fromOffset(MENU.CrownIcon, MENU.CrownIcon), Position = UDim2.fromOffset(x + columnWidth / 2, blockTop - birdHeight + 2), AnchorPoint = Vector2.new(0.5, 0.5), Parent = podium })
 			end
 			-- The name plate: name, then the Crumb icon and score. Yours is yellow.
 			local plate = Instance.new("Frame")
 			plate.Name = "Plate" .. place
-			plate.Size = UDim2.fromOffset(columnWidth - 6, MENU.PlateHeight)
-			plate.Position = UDim2.fromOffset(x + 3, area.Y.Offset - MENU.PlateHeight)
+			plate.Size = UDim2.new(1, -12, 0, MENU.PlateHeight)
+			plate.Position = UDim2.new(0, 6, 1, -(MENU.PlateHeight + 6))
 			plate.BackgroundColor3 = if you then C.Yellow else C.Cream
-			plate.Parent = podium
+			plate.Parent = block
 			corner(plate, UDim.new(0, 8))
 			local rim = Instance.new("UIStroke")
 			rim.Color = C.Charcoal
@@ -242,21 +249,45 @@ local function showResults(list)
 			mine, rank = entry, index
 		end
 	end
-	local rows = Instance.new("Frame")
+	-- Scrolls when a phone is too short for every line (up to six).
+	local rows = Instance.new("ScrollingFrame")
 	rows.Name = "Lines"
 	rows.BackgroundTransparency = 1
-	rows.Size = UDim2.new(1, -16, 1, -8)
-	rows.Position = UDim2.fromOffset(8, 4)
+	rows.BorderSizePixel = 0
+	rows.CanvasSize = UDim2.new()
+	rows.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	rows.ScrollBarThickness = 4
+	rows.ScrollBarImageColor3 = C.Charcoal
+	local rowsPad = Instance.new("UIPadding") -- room for the boxes' outlines inside the scrolling area
+	rowsPad.PaddingLeft, rowsPad.PaddingTop, rowsPad.PaddingBottom = UDim.new(0, 3), UDim.new(0, 3), UDim.new(0, 3)
+	rowsPad.Parent = rows
+	rows.Size = UDim2.new(1, -20, 1, -16)
+	rows.Position = UDim2.fromOffset(10, 8)
 	rows.Parent = rewards
 	local rowsLayout = Instance.new("UIListLayout")
 	rowsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	rowsLayout.Padding = UDim.new(0, MENU.RewardGap)
 	rowsLayout.Parent = rows
 	local function line(order: number, left: string, right: string?, icon: string?, textSize: number?, rightColor: Color3?)
 		local row = Instance.new("Frame")
-		row.BackgroundTransparency = 1
-		row.Size = UDim2.new(1, 0, 0, MENU.RewardRow)
+		row.Size = UDim2.new(1, -8, 0, MENU.RewardRow)
 		row.LayoutOrder = order
 		row.Parent = rows
+		-- Every line but the header sits in its own outlined box (the mockup).
+		local boxed = order > 1
+		row.BackgroundColor3 = MENU.RowColor
+		row.BackgroundTransparency = if boxed then 0 else 1
+		if boxed then
+			corner(row, UDim.new(0, 10))
+			local rim = Instance.new("UIStroke")
+			rim.Color = C.Charcoal
+			rim.Thickness = 2
+			rim.Parent = row
+			local pad = Instance.new("UIPadding")
+			pad.PaddingLeft = UDim.new(0, 8)
+			pad.PaddingRight = UDim.new(0, 8)
+			pad.Parent = row
+		end
 		local leftX = 0
 		if icon then
 			UIStyle.icon({ Image = icon, Size = UDim2.fromOffset(20, 20), Position = UDim2.new(0, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = row })

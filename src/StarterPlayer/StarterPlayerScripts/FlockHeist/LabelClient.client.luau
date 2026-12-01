@@ -62,14 +62,20 @@ local function nestMarker(nest: BasePart)
 	local gui, group, scale = UIStyle.worldLabel("NestMarker", Vector2.new(L.NestMarker, L.NestMarker), false)
 	gui.Adornee = nest
 	gui.StudsOffset = Vector3.new(0, nest.Size.Y / 2 + L.NestMarkerHeight, 0)
+	-- A small flag on a pole (the mockup's nest flag), the flag in the owner's colour.
+	local pole = Instance.new("Frame")
+	pole.Name = "Pole"
+	pole.Size = UDim2.new(0, 2, 1, 0)
+	pole.Position = UDim2.fromScale(0.3, 0)
+	pole.BackgroundColor3 = C.Charcoal
+	pole.BorderSizePixel = 0
+	pole.Parent = group
 	local dot = Instance.new("Frame")
-	dot.Name = "Dot"
-	dot.Size = UDim2.fromScale(1, 1)
+	dot.Name = "Flag"
+	dot.Size = UDim2.fromScale(0.6, 0.45)
+	dot.Position = UDim2.new(0.3, 2, 0, 0)
 	dot.BorderSizePixel = 0
 	dot.Parent = group
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(1, 0)
-	round.Parent = dot
 	local rim = Instance.new("UIStroke")
 	rim.Color = C.Charcoal
 	rim.Thickness = 1
@@ -89,8 +95,23 @@ local function threatIcon(body: BasePart)
 	local gui, group, scale = UIStyle.worldLabel("Threat", Vector2.new(box, box), true)
 	gui.Adornee = body
 	gui.StudsOffset = Vector3.new(0, body.Size.Y / 2 + L.ThreatHeight, 0)
-	UIStyle.icon({ Image = UIStyle.Icons.Warning, Size = UDim2.fromOffset(L.ThreatIcon, L.ThreatIcon), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = group })
-	local setRing = UIStyle.dotRing(group, 12, L.ThreatIcon / 2 + 4, 4)
+	-- A red disc with a white "!" (the mockup's swat warning); the ring around it fills with the wind-up.
+	local disc = Instance.new("Frame")
+	disc.Name = "Disc"
+	disc.Size = UDim2.fromOffset(L.ThreatIcon, L.ThreatIcon)
+	disc.Position = UDim2.fromScale(0.5, 0.5)
+	disc.AnchorPoint = Vector2.new(0.5, 0.5)
+	disc.BackgroundColor3 = C.Red
+	disc.Parent = group
+	local discCorner = Instance.new("UICorner")
+	discCorner.CornerRadius = UDim.new(1, 0)
+	discCorner.Parent = disc
+	local discRim = Instance.new("UIStroke")
+	discRim.Color = C.White
+	discRim.Thickness = 2
+	discRim.Parent = disc
+	UIStyle.label({ Name = "Mark", Text = "!", TextSize = math.floor(L.ThreatIcon * 0.8), Color = C.White, Parent = disc })
+	local setRing = UIStyle.dotRing(group, Config.Hud.RingDots, L.ThreatIcon / 2 + 5, 4)
 	gui.Parent = playerGui
 	threat = { Gui = gui, Group = group, Scale = scale, SetRing = setRing }
 	threats[body] = threat

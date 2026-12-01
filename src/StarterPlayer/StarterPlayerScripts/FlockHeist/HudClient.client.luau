@@ -37,6 +37,12 @@ local T = UIStyle.TextSize
 local H = Config.Hud
 
 local touch = UIStyle.isTouch()
+-- Follows the device (a touch laptop, or Studio's emulator), so the layout switches with it.
+pcall(function()
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+		touch = UIStyle.isTouch()
+	end)
+end)
 
 -- On PC Roblox's chat window stays top left; the left column (score, Upgrades, Lock, feed) sits to its right,
 -- so chat never covers it (update() places it). Phones have no chat window there.
@@ -183,7 +189,7 @@ local upgradesPop = pulse(upgrades.Face)
 local crumbsLabel = text({ Name = "Crumbs", TextSize = H.SmallText, XAlign = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(60, H.HitArea), Position = UDim2.fromOffset(H.Margin + H.HitArea, rowY), Parent = left })
 local lock = UIStyle.roundButton({ Name = "Lock", Size = H.RoundButton, Icon = UIStyle.Icons.Lock, Position = UDim2.fromOffset(H.Margin + H.HitArea + 60, rowY), Parent = left })
 local lockPop = pulse(lock.Face)
-local setLockRing = UIStyle.dotRing(lock.Face, H.RingDots, H.RoundButton / 2 + 3, 4)
+local setLockRing = UIStyle.dotRing(lock.Face, H.RingDots, H.RoundButton / 2 + 3, H.RingDot)
 lock.Button.Activated:Connect(function()
 	remotes:WaitForChild("LockNest"):FireServer()
 end)
@@ -195,12 +201,11 @@ end)
 --           when affordable, flat grey when not (rule 1: only what you can press has a lip)
 local MENU = Config.Menu
 local panel = UIStyle.panel({ Name = "UpgradePanel", Size = UDim2.fromOffset(340, 300), Position = UDim2.fromOffset(S.Margin, S.Margin), Parent = menu, Visible = false })
-panel.ClipsDescendants = true
 local header = Instance.new("Frame")
 header.Name = "Header"
 header.BackgroundTransparency = 1
-header.Size = UDim2.new(1, -(S.MinTouch + 20), 0, MENU.Header)
-header.Position = UDim2.fromOffset(12, 0)
+header.Size = UDim2.new(1, -(S.MinTouch / 2 + 24), 0, MENU.Header)
+header.Position = UDim2.fromOffset(14, 0)
 header.Parent = panel
 local headerLayout = Instance.new("UIListLayout")
 headerLayout.FillDirection = Enum.FillDirection.Horizontal
@@ -208,37 +213,48 @@ headerLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 headerLayout.SortOrder = Enum.SortOrder.LayoutOrder
 headerLayout.Padding = UDim.new(0, 6)
 headerLayout.Parent = header
-UIStyle.icon({ Image = UIStyle.Icons.Upgrade, Size = UDim2.fromOffset(28, 28), LayoutOrder = 1, Parent = header })
 local title = UIStyle.label({ Name = "Title", Text = "Upgrades", TextSize = T.Heading, Size = UDim2.fromOffset(0, MENU.Header), XAlign = Enum.TextXAlignment.Left, LayoutOrder = 2, Parent = header })
 title.AutomaticSize = Enum.AutomaticSize.X
+-- The spendable Crumbs sit at the header's right end (a flexible gap pushes them there).
 local headerGap = Instance.new("Frame")
 headerGap.BackgroundTransparency = 1
 headerGap.Size = UDim2.fromOffset(6, 1)
 headerGap.LayoutOrder = 3
 headerGap.Parent = header
+local gapFlex = Instance.new("UIFlexItem")
+gapFlex.FlexMode = Enum.UIFlexMode.Fill
+gapFlex.Parent = headerGap
 UIStyle.icon({ Image = UIStyle.Icons.Coin, Size = UDim2.fromOffset(22, 22), LayoutOrder = 4, Parent = header })
 local walletLabel = UIStyle.label({ Name = "Crumbs", TextSize = T.Heading, Size = UDim2.fromOffset(0, MENU.Header), XAlign = Enum.TextXAlignment.Left, LayoutOrder = 5, Parent = header })
 walletLabel.AutomaticSize = Enum.AutomaticSize.X
 -- Close buttons are cream, never red (red is only for danger).
-local close = UIStyle.button({ Name = "Close", Color = "Cream", Text = "X", TextSize = T.Heading, Size = UDim2.fromOffset(S.MinTouch, S.MinTouch), Position = UDim2.new(1, -8, 0, 4), AnchorPoint = Vector2.new(1, 0), Parent = panel }).Button
+local close = UIStyle.button({ Name = "Close", Color = "Cream", Text = "X", TextSize = T.Heading, Size = UDim2.fromOffset(S.MinTouch, S.MinTouch), Position = UDim2.new(1, -4, 0, 4), AnchorPoint = Vector2.new(0.5, 0.5), Parent = panel }).Button -- straddles the corner, like the mockup
 
 local rowsFrame = Instance.new("Frame")
 rowsFrame.Name = "Rows"
 rowsFrame.BackgroundTransparency = 1
-rowsFrame.Size = UDim2.new(1, -20, 1, -(MENU.Header + 8))
-rowsFrame.Position = UDim2.fromOffset(10, MENU.Header + 4)
+rowsFrame.Size = UDim2.new(1, -16, 1, -(MENU.Header + 8))
+rowsFrame.Position = UDim2.fromOffset(8, MENU.Header)
 rowsFrame.Parent = panel
 local rowsLayout = Instance.new("UIListLayout")
 rowsLayout.SortOrder = Enum.SortOrder.LayoutOrder
-rowsLayout.Padding = UDim.new(0, 2)
+rowsLayout.Padding = UDim.new(0, MENU.RowGap)
 rowsLayout.Parent = rowsFrame
 local upgradeRows = {}
 for index, statName in Config.Stats.Order do
 	local def = Config.Stats[statName]
 	local row = Instance.new("Frame")
 	row.Name = statName .. "Row"
-	row.BackgroundTransparency = 1
+	-- Each row sits in its own soft box, a shade darker than the panel.
+	row.BackgroundColor3 = MENU.RowColor
 	row.Size = UDim2.new(1, 0, 0, MENU.Row)
+	local rowCorner = Instance.new("UICorner")
+	rowCorner.CornerRadius = UDim.new(0, 10)
+	rowCorner.Parent = row
+	local rowPad = Instance.new("UIPadding")
+	rowPad.PaddingLeft = UDim.new(0, 6)
+	rowPad.PaddingRight = UDim.new(0, 4)
+	rowPad.Parent = row
 	row.LayoutOrder = index
 	row.Parent = rowsFrame
 	UIStyle.icon({ Name = "Icon", Image = UIStyle.StatIcons[statName], Size = UDim2.fromOffset(MENU.RowIcon, MENU.RowIcon), Position = UDim2.new(0, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = row })
@@ -249,7 +265,7 @@ for index, statName in Config.Stats.Order do
 	name.TextTruncate = Enum.TextTruncate.AtEnd
 	effect.TextTruncate = Enum.TextTruncate.AtEnd
 	effect.TextColor3 = C.GreyLip
-	local buy = UIStyle.button({ Name = "Buy" .. statName, Size = UDim2.fromOffset(MENU.PriceWidth, S.MinTouch + 4), Position = UDim2.new(1, 0, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Text = "", Icon = UIStyle.Icons.Coin, Parent = row })
+	local buy = UIStyle.button({ Name = "Buy" .. statName, Size = UDim2.fromOffset(MENU.PriceWidth, S.MinTouch), Position = UDim2.new(1, 0, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Text = "", Icon = UIStyle.Icons.Coin, IconRight = true, Parent = row })
 	buy.Button.Activated:Connect(function()
 		remotes:WaitForChild("BuyStat"):FireServer(statName)
 	end)
@@ -419,14 +435,15 @@ local timerLabel = text({ Name = "Timer", TextSize = H.TimerText, Size = UDim2.f
 local orderRow = Instance.new("Frame")
 orderRow.Name = "Order"
 orderRow.BackgroundTransparency = 1
+-- Left of the minimap, level with its centre (the mockups put it there on phone and PC).
 orderRow.Size = UDim2.fromOffset(H.Minimap, H.OrderIcon)
-orderRow.Position = UDim2.new(1, -H.Margin, 0, rightTop + H.TimerText + 6)
-orderRow.AnchorPoint = Vector2.new(1, 0)
+orderRow.Position = UDim2.new(1, -(H.Margin + H.Minimap + H.Gap), 0, H.Margin + H.Minimap / 2)
+orderRow.AnchorPoint = Vector2.new(1, 0.5)
 orderRow.Visible = false
 orderRow.Parent = gui
 local orderLayout = Instance.new("UIListLayout")
 orderLayout.FillDirection = Enum.FillDirection.Horizontal
-orderLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+orderLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 orderLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 orderLayout.Padding = UDim.new(0, 3)
 orderLayout.Parent = orderRow
@@ -638,10 +655,17 @@ local function update()
 	scoreLabel.Text = commas(stat(player, "Score"))
 	local income = player:GetAttribute("Income") or 0
 	incomeLabel.Text = string.format("+%s/s", if income < 10 then string.format("%.1f", income) else tostring(math.floor(income)))
-	incomeLabel.TextColor3 = if player:GetAttribute("GuideStep") == 4 then C.Yellow else C.White -- spec 5.4
+	incomeLabel.TextColor3 = if player:GetAttribute("GuideStep") == 4 then C.Yellow else C.Green -- green is income; yellow in guide step 5.4
 	scoreTap.Size = UDim2.fromOffset(math.max(H.HitArea, scoreLayout.AbsoluteContentSize.X / scale + 4), H.HitArea)
 
-	top5.Position = UDim2.fromOffset(H.Margin + scoreTap.Size.X.Offset + H.Gap * 2, H.Margin)
+	-- Touch: Upgrades and Lock under the score. PC: one top row, score then Upgrades then Lock (beside chat).
+	local oneRow = not touch
+	local barX = if oneRow then H.Margin + scoreTap.Size.X.Offset + H.Gap * 2 else H.Margin
+	local barY = if oneRow then H.Margin else rowY
+	upgrades.Button.Position = UDim2.fromOffset(barX, barY)
+	crumbsLabel.Position = UDim2.fromOffset(barX + H.HitArea, barY)
+	feed.Position = UDim2.fromOffset(H.Margin, barY + H.HitArea + H.Gap)
+	top5.Position = if oneRow then UDim2.fromOffset(H.Margin, barY + H.HitArea + H.Gap) else UDim2.fromOffset(H.Margin + scoreTap.Size.X.Offset + H.Gap * 2, H.Margin)
 	local hype = player.PlayerGui:FindFirstChild("FlockHeistHype")
 	local countdown = hype and hype:FindFirstChild("Countdown")
 	if countdown and countdown.Visible then
@@ -679,7 +703,7 @@ local function update()
 		sizePanel()
 		refreshPanel()
 	end
-	lock.Button.Position = UDim2.fromOffset(H.Margin + H.HitArea + math.max(28, crumbsLabel.TextBounds.X / scale + H.Gap), rowY)
+	lock.Button.Position = UDim2.fromOffset(barX + H.HitArea + math.max(28, crumbsLabel.TextBounds.X / scale + H.Gap), barY)
 
 	-- Lock: no text. Ready white icon; protected green with a draining ring; recharging grey with a
 	-- filling ring; raided red and pulsing; switched off (Golden Hour) grey.
@@ -732,7 +756,7 @@ local function update()
 		end
 	end
 	left.Position = UDim2.fromOffset(columnX, 0)
-	local slotLeft = columnX + H.Margin + 150
+	local slotLeft = columnX + lock.Button.Position.X.Offset + H.HitArea + H.Gap
 	if panel.Visible then
 		slotLeft = (panel.AbsolutePosition.X + panel.AbsoluteSize.X) / scale + H.Gap
 	elseif top5.Visible then
