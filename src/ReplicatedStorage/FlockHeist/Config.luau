@@ -312,6 +312,7 @@ Config.Labels = {
 	TagText = 18, -- the one text tag, at full size; it hides once it would render under Hud.MinTextPx
 	TagIcon = 18,
 	TagHeight = 7, -- studs above the thing a tag is on: clear of your own bird standing beside it
+	KeyBeside = Vector3.new(1.2, 0.8, 0), -- PC: the "E" key cap sits this far left of and above the thing in reach (camera space), like the mockup
 	NameHeight = 2, -- a bird's name, studs above its head
 	Crown = 24, -- the leader's crown, at most this many pixels; it shrinks with distance like a marker
 	CrownHeight = 1.4, -- studs above the leader's head centre

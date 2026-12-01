@@ -575,7 +575,22 @@ local keyRim = Instance.new("UIStroke")
 keyRim.Color = C.Charcoal
 keyRim.Thickness = 2
 keyRim.Parent = tagKey
-UIStyle.label({ Name = "Letter", Text = "E", TextSize = L.TagText - 2, Color = C.Charcoal, Parent = tagKey })
+UIStyle.label({ Name = "Letter", Text = "E", TextSize = L.TagText - 2, Color = C.Charcoal, Parent = tagKey }).ZIndex = 3 -- above the cap (2) and its tail (0)
+-- A small tail at its lower right, pointing at the thing in reach (the mockup's speech bubble).
+local keyTail = Instance.new("Frame")
+keyTail.Name = "Tail"
+keyTail.Size = UDim2.fromOffset(7, 7)
+keyTail.Position = UDim2.new(1, -3, 1, -1)
+keyTail.AnchorPoint = Vector2.new(0.5, 0.5)
+keyTail.Rotation = 45
+keyTail.BackgroundColor3 = C.White
+keyTail.ZIndex = 0
+keyTail.Parent = tagKey
+local tailRim = Instance.new("UIStroke")
+tailRim.Color = C.Charcoal
+tailRim.Thickness = 2
+tailRim.Parent = keyTail
+tagKey.ZIndex = 2
 local tagIcon = UIStyle.icon({ Name = "Icon", Size = UDim2.fromOffset(L.TagIcon, L.TagIcon), LayoutOrder = 2, Parent = tagRow })
 local tagText = UIStyle.hudText({ Name = "Text", TextSize = L.TagText, Size = UDim2.fromOffset(0, 22), LayoutOrder = 3, Parent = tagRow })
 tagText.AutomaticSize = Enum.AutomaticSize.X
@@ -662,7 +677,13 @@ local function updateInteractTag(closed: string?, closedIcon: string?)
 		return
 	end
 	tag.Adornee = target
-	tag.StudsOffset = Vector3.new(0, target.Size.Y / 2 + L.TagHeight, 0)
+	if mode == "Food" or mode == "Key" then
+		-- Only the key shows: it sits beside the thing in reach (left of it on screen), not above it.
+		local half = math.max(target.Size.X, target.Size.Z) / 2
+		tag.StudsOffset = Vector3.new(-(half + L.KeyBeside.X), target.Size.Y / 2 + L.KeyBeside.Y, 0)
+	else
+		tag.StudsOffset = Vector3.new(0, target.Size.Y / 2 + L.TagHeight, 0)
+	end
 	tag.Enabled = true
 	UIStyle.worldFit(tagGroup, tagScale, ((if bird.Root then bird.Root.Position else camera.CFrame.Position) - target.Position).Magnitude, L.InteractDistance, L.TagText)
 
