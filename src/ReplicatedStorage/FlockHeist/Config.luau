@@ -32,6 +32,9 @@ Config.Flight = {
 	-- "Look": fly where the camera looks (Config.FlyLook). "Classic": hold-to-flap, Ctrl dives (the table above).
 	-- In Studio, Config.FlyLook.SwapKey swaps the two mid-session.
 	Scheme = "Look",
+	-- On the ground (both schemes): a tap of Space / Flap hops; holding it or pressing again mid-hop takes off.
+	HopHeight = 4, -- studs
+	HopHoldSeconds = 0.25, -- hold this long on the ground to take off
 }
 
 -- "Fly where you look" tuning (Config.Flight.Scheme = "Look"). Speeds in studs/s, angles in degrees.
@@ -326,7 +329,7 @@ Config.Quirks = {
 Config.Raid = {
 	IncomeUnit = 0.2, -- Crumbs per second for each point of loot Income on display (fry Income 1 = 0.2/s at x1)
 	IncomeTickSeconds = 1, -- how often income is paid
-	NestRadius = 10, -- loot inside this distance of your nest's centre is banked there
+	NestRadius = 10, -- a carrier standing within this distance of their nest's centre banks there (Config.Bank.LandSeconds)
 	TrophyRingRadius = 3, -- trophies sit in a ring this wide on the nest
 	TrophiesPerRing = 6, -- after this many, the next ring stacks higher
 	JoinProtectSeconds = 60, -- a nest is safe this long after its owner joins
@@ -486,6 +489,9 @@ Config.Icons = {
 		["French fry"] = "glyph:\u{1F35F}", -- placeholder
 		["Hot dog"] = "glyph:\u{1F32D}", -- placeholder
 		["Wedding cake"] = "glyph:\u{1F382}", -- placeholder
+		["Pretzel"] = "glyph:\u{1F968}", -- placeholder
+		["Watermelon"] = "glyph:\u{1F349}", -- placeholder
+		["Picnic basket"] = "glyph:\u{1F9FA}", -- placeholder
 	},
 }
 
@@ -760,6 +766,10 @@ Config.Bank = {
 	BigWeight = 6, -- loot this heavy or more gets the big burst and a server-wide message
 	FloatSeconds = 1.2, -- how long the "+70" floats before it fades out
 	FloatRise = 6, -- how far it rises (studs)
+	-- Land to bank: carried loot banks once a carrier stands on their own nest (within Raid.NestRadius) this long.
+	LandSeconds = 0.4,
+	LandRingRadius = 6.5, -- the landing ring drawn round your nest while you carry (studs; the nest is 10 wide)
+	LandRingWidth = 0.8,
 }
 
 -- Speed feel on the client.
@@ -798,8 +808,10 @@ Config.Map = {
 	},
 }
 
--- Loot table. Value is paid IN FULL to every carrier, never split.
+-- Loot table. Value is paid IN FULL to every carrier, never split. Value is about 5 x Weight^0.9, rounded.
 -- Income is what the item earns as a trophy (fry = 1), times Raid.IncomeUnit; it is not tied to Weight.
+-- SpawnSize: the smallest random spawn point (Config.Spawns) it fits; none = never a random spawn.
+-- Shape (optional): an Enum.PartType name for the grey-box part.
 Config.Loot = {
 	{
 		Id = "Fry",
@@ -807,6 +819,7 @@ Config.Loot = {
 		Weight = 1,
 		Income = 1,
 		Value = 5,
+		SpawnSize = "Small",
 		Size = Vector3.new(0.7, 0.7, 2.4),
 		Color = Color3.fromRGB(245, 205, 70),
 	},
@@ -815,7 +828,8 @@ Config.Loot = {
 		Name = "Hot dog",
 		Weight = 3,
 		Income = 2,
-		Value = 20,
+		Value = 13,
+		SpawnSize = "Small",
 		Size = Vector3.new(1.2, 1.2, 3.6),
 		Color = Color3.fromRGB(205, 110, 70),
 	},
@@ -824,7 +838,8 @@ Config.Loot = {
 		Name = "Whole pizza",
 		Weight = 6,
 		Income = 4,
-		Value = 70,
+		Value = 25,
+		SpawnSize = "Medium",
 		Size = Vector3.new(6, 0.6, 6),
 		Color = Color3.fromRGB(235, 150, 60),
 		Quirk = "Slices",
@@ -834,7 +849,8 @@ Config.Loot = {
 		Name = "Soda six-pack",
 		Weight = 2,
 		Income = 1.5,
-		Value = 15,
+		Value = 9,
+		SpawnSize = "Small",
 		Size = Vector3.new(2.4, 1.6, 1.6),
 		Color = Color3.fromRGB(70, 160, 230),
 		Quirk = "Fizz",
@@ -844,7 +860,7 @@ Config.Loot = {
 		Name = "Bread piece",
 		Weight = 1,
 		Income = 0.5,
-		Value = 3,
+		Value = 4,
 		Size = Vector3.new(1.6, 0.5, 1.2),
 		Color = Color3.fromRGB(222, 184, 135),
 		-- Only the Bread Lady drops it (Config.Timeline.BreadLady); never a fixed food spot.
@@ -854,11 +870,86 @@ Config.Loot = {
 		Name = "Wedding cake",
 		Weight = 40,
 		Income = 8,
-		Value = 600,
+		Value = 140,
 		Size = Vector3.new(7, 9, 7),
 		Color = Color3.fromRGB(250, 240, 245),
 		Quirk = "Quality",
 	},
+	{
+		Id = "Pretzel",
+		Name = "Pretzel",
+		Weight = 5,
+		Income = 3,
+		Value = 21,
+		SpawnSize = "Medium",
+		Size = Vector3.new(3, 0.8, 2.6),
+		Color = Color3.fromRGB(165, 95, 40),
+	},
+	{
+		Id = "Watermelon",
+		Name = "Watermelon",
+		Weight = 15,
+		Income = 5,
+		Value = 57,
+		SpawnSize = "Large",
+		Size = Vector3.new(4, 4, 4),
+		Shape = "Ball",
+		Color = Color3.fromRGB(60, 150, 70),
+	},
+	{
+		Id = "PicnicBasket",
+		Name = "Picnic basket",
+		Weight = 25,
+		Income = 6,
+		Value = 91,
+		SpawnSize = "Large",
+		Size = Vector3.new(5, 3, 3.5),
+		Color = Color3.fromRGB(190, 140, 80),
+	},
+}
+
+-- Every spawn rolls a rarity (not Config.Rare's announced rare spawns, not trophies). The multiplier is on the
+-- bank payout only; trophy income ignores it. Chances add up to 1, drawn in this order.
+Config.Rarity = {
+	Tiers = {
+		{ Id = "Common", Chance = 0.85, Multiplier = 1 },
+		{ Id = "Shiny", Chance = 0.10, Multiplier = 1.5, Sparkle = Color3.fromRGB(255, 255, 255) },
+		{ Id = "Golden", Chance = 0.04, Multiplier = 2, Sparkle = Color3.fromRGB(255, 215, 90), Color = Color3.fromRGB(255, 195, 40), Glow = true },
+		{ Id = "Rainbow", Chance = 0.01, Multiplier = 4, Sparkle = Color3.fromRGB(255, 160, 230), Trail = true, Announce = true },
+	},
+	SparkleSize = 2.5, -- studs: big enough to spot from across the park
+	SparkleRate = 5, -- per second
+	SparkleLift = 2, -- sparkles start this far above the item's top (studs)
+	GlowRange = 14,
+	TrailSeconds = 0.8,
+}
+
+function Config.getRarity(id: string)
+	for _, tier in Config.Rarity.Tiers do
+		if tier.Id == id then
+			return tier
+		end
+	end
+	error("Unknown rarity: " .. tostring(id))
+end
+
+-- Random loose loot (LootSpawner) on the Workspace.Map Loot attachments that have Quarter and Size.
+Config.Spawns = {
+	Loose = 20, -- loose items on the map at once
+	RespawnMin = 5, -- seconds before a taken item is replaced at a random free point (never the one just used)
+	RespawnMax = 10,
+	SizeRank = { Small = 1, Medium = 2, Large = 3 }, -- a point fits items of its size or smaller
+	-- Item weights by quarter; only items whose SpawnSize fits the chosen point are drawn.
+	Weights = {
+		NE = { Pizza = 4, Soda = 4, Fry = 2, HotDog = 1, Pretzel = 1, Watermelon = 1 }, -- cafe market
+		NW = { HotDog = 4, PicnicBasket = 4, Fry = 2, Soda = 1, Pretzel = 1, Pizza = 1 }, -- grove picnic
+		SE = { Watermelon = 5, PicnicBasket = 5, Pizza = 2, Fry = 1, Soda = 1, HotDog = 1 }, -- bandstand lawn
+		SW = { HotDog = 4, Pretzel = 4, Fry = 2, Soda = 1, Pizza = 1, Watermelon = 1 }, -- pond
+		Centre = { Fry = 3, Soda = 2, HotDog = 2, Pretzel = 1, Pizza = 1 }, -- inside the path loop
+	},
+	-- Guarded posts keep their spot, but each spawn there is this item instead of the usual one at AltChance.
+	PostStock = { Vendor = "Pretzel", Camper = "Pretzel" },
+	AltChance = 0.5,
 }
 
 function Config.getLoot(id: string)

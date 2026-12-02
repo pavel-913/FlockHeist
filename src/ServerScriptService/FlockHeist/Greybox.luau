@@ -5,7 +5,8 @@
 -- Gameplay points are Attachments inside the map parts, so moving a part moves its points:
 --   NestSpot (Id, Name, Order)            a player nest spot; Order matches Config.NestColors
 --   NestCentre                            the Big Tree's celebration point
---   Loot (Kind, Guard, Place, RareSpot)   a loot spawn on a surface; RareSpot: rares appear only at these (if any)
+--   Loot (Kind, Guard, Place, RareSpot)   a fixed food spot on a surface; RareSpot: rares appear only at these (if any)
+--   Loot (Quarter, Size, Hidden, Place)   a random spawn point (LootSpawner); no Kind. Size: Small, Medium, Large
 --   HumanPost (Id, Name, Color, Defends)  a human's post; with Defends he guards his parent part's centre
 --   Shelter                               ground under a rain shelter
 --   BreadSpot                             where the Bread Lady scatters bread
@@ -51,7 +52,7 @@ function Greybox.build()
 	local lawn = map.Ground.Lawn
 	local groundY = lawn.Position.Y + lawn.Size.Y / 2
 
-	local nestSpots, lootSpawns, humanPosts, shelters, breadPath = {}, {}, {}, {}, {}
+	local nestSpots, lootSpawns, lootPoints, humanPosts, shelters, breadPath = {}, {}, {}, {}, {}, {}
 	local nestPosition, breadBench
 	for _, point in map:GetDescendants() do
 		if not point:IsA("Attachment") then
@@ -63,6 +64,8 @@ function Greybox.build()
 			table.insert(nestSpots, { Id = point:GetAttribute("Id"), Name = point:GetAttribute("Name"), Top = at, Order = point:GetAttribute("Order") })
 		elseif kind == "NestCentre" then
 			nestPosition = at
+		elseif kind == "Loot" and point:GetAttribute("Size") then
+			table.insert(lootPoints, { Surface = at, Quarter = point:GetAttribute("Quarter"), Size = point:GetAttribute("Size"), Hidden = point:GetAttribute("Hidden"), Place = point:GetAttribute("Place") })
 		elseif kind == "Loot" then
 			table.insert(lootSpawns, { Id = point:GetAttribute("Kind"), Surface = at, Guard = point:GetAttribute("Guard"), Place = point:GetAttribute("Place"), RareSpot = point:GetAttribute("RareSpot") })
 		elseif kind == "HumanPost" then
@@ -129,6 +132,7 @@ function Greybox.build()
 		NestPosition = nestPosition,
 		NestSpots = nestSpots, -- { Id, Name, Top } for each player nest spot
 		LootSpawns = lootSpawns,
+		LootPoints = lootPoints, -- random spawn points { Surface, Quarter, Size, Hidden, Place }
 		HumanPosts = humanPosts,
 		Shelters = shelters, -- ground points under each rain shelter
 		BreadLadyPath = { breadPath[1].Position, breadPath[2].Position }, -- she walks in from here to the bench, then out to here

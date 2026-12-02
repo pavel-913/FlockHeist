@@ -32,6 +32,7 @@ local WildPigeons = require(script.Parent:WaitForChild("WildPigeons"))
 local LeafService = require(script.Parent:WaitForChild("LeafService"))
 local AdminService = require(script.Parent:WaitForChild("AdminService"))
 local BirdService = require(script.Parent:WaitForChild("BirdService"))
+local LootSpawner = require(script.Parent:WaitForChild("LootSpawner"))
 
 BirdService.init() -- first: players spawn as pigeons
 
@@ -184,10 +185,13 @@ CargoService.init({
 	Layout = layout,
 	Notify = notify,
 	Nests = NestService,
-	OnBanked = function(def, carriers: { Player }, value: number, position: Vector3, rarity: string?)
+	OnLooseTaken = LootSpawner.onTaken,
+	OnBanked = function(def, carriers: { Player }, value: number, position: Vector3, rarity: string?, roll: string?)
 		Celebration.celebrate(def, carriers, value, position)
 		if rarity and carriers[1] then
 			feed(string.format("%s banked a %s %s!", carriers[1].DisplayName, Config.Rare.Kinds[rarity].Label, def.Name))
+		elseif roll and Config.getRarity(roll).Announce and carriers[1] then
+			announce(string.format("%s banked a %s %s!", carriers[1].DisplayName, string.upper(roll), string.lower(def.Name)), "Reward", "Star")
 		end
 		MatchService.onBanked(carriers, def.Weight, value)
 		CombatService.onBanked(carriers, value) -- after the payout, so a roll started now pays from the next bank
@@ -209,6 +213,11 @@ CargoService.init({
 	Jolt = function(player: Player, push: Vector3)
 		joltRemote:FireClient(player, push)
 	end,
+})
+
+LootSpawner.init({
+	Layout = layout,
+	SpawnLoose = CargoService.spawnLoose,
 })
 
 NestService.init({
@@ -349,6 +358,7 @@ MatchTimeline.init({
 MatchService.init({
 	ResetWorld = function()
 		CargoService.resetForMatch() -- before the nests, so no trophy is left on a cleared slot
+		LootSpawner.resetForMatch()
 		NestService.resetForMatch()
 		RaidFairness.resetForMatch()
 		CombatService.resetForMatch()
@@ -360,6 +370,7 @@ MatchService.init({
 	OnMatchEnd = function()
 		MatchTimeline.stop() -- ends running events, cancels waiting ones
 		CargoService.removeRares()
+		LootSpawner.printReport()
 		for _, player in Players:GetPlayers() do
 			DataService.finishGuide(player) -- the first-minute guide shows in a player's first match only
 		end

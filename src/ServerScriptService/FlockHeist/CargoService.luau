@@ -28,7 +28,7 @@ local groundY = 0
 local lootFolder: Instance? = nil
 local notify = function(_player: Player, _text: string) end
 local onRobbed = function(_guardId: string, _player: Player) end
-local onBanked = function(_def, _carriers: { Player }, _value: number, _position: Vector3, _rarity: string?) end
+local onBanked = function(_def, _carriers: { Player }, _value: number, _position: Vector3, _rarity: string?, _roll: string?) end
 local onRecovered = function(_cargo) end
 local payoutMultiplier = function(_lootId: string, _carriers: { Player }): number
 	return 1
@@ -40,10 +40,100 @@ local canTakeTrophy = function(_raider: Player, _owner: Player): (boolean, strin
 	return true, nil
 end
 local onTrophyTaken = function(_owner: Player, _part: BasePart, _thief: Player, _itemName: string) end
+local onLooseTaken = function(_point) end -- LootSpawner: a loose item left its spawn point
 
 -- x1 for normal loot; Golden and Rainbow multiply the payout and the trophy income.
 local function rarityMultiplier(cargo): number
 	return if cargo.Rarity then Config.Rare.Kinds[cargo.Rarity].Multiplier else 1
+end
+
+-- The spawn's rolled rarity (Config.Rarity): multiplies the bank payout only, never trophy income.
+local function rollMultiplier(cargo): number
+	return if cargo.Roll then Config.getRarity(cargo.Roll).Multiplier else 1
+end
+
+local function rollRarity(): string
+	local draw = math.random()
+	for _, tier in Config.Rarity.Tiers do
+		draw -= tier.Chance
+		if draw < 0 then
+			return tier.Id
+		end
+	end
+	return Config.Rarity.Tiers[1].Id
+end
+
+-- Sets a cargo's rolled rarity and its look: Shiny and up sparkle, Golden glows gold, Rainbow trails.
+local function setRoll(cargo, roll: string?)
+	local part, def = cargo.Part, cargo.Def
+	for _, child in part:GetChildren() do
+		if child.Name == "RollDress" then
+			child:Destroy()
+		end
+	end
+	cargo.Roll = if roll == "Common" then nil else roll
+	part:SetAttribute("Roll", cargo.Roll)
+	part:SetAttribute("Value", math.floor(def.Value * rollMultiplier(cargo) + 0.5))
+	if cargo.Rarity then
+		return -- an announced rare keeps its own look (dressRare)
+	end
+	part.Color = def.Color
+	part.Material = Enum.Material.SmoothPlastic
+	if not cargo.Roll then
+		return
+	end
+	local tier, R = Config.getRarity(cargo.Roll), Config.Rarity
+	local function dress(instance: Instance, parent: Instance?)
+		instance.Name = "RollDress"
+		instance.Parent = parent or part
+		return instance
+	end
+	local top = dress(Instance.new("Attachment"))
+	top.Position = Vector3.new(0, part.Size.Y / 2 + R.SparkleLift, 0)
+	local sparkle = dress(Instance.new("ParticleEmitter"), top)
+	sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparkle.Color = ColorSequence.new(tier.Sparkle)
+	sparkle.Rate = R.SparkleRate
+	sparkle.Lifetime = NumberRange.new(0.8, 1.2)
+	sparkle.Speed = NumberRange.new(1, 2)
+	sparkle.SpreadAngle = Vector2.new(30, 30)
+	sparkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, R.SparkleSize), NumberSequenceKeypoint.new(1, 0) })
+	sparkle.LightEmission = 1
+	sparkle.LightInfluence = 0
+	if tier.Color then
+		part.Color = tier.Color
+		part.Material = Enum.Material.Foil
+	end
+	if tier.Glow then
+		local light = dress(Instance.new("PointLight"))
+		light.Color = tier.Color or tier.Sparkle
+		light.Range = R.GlowRange
+		light.Brightness = 2
+	end
+	if tier.Trail then
+		local half = math.max(part.Size.X, part.Size.Z) / 2
+		local left, right = dress(Instance.new("Attachment")), dress(Instance.new("Attachment"))
+		left.Position = Vector3.new(-half, 0, 0)
+		right.Position = Vector3.new(half, 0, 0)
+		local trail = dress(Instance.new("Trail"))
+		trail.Attachment0 = left
+		trail.Attachment1 = right
+		trail.Lifetime = R.TrailSeconds
+		trail.LightEmission = 1
+		trail.Transparency = NumberSequence.new(0.2, 1)
+		trail.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 80, 80)),
+			ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 230, 80)),
+			ColorSequenceKeypoint.new(0.66, Color3.fromRGB(80, 220, 120)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(100, 140, 255)),
+		})
+	end
+end
+
+-- A guarded post's stock for this spawn: its usual item, or Config.Spawns.PostStock's at AltChance.
+local function stockFor(entry): string
+	local alt = entry.Guard and Config.Spawns.PostStock[entry.Guard]
+	return if alt and math.random() < Config.Spawns.AltChance then alt else entry.Id
 end
 
 -- A trophy's Crumbs per second on its nest, as NestService pays it, for the raider's label on the client.
@@ -208,6 +298,10 @@ local function resetHome(cargo)
 		removeCargo(cargo) -- its owner left; the nest is empty or someone else's now
 		return
 	end
+	if cargo.Loose and cargo.Taken then
+		removeCargo(cargo) -- abandoned loose loot is gone: LootSpawner already replaced it
+		return
+	end
 	for _, player in table.clone(cargo.Carriers) do
 		removeCarrier(cargo, player)
 	end
@@ -220,7 +314,10 @@ local function resetHome(cargo)
 	part.AssemblyLinearVelocity = Vector3.zero
 	part.AssemblyAngularVelocity = Vector3.zero
 	if cargo.Holder then
-		-- Held loot goes back into the holder's hand: a fresh snack.
+		-- Held loot goes back into the holder's hand: a fresh snack, with a fresh roll.
+		if not cargo.InHand then
+			setRoll(cargo, rollRarity())
+		end
 		cargo.InHand = true
 		cargo.RegrowAt = nil
 		part.CanCollide = false
@@ -238,6 +335,7 @@ local function resetHome(cargo)
 end
 
 local createCargo -- defined below; banking makes a trophy copy with it
+local spawnAt -- defined below; a food spot's respawn
 
 -- A trophy carried into a nest moves there. Into someone else's nest, that is a successful raid.
 local function moveTrophy(cargo, nest)
@@ -267,7 +365,7 @@ local function bank(cargo, nest)
 	local carriers = table.clone(cargo.Carriers)
 	-- Quirks can lower the payout (fallen slices, a squashed cake); an order can multiply it.
 	local multiplier = payoutMultiplier(def.Id, carriers)
-	local value = math.floor(CargoQuirks.payout(cargo) * multiplier * rarityMultiplier(cargo) + 0.5) -- x1.5 can leave a half
+	local value = math.floor(CargoQuirks.payout(cargo) * multiplier * rarityMultiplier(cargo) * rollMultiplier(cargo) + 0.5) -- x1.5 can leave a half
 	local bonus = if multiplier > 1 then string.format(" (x%d)", multiplier) else ""
 	for _, player in carriers do
 		local stats = player:FindFirstChild("leaderstats")
@@ -280,7 +378,7 @@ local function bank(cargo, nest)
 		removeCarrier(cargo, player)
 	end
 	-- After the personal "Banked" toasts, so a server-wide message is not overwritten by them.
-	onBanked(def, carriers, value, nest.Top, cargo.Rarity)
+	onBanked(def, carriers, value, nest.Top, cargo.Rarity, cargo.Roll)
 
 	-- The loot stays on display. The park's own copy respawns as before.
 	local slot, home = Nests.claimSlot(nest, cargo.Part.Size)
@@ -289,12 +387,13 @@ local function bank(cargo, nest)
 		Home = home,
 		Trophy = { Nest = nest, Slot = slot, Owner = nest.Owner },
 		Rarity = cargo.Rarity, -- a golden pizza stays golden on the nest
+		Roll = cargo.Roll, -- the look only: trophy income ignores the roll
 	}, lootFolder)
 	copy.Quirk = table.clone(cargo.Quirk) -- the trophy keeps its slices and quality
 	updateLabel(copy)
 
-	if cargo.OneOff then
-		removeCargo(cargo) -- a rare spawn does not come back; the trophy is all that is left of it
+	if cargo.OneOff or cargo.Loose then
+		removeCargo(cargo) -- a rare spawn does not come back; loose loot was replaced when it was taken
 		return
 	end
 
@@ -308,7 +407,13 @@ local function bank(cargo, nest)
 	-- A snatched snack comes back on the snacker's schedule, other loot on the respawn timer.
 	local delay = if cargo.RegrowAt then math.max(0, cargo.RegrowAt - os.clock()) else Config.Cargo.RespawnSeconds
 	task.delay(delay, function()
-		resetHome(cargo)
+		if cargo.Holder then
+			resetHome(cargo)
+		elseif cargo.State == "Banked" then
+			-- A food spot respawns as a new item: a fresh rarity roll and, at a guarded post, maybe other stock.
+			removeCargo(cargo)
+			spawnAt(cargo.Source)
+		end
 	end)
 end
 
@@ -406,6 +511,8 @@ end
 -- { Id, Guard, Holder, HoldOffset } for loot carried around in a human's hand,
 -- or { Id, Home, Trophy } for a trophy on a player's nest.
 -- Any of them may add Rarity ("Golden"/"Rainbow"); a rare spawn also sets OneOff.
+-- A trophy may add Roll (its look); everything else rolls one (Config.Rarity) here.
+-- Source: the map entry a food spot respawns from (spawnAt). Loose: LootSpawner's point for random loot.
 function createCargo(entry, folder: Instance)
 	local def = Config.getLoot(entry.Id)
 	local home = if entry.Home
@@ -416,6 +523,9 @@ function createCargo(entry, folder: Instance)
 
 	local part = Instance.new("Part")
 	part.Name = def.Id
+	if def.Shape then
+		part.Shape = Enum.PartType[def.Shape]
+	end
 	part.Size = def.Size
 	part.Color = def.Color
 	part.Material = Enum.Material.SmoothPlastic
@@ -431,7 +541,6 @@ function createCargo(entry, folder: Instance)
 	part.CanCollide = entry.Holder == nil -- birds must not bump into food held overhead
 	part.CFrame = home
 	part:SetAttribute("Weight", def.Weight)
-	part:SetAttribute("Value", def.Value)
 	if entry.Trophy then
 		part:SetAttribute("TrophyOwner", entry.Trophy.Owner.UserId) -- lets the client label raid prompts
 		CollectionService:AddTag(part, "FlockHeistTrophy") -- the minimap finds your stolen trophy
@@ -470,6 +579,10 @@ function createCargo(entry, folder: Instance)
 		Trophy = entry.Trophy, -- { Nest, Slot, Owner } while it is a trophy
 		Rarity = entry.Rarity, -- "Golden" or "Rainbow" for announced rare spawns
 		OneOff = entry.OneOff, -- a rare spawn: removed once banked instead of respawning
+		Roll = nil, -- Config.Rarity tier ("Shiny", "Golden", "Rainbow"); nil = Common. Set by setRoll below
+		Source = entry.Source, -- the map entry this food spot respawns from
+		Loose = entry.Loose, -- LootSpawner's point: removed once banked or abandoned, never respawned
+		Taken = false, -- loose loot: lifted off its point (LootSpawner has replaced it)
 		Reach = reach,
 		RopePoint = ropePoint,
 		Prompt = prompt,
@@ -503,11 +616,55 @@ function createCargo(entry, folder: Instance)
 		end
 	end)
 
+	setRoll(cargo, if entry.Trophy then entry.Roll elseif entry.Rarity then nil else rollRarity())
 	CargoQuirks.reset(cargo)
 	updateLabel(cargo)
 	setTrophyIncome(cargo)
 	table.insert(cargos, cargo)
 	return cargo
+end
+
+-- A map food spot's loot: its stock rolled (stockFor), remembering the entry it respawns from.
+function spawnAt(entry)
+	local stocked = table.clone(entry)
+	stocked.Id = stockFor(entry)
+	stocked.Source = entry
+	return createCargo(stocked, lootFolder)
+end
+
+-- A bird standing on the ground or a roof: not flying (the client holds Physics while it flies) and
+-- something solid right under its feet.
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+groundParams.RespectCanCollide = true
+
+local AIRBORNE = {
+	[Enum.HumanoidStateType.Physics] = true,
+	[Enum.HumanoidStateType.Freefall] = true,
+	[Enum.HumanoidStateType.Jumping] = true,
+	[Enum.HumanoidStateType.FallingDown] = true,
+}
+
+local function isGrounded(root: BasePart): boolean
+	local humanoid = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+	if not humanoid or AIRBORNE[humanoid:GetState()] then
+		return false
+	end
+	groundParams.FilterDescendantsInstances = { root.Parent }
+	local reach = root.Size.Y / 2 + humanoid.HipHeight + 1
+	return Workspace:Raycast(root.Position, Vector3.new(0, -reach, 0), groundParams) ~= nil
+end
+
+-- The nest one of the carriers is standing on (their own, within Raid.NestRadius), or nil.
+local function landedNest(cargo)
+	for _, player in cargo.Carriers do
+		local root = getRoot(player)
+		local nest = root and Nests.findBankNest(root.Position, { player })
+		if nest and isGrounded(root) then
+			return nest
+		end
+	end
+	return nil
 end
 
 local function stepCargo(cargo, dt: number, now: number)
@@ -574,6 +731,10 @@ local function stepCargo(cargo, dt: number, now: number)
 		part.CanCollide = false
 		part.AssemblyLinearVelocity = Vector3.zero
 		part.AssemblyAngularVelocity = Vector3.zero
+		if cargo.Loose and not cargo.Taken then
+			cargo.Taken = true
+			onLooseTaken(cargo.Loose)
+		end
 	end
 
 	local sum = Vector3.zero
@@ -615,9 +776,15 @@ local function stepCargo(cargo, dt: number, now: number)
 		cargo.AwayFromNest = true
 	end
 
-	-- Banks only in a nest belonging to one of the carriers.
-	local nest = Nests.findBankNest(position, cargo.Carriers)
-	if nest then
+	-- Banks only when a carrier has stood on their own nest for Config.Bank.LandSeconds: landing is the commitment.
+	local nest = landedNest(cargo)
+	if not nest then
+		cargo.LandedAt = nil
+		return
+	end
+	cargo.LandedAt = cargo.LandedAt or now
+	if now - cargo.LandedAt >= Config.Bank.LandSeconds then
+		cargo.LandedAt = nil
 		if not trophy then
 			bank(cargo, nest)
 		elseif trophy.Nest ~= nest then
@@ -760,6 +927,11 @@ function CargoService.spawnOneOff(lootId: string, surface: Vector3, rarity: stri
 	createCargo({ Id = lootId, Surface = surface, Rarity = rarity, OneOff = true }, lootFolder)
 end
 
+-- LootSpawner's random loot at one of its points ({ Surface, ... }). OnLooseTaken(point) fires when it is lifted.
+function CargoService.spawnLoose(lootId: string, point)
+	createCargo({ Id = lootId, Surface = point.Surface, Loose = point }, lootFolder)
+end
+
 -- The nest's owner left: the trophies sitting on it go with them.
 -- Trophies already in the air keep going; if they are dropped they disappear (see resetHome).
 function CargoService.removeTrophies(nest)
@@ -836,11 +1008,11 @@ function CargoService.ownedTrophies(player: Player): { any }
 	return list
 end
 
--- A new match: every trophy and leftover rare spawn goes, and all other loot goes back home.
+-- A new match: every trophy, leftover rare spawn and loose item goes (LootSpawner refills), and all other loot goes back home.
 -- Banked park loot is already on its respawn timer and is left alone.
 function CargoService.resetForMatch()
 	for _, cargo in table.clone(cargos) do
-		if cargo.State ~= "Removed" and (cargo.Trophy or cargo.OneOff) then
+		if cargo.State ~= "Removed" and (cargo.Trophy or cargo.OneOff or cargo.Loose) then
 			removeCargo(cargo)
 		elseif cargo.State == "Active" then
 			resetHome(cargo)
@@ -875,10 +1047,11 @@ function CargoService.init(options)
 	gripHolds = options.GripHolds or gripHolds
 	canTakeTrophy = options.CanTakeTrophy or canTakeTrophy
 	onTrophyTaken = options.OnTrophyTaken or onTrophyTaken
+	onLooseTaken = options.OnLooseTaken or onLooseTaken
 	CargoQuirks.init({ Jolt = options.Jolt })
 
 	for _, entry in layout.LootSpawns do
-		createCargo(entry, layout.LootFolder)
+		spawnAt(entry)
 	end
 
 	Players.PlayerRemoving:Connect(function(player)

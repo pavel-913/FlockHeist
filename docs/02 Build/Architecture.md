@@ -1,6 +1,6 @@
 ---
 tags: [build, code]
-updated: 2026-11-30
+updated: 2026-12-02
 ---
 
 # Architecture
@@ -17,7 +17,8 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | UIStyle | ReplicatedStorage.FlockHeist.UIStyle | ModuleScript | The UI kit from [[UI Design Spec]]: colour tokens, Fredoka One, text sizes, layout sizes, and builders for a lipped button, info chip, panel and toast (menus); the quiet HUD kit (hudText, roundButton, dotRing, the HUD scale rule from Config.Hud) and world labels (worldLabel, worldFit from Config.Labels); phone detection. All UI uses it |
 | Main | ServerScriptService.FlockHeist.Main | Script | Players, remotes, squawk, wiring the services together |
 | Greybox | ServerScriptService.FlockHeist.Greybox | ModuleScript | Reads the park saved in `Workspace.Map` at server start: nest spots, loot spawns, human posts, shelters and the Bread Lady points from Attachments in the map parts; makes the runtime `Workspace.FlockHeist` folder (Loot, Humans) |
-| CargoService | ServerScriptService.FlockHeist.CargoService | ModuleScript | Grab, combined Lift, carrying, banking, respawn, snacks held by Snackers |
+| CargoService | ServerScriptService.FlockHeist.CargoService | ModuleScript | Grab, combined Lift, carrying, land-to-bank, respawn (fresh rarity roll and post stock), the rarity roll and its look (Config.Rarity), snacks held by Snackers |
+| LootSpawner | ServerScriptService.FlockHeist.LootSpawner | ModuleScript | Match experiment: random loose loot (Config.Spawns). Keeps 20 items on the map's random Loot points, replaces a taken one after 5 to 10 s at another free point in the quarter with the fewest, item drawn by quarter weights and point size. See "How the map works" |
 | Celebration | ServerScriptService.FlockHeist.Celebration | ModuleScript | Bank burst, sound, floating "+value", server-wide message for big loot |
 | CargoQuirks | ServerScriptService.FlockHeist.CargoQuirks | ModuleScript | Cargo personality: pizza slices, cake quality, soda fizz. The state text for the carrier's tag, payout, tilt |
 | SeagullService | ServerScriptService.FlockHeist.SeagullService | ModuleScript | The seagull bandit: circle, approach, telegraph, swoop, flee with stolen cargo |
@@ -61,6 +62,7 @@ flowchart LR
   subgraph Server[Roblox server]
     M[Main]
     CS[CargoService]
+    LSP[LootSpawner]
     HS[HumanService]
     GB[Greybox]
     CEL[Celebration]
@@ -101,6 +103,8 @@ flowchart LR
   M -- "Notify, Feed, RaidAlert (RemoteEvents); Income, LockOff (player attributes)" --> HUD[HudClient]
   HUD -- "LockNest, BuyStat (RemoteEvents)" --> M
   RS -- "spawn rare" --> CS
+  LSP -- "spawn loose loot" --> CS
+  CS -- "loose loot taken" --> LSP
   NS -- "knock loose, move trophies, add trophy" --> CS
   CS -- "Lift, CarrySpeed, DizzyUntil, Carrying (player attributes)" --> FC
   M --> ST
@@ -200,11 +204,14 @@ flowchart LR
 3. Below the Weight: the cargo stays put. Carriers who stray let go.
 4. At or above the Weight: the cargo is anchored and eased toward the average carrier position, hanging below it.
 5. Surplus Lift raises CarrySpeed from 0.35 toward 1. The client's flight reads it.
-6. Inside the nest radius the cargo is banked and every carrier is paid in full.
+6. When a carrier stands on their own nest (grounded within `Raid.NestRadius`, not in the Physics, Freefall or Jumping state, and a short ray finds ground under the feet) for `Config.Bank.LandSeconds` (0.4 s), the cargo is banked and every carrier is paid in full. Flying through the nest does nothing. The same landing moves a trophy (a raid, or the owner bringing it home). The client draws a pulsing ring on your nest while you carry.
 7. With no carriers left it falls, and returns home after 20 seconds.
 8. Snacker food is cargo with a holder: it follows the snacker's head until a bird grabs it. The grab tells HumanService the snacker was robbed. The snacker gets a new snack 10 seconds after the theft, once nobody is carrying the old one.
 9. Banking calls Celebration after the payout toasts, so the server-wide message for big loot is not overwritten.
-10. The payout is CargoQuirks.payout (fewer slices or a lower cake quality pay less) times OrderService.claim (x3 for the ordered loot, once). Every carrier still gets the whole amount.
+10. The payout is CargoQuirks.payout (fewer slices or a lower cake quality pay less) times OrderService.claim (x3 for the ordered loot, once) times the announced rare's multiplier (Config.Rare) times the spawn's rolled rarity (Config.Rarity: Shiny x1.5, Golden x2, Rainbow x4). Every carrier still gets the whole amount. Trophy income ignores the rolled rarity.
+13. Every spawn rolls a rarity in `createCargo` (`setRoll`): Shiny and up get a sparkle ParticleEmitter, Golden a foil gold colour and a light, Rainbow a Trail; the part's `Roll` and `Value` attributes show it. A trophy copies the roll for its look. A banked Rainbow is announced to the server (Main).
+14. A banked food spot respawns as a new cargo (`spawnAt`): a new roll, and at the Vendor's and Camper's posts a Pretzel at `Config.Spawns.AltChance`. Snacks regrow in the snacker's hand with a new roll.
+15. Loose loot (LootSpawner) is cargo with `Loose` set: the first lift marks it Taken and tells LootSpawner, which queues the replacement. Banked or abandoned, loose loot is removed rather than sent home.
 11. CargoQuirks reads the carriers' average velocity every step while cargo is lifted. The cake compares against a 0.15 s running average because the server sees client velocity smoothed by the network.
 12. The seagull steals by setting the cargo's Thief: the cargo dangles from the seagull and its prompt stays live, so a bird can grab it back. After 8 s the cargo goes home.
 
@@ -360,7 +367,8 @@ Pigeon Park is saved in the place as `Workspace.Map` (since 2026-12-02; before t
 
 - Layout v2 (cloud version 139; see [[Pigeon Park Map]]). The v1 park is kept unused as `ServerStorage.MapBackup_v1`.
 - Folders: `Ground` (Lawn, ParkSpawn, `Street` band and lamp posts, `EdgeWalls`: invisible, CanQuery off, up past the altitude cap), `Paths` (PathLoop, Plaza, `Walkways`), `Trees` (BigTree, the four HedgeArch models, `HedgeRing`, `Avenues`, `AxisTrees`, `Grove`, single big trees), `Props` (blankets, HotDogCart, Cafe, Bench, `Market` stalls, `RingBenches`), `Buildings` (Church, House, the three rain shelters), `Landmarks` (WaterTower, FerrisWheel, Fountain, Billboard, ClockTower, Lamppost, Bandstand, BandstandRoof, Pond with its Bridge), `City` (pavement and skyline blocks). Things made of several parts are Models, so they move as one. Trees, hedges and rocks are clones from `ServerStorage.Assets.Forest` (see "How map art works").
-- Gameplay points are Attachments inside the part they belong to, so they move with it. Greybox reads them by name: `NestSpot` (Id, Name, Order; Order picks `Config.NestColors`), `NestCentre`, `Loot` (Kind, Guard, Place, RareSpot: RareService spawns rares only at spots marked RareSpot, or at every food spot if none are), `HumanPost` (Id, Name, Color, Defends), `Shelter`, `BreadSpot`, `BreadLadyPath` (Order 1 in, 2 out; both can be the same point). The snackers walk a circle the size and place of `Paths.PathLoop`. Ground height is the Lawn's top.
+- Gameplay points are Attachments inside the part they belong to, so they move with it. Greybox reads them by name: `NestSpot` (Id, Name, Order; Order picks `Config.NestColors`), `NestCentre`, `Loot` (Kind, Guard, Place, RareSpot: a fixed food spot; RareService spawns rares only at spots marked RareSpot, or at every food spot if none are), `Loot` with Quarter, Size and no Kind (a random spawn point for LootSpawner; Hidden marks the hidden ones), `HumanPost` (Id, Name, Color, Defends), `Shelter`, `BreadSpot`, `BreadLadyPath` (Order 1 in, 2 out; both can be the same point). The snackers walk a circle the size and place of `Paths.PathLoop`. Ground height is the Lawn's top.
+- Random spawn points (cloud version 158): 50 `Loot` attachments with Quarter (NW, NE, SE, SW, Centre), Size (Small, Medium, Large) and Place; 18 are Hidden: five grey-box bins (`Props.BinCentre`, `BinNW`, `BinNE`, `BinSE`, `BinSW`), under the market awnings, the bus shelter, the gazebo, the bandstand roof, the bridge (on the water) and tree canopies in the grove. Large points are on open lawn only. Centre has 6 points, each quarter 11.
 - To add a loot spawn or nest spot, copy an existing Attachment into the new part. A new nest Id also needs a `Config.NestSpots` entry. Greybox warns (does not stop) if two nest spots are under 80 studs apart or one is outside 20 to 70 studs up.
 - Minimap outlines: parts tagged `FlockHeistMapShape` (round with `MapRound`); the tags are saved with the parts.
 - Not tied to the map: `Workspace.GrowthSpots` perches and cups. Move them by hand with their landmark.

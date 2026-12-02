@@ -4,11 +4,11 @@
 --
 -- Two schemes, Config.Flight.Scheme (Studio: Config.FlyLook.SwapKey swaps them mid-session):
 -- Look (fly where you look)
---   Space / Flap button   take off; in the air one flap per tap (up and forward burst)
+--   Space / Flap button   ground: tap hops, hold (or tap again mid-hop) takes off; air: one flap per tap
 --   W / move stick        fly where the camera faces: look up to climb, down to dive
 --   mouse                 aims (cursor locked to centre, walking too, unless a menu is open; Left Alt frees it)
 -- Classic
---   Space / Flap button   flap (hold to keep flapping). First flap takes off.
+--   Space / Flap button   flap (hold to keep flapping). On the ground as Look: tap hops, hold takes off.
 --   Move stick / WASD     steer, relative to the camera
 --   Left Ctrl / C / Dive  dive (hold)
 -- Both
@@ -494,7 +494,27 @@ local function step(dt: number)
 
 	if not bird.Flying then
 		bird.Stamina = math.min(staminaMax(), bird.Stamina + F.StaminaRegenGround * dt)
-		bird.JumpWas = humanoid.Jump
+		-- Space / Flap on the ground: a tap hops; holding it, or pressing again mid-hop, takes off (flap()).
+		local held = humanoid.Jump or bird.FlapHeld == true
+		local now = os.clock()
+		if bird.SplatUntil > 0 or isDizzy() then
+			bird.PressAt = nil
+		elseif held and not bird.JumpWas then
+			if humanoid.FloorMaterial == Enum.Material.Air then
+				flap() -- already in the air (mid-hop or falling): take off
+			else
+				bird.PressAt = now
+				local v = root.AssemblyLinearVelocity
+				root.AssemblyLinearVelocity = Vector3.new(v.X, math.sqrt(2 * Workspace.Gravity * F.HopHeight), v.Z)
+			end
+		elseif held and bird.PressAt and now - bird.PressAt >= F.HopHoldSeconds then
+			bird.PressAt = nil
+			flap()
+		end
+		if not held then
+			bird.PressAt = nil
+		end
+		bird.JumpWas = held
 		return
 	end
 
@@ -677,7 +697,12 @@ end
 -- Input --------------------------------------------------------------------
 
 -- JumpRequest covers Space and gamepad A; the Flap button sets FlapHeld while pressed.
-UserInputService.JumpRequest:Connect(flap)
+-- On the ground step() reads them instead: a tap hops, a hold takes off.
+UserInputService.JumpRequest:Connect(function()
+	if bird.Flying then
+		flap()
+	end
+end)
 
 local function setDiving(on: boolean)
 	bird.Diving = on and not lookMode -- Look has no dive key: diving is looking down
@@ -1142,7 +1167,9 @@ local setHoldRing = UIStyle.dotRing(grabButton.Face, H.RingDots, GR / 2 + 4, 5)
 flapButton.Button.InputBegan:Connect(function(input)
 	if isPress(input) then
 		bird.FlapHeld = true
-		flap()
+		if bird.Flying then
+			flap()
+		end
 	end
 end)
 flapButton.Button.InputEnded:Connect(function(input)
@@ -1327,14 +1354,29 @@ local function updateTracking()
 	end
 end
 
+-- Land to bank (Config.Bank.LandSeconds): a pulsing ring on your nest while you carry, where to set down.
+local landRing = Instance.new("CylinderHandleAdornment")
+landRing.Name = "FlockHeistLandRing"
+landRing.Radius = Config.Bank.LandRingRadius
+landRing.InnerRadius = Config.Bank.LandRingRadius - Config.Bank.LandRingWidth
+landRing.Height = 0.2
+landRing.Color3 = UIStyle.Colors.Yellow
+landRing.Visible = false
+landRing.Parent = player:WaitForChild("PlayerGui")
+
 -- Your own nest, while you carry something and are not already there.
 local function updateNestPointer()
 	nestArrow.Target = nil
+	landRing.Visible = false
 	if not player:GetAttribute("Carrying") then
 		return
 	end
 	for _, nest in CollectionService:GetTagged("FlockHeistNest") do
 		if nest:GetAttribute("OwnerId") == player.UserId then
+			landRing.Adornee = nest
+			landRing.CFrame = CFrame.new(0, nest.Size.Y / 2 + 0.15, 0) * CFrame.Angles(math.rad(90), 0, 0) -- the axis is Z: lay it flat
+			landRing.Transparency = 0.3 + 0.25 * math.sin(os.clock() * 5)
+			landRing.Visible = true
 			local root = bird.Root
 			if root and (root.Position - nest.Position).Magnitude > Config.Raid.NestRadius * 2 then
 				nestArrow.Target = nest.Position

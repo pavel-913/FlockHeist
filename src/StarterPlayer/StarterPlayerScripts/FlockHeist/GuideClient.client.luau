@@ -5,7 +5,7 @@
 --
 --   1  "Steal food. Grow your flock!"   FlightClient points at the nearest food you can lift
 --   2  "Tap Grab!"                      a dashed ring around the Grab button          (food in reach)
---   3  "Take it to your nest!"          FlightClient's nest pointer shows while carrying (grabbed)
+--   3  "Land on your nest!"             FlightClient's nest pointer shows while carrying (grabbed)
 --   4  "Your food earns Crumbs!"        the income line turns yellow (HudClient)    (income starts)
 --   5  "Recruit a pigeon!"              a dashed ring around Upgrades, then around Lift's price
 --                                                                                   (Lift is affordable)
@@ -31,7 +31,7 @@ local touch = UIStyle.isTouch()
 local TEXT = {
 	"Steal food. Grow your flock!",
 	if touch then "Tap Grab!" else "Press E to grab!",
-	"Take it to your nest!",
+	"Land on your nest!",
 	"Your food earns Crumbs!",
 	"Recruit a pigeon!",
 }

@@ -73,7 +73,7 @@ Each step is triggered by the previous action, not by a timer.
 
 1. Spawn: "Steal food. Grow your flock!" with a pointer to the nearest food.
 2. First grab: "Tap Grab!" with a dashed ring around the Grab button.
-3. First delivery: "Take it to your nest!" with the nest pointer.
+3. First delivery: "Land on your nest!" with the nest pointer and the landing ring ([[Loot Spawns and Banking]]).
 4. First income: "Your food earns Crumbs!" and the income pill turns yellow.
 5. First upgrade: "Recruit a pigeon!" with a dashed ring around the Upgrades button.
 

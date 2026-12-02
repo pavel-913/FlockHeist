@@ -7,6 +7,12 @@ updated: 2026-12-02
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-02: Loot banks on landing; random loose loot; rarity rolls
+
+**Decision:** Carried loot (and a raided trophy) banks only when a carrier stands on their own nest for 0.4 s; the server checks the replicated Humanoid state (not Physics, Freefall or Jumping) plus a short ray under the feet. 20 loose items spawn on 50 map points (LootSpawner); taken loose loot is removed when banked or abandoned instead of going home. Bank value follows Weight (about 5 x Weight^0.9), and every spawn rolls Common, Shiny, Golden or Rainbow (x1, x1.5, x2, x4 on the payout only). See [[Loot Spawns and Banking]].
+**Why:** Landing gives every chase a final moment a chaser can still win. Random spawns reward exploring over memorising one route. Value by weight makes heavy loot a real choice; the old values (pizza 70, cake 600) made Weight barely matter against the fry.
+**Trade-off:** Every number dropped hard (cake 600 to 140), so match scores and upgrade prices feel different until retuned. The landing check trusts the client's Humanoid state, as flight already does. An abandoned loose item vanishes after 20 s rather than returning.
+
 ## 2026-12-02: Players are a code-built pigeon StarterCharacter
 
 **Decision:** The Roblox avatar is replaced by a grey-box pigeon (PigeonModel) that BirdService puts in `StarterPlayer.StarterCharacter` at server start, with `LoadCharacterAppearance` off. Its HumanoidRootPart is the only collision box. Animation is code (Motor6D Transforms on each client), not Roblox animations; the default Animate script is removed.
