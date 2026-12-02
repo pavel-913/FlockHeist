@@ -7,6 +7,12 @@ updated: 2026-12-02
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-02: Two growth modes side by side; the hawk scatters a pigeon
+
+**Decision:** Growth during a match has two versions behind `Config.Growth.Mode`: the Upgrades shop, and WildPigeons (recruit wild pigeons from perches, espresso for speed, Crumbs are only the score, Stamina and Grip absent). Perch and cup positions are parts in `Workspace.GrowthSpots`, saved in the place rather than in `src/`. The hawk's catch now scatters a pigeon in both modes, as swats and nets do. A grey-box clock tower was added to the park for a risky perch.
+**Why:** Pavel wants to compare the two in playtests. Parts in the place can be moved in Studio without code. The brief lists the hawk among the things that scatter pigeons; doing it in both modes keeps the two versions under the same threats.
+**Trade-off:** The Shop baseline changed slightly (hawk catches now cost a pigeon). `Workspace.GrowthSpots` is outside Git; if it is lost, the server rebuilds the default spots.
+
 ## 2026-12-02: Match arc slice 2: hawk in, nets instead of trophy flings, toasts instead of banners
 
 **Decision:** The 4:00 world event draws from Hawk and Bread Lady (`Config.Timeline.WorldEventPool`); Rainstorm stays in the code but out of the draw. Pest Control is an R6 exterminator who nets birds near the leader's nest (cage, drop, lose a pigeon) instead of a van and trophy flings; `CargoService.flingTrophy` was deleted. Pest Control turns both shields off as well as the lock; Golden Hour turns off locks and the post-raid shield but keeps the late-join shield, and its x2 applies to banking only, not trophy income (Pavel, same day). Event announcements are top-centre toasts with a kind (danger, reward, hint); the centre-screen banner and its remote are gone. The schedule is one table, `Config.Timeline.Schedule`.

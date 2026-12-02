@@ -108,8 +108,24 @@ local function staminaMax(): number
 	return F.StaminaMax + (statLevel("Stamina") - 1) * Config.Stats.Stamina.PerLevel
 end
 
+-- Espresso (WildPigeons growth mode): the server sets EspressoUntil when a cup is grabbed.
+local function onEspresso(): boolean
+	return (player:GetAttribute("EspressoUntil") or 0) > Workspace:GetServerTimeNow()
+end
+
 local function speedBonus(): number
-	return 1 + (statLevel("Speed") - 1) * Config.Stats.Speed.PerLevel
+	local espresso = if onEspresso() then Config.Growth.EspressoSpeed else 1
+	return (1 + (statLevel("Speed") - 1) * Config.Stats.Speed.PerLevel) * espresso
+end
+
+-- Espresso jitter: a small fast wobble on the body while it lasts.
+local function jitter(): CFrame
+	if not onEspresso() then
+		return CFrame.identity
+	end
+	local t = os.clock() * Config.Growth.JitterRate
+	local amount = math.rad(Config.Growth.JitterDegrees)
+	return CFrame.Angles(0, math.sin(t * 1.7) * amount * 0.5, math.sin(t) * amount)
 end
 
 -- HUD: pointers, action buttons, stamina ring, grab and drop ---------------
@@ -401,7 +417,7 @@ local function stepLook(dt: number, humanoid: Humanoid, root: BasePart, mover: L
 	if os.clock() < (bird.WindupUntil or 0) then
 		lean = -math.rad(Config.Combat.WindupLeanDegrees) -- the peck tell: lean back
 	end
-	aligner.CFrame = CFrame.lookAt(Vector3.zero, bird.Facing) * CFrame.Angles(climb * LK.BodyPitchShare - lean, 0, 0) * CFrame.Angles(0, 0, bird.Roll)
+	aligner.CFrame = CFrame.lookAt(Vector3.zero, bird.Facing) * CFrame.Angles(climb * LK.BodyPitchShare - lean, 0, 0) * CFrame.Angles(0, 0, bird.Roll) * jitter()
 	aligner.Enabled = os.clock() >= bird.SpinUntil -- free to tumble right after a swat
 
 	tryLanding(root, vel.Y)
@@ -481,7 +497,7 @@ local function step(dt: number)
 	if os.clock() < (bird.WindupUntil or 0) then
 		lean = -math.rad(Config.Combat.WindupLeanDegrees) -- the peck tell: lean back
 	end
-	aligner.CFrame = CFrame.lookAt(Vector3.zero, bird.Facing) * CFrame.Angles(-lean, 0, 0)
+	aligner.CFrame = CFrame.lookAt(Vector3.zero, bird.Facing) * CFrame.Angles(-lean, 0, 0) * jitter()
 	aligner.Enabled = os.clock() >= bird.SpinUntil -- free to tumble right after a swat
 
 	bird.Stamina = math.min(staminaMax(), bird.Stamina + F.StaminaRegenGlide * dt)

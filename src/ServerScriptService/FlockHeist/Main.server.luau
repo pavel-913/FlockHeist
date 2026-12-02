@@ -28,6 +28,7 @@ local CombatService = require(script.Parent:WaitForChild("CombatService"))
 local MatchTimeline = require(script.Parent:WaitForChild("MatchTimeline"))
 local WorldEvents = require(script.Parent:WaitForChild("WorldEvents"))
 local PestControl = require(script.Parent:WaitForChild("PestControl"))
+local WildPigeons = require(script.Parent:WaitForChild("WildPigeons"))
 
 -- Remotes ------------------------------------------------------------------
 
@@ -270,18 +271,34 @@ StatService.init({
 	Notify = notify,
 })
 
+WildPigeons.init({
+	AddPigeons = StatService.addPigeons,
+	Notify = notify,
+	OnEspresso = MatchService.onEspresso, -- match report
+})
+
+-- One recruited pigeon scatters (swat, hawk, net). In WildPigeons mode it lands on the nearest perch.
+local function scatterPigeon(player: Player): boolean
+	local scattered = StatService.scatterPigeon(player)
+	if scattered then
+		WildPigeons.onScattered(player)
+	end
+	return scattered
+end
+
 WorldEvents.init({
 	Layout = layout,
 	SpawnOneOff = CargoService.spawnOneOff,
 	SetRaining = HumanService.setRaining,
 	Announce = announce,
 	IsCarrying = CargoService.isCarrying,
-	Catch = function(player: Player, from: Vector3) -- the hawk caught a bird: loot drops (no Grip), it tumbles
+	Catch = function(player: Player, from: Vector3) -- the hawk caught a bird: loot drops (no Grip), a pigeon scatters, it tumbles
 		local dropped = CargoService.forceDrop(player, Config.Timeline.Hawk.StunSeconds)
+		local scattered = scatterPigeon(player)
 		swattedRemote:FireClient(player, from, Config.Timeline.Hawk.KnockbackScale)
 		local character = player.Character
 		Sfx.play("Dizzy", character and character:FindFirstChild("HumanoidRootPart"))
-		notify(player, if dropped then "Caught by the hawk! Loot dropped" else "Caught by the hawk!", "Danger", "Warning")
+		notify(player, (if dropped then "Caught by the hawk! Loot dropped" else "Caught by the hawk!") .. (if scattered then ", pigeon lost" else ""), "Danger", "Warning")
 	end,
 })
 
@@ -296,7 +313,7 @@ PestControl.init({
 	Notify = notify,
 	Netted = function(player: Player) -- like a human swat: loot drops (no Grip in a net), a pigeon scatters
 		local dropped = CargoService.forceDrop(player, Config.Timeline.PestControl.CageSeconds)
-		local scattered = StatService.scatterPigeon(player)
+		local scattered = scatterPigeon(player)
 		CombatService.onSwatted(player)
 		notify(player, "Netted!" .. (if dropped then " Loot dropped" else "") .. (if scattered then ", pigeon lost" else ""), "Danger", "Warning")
 	end,
@@ -329,7 +346,10 @@ MatchService.init({
 		RaidFairness.resetForMatch()
 		CombatService.resetForMatch()
 	end,
-	OnMatchStart = MatchTimeline.start,
+	OnMatchStart = function()
+		WildPigeons.onMatchStart() -- the growth mode switches here (/growth)
+		MatchTimeline.start()
+	end,
 	OnMatchEnd = function()
 		MatchTimeline.stop() -- ends running events, cancels waiting ones
 		CargoService.removeRares()
@@ -372,7 +392,7 @@ HumanService.init({
 	AddHeldLoot = CargoService.addHeldCargo,
 	Swat = function(player: Player, human)
 		local dropped = CargoService.forceDrop(player, Config.Human.DizzySeconds, true) -- Grip applies to human swats only
-		local scattered = StatService.scatterPigeon(player) -- a human swat scatters one recruited pigeon
+		local scattered = scatterPigeon(player) -- a human swat scatters one recruited pigeon
 		CombatService.onSwatted(player) -- and breaks any streak
 		swattedRemote:FireClient(player, human.Body.Position)
 		local character = player.Character

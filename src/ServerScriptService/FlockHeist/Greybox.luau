@@ -224,6 +224,11 @@ function Greybox.build()
 	block("HedgeRight", Vector3.new(4, 10, 4), archBase + Vector3.new(5, 0, 0), hedge, map)
 	onMap(block("HedgeTop", Vector3.new(14, 3, 4), archBase + Vector3.new(0, 10, 0), hedge, map))
 
+	-- Clock tower: a tall landmark with a risky wild-pigeon perch on top (WildPigeons growth mode).
+	local clockBase = Vector3.new(110, GROUND_Y, -20)
+	onMap(block("ClockTower", Vector3.new(8, 55, 8), clockBase, stoneGrey, map))
+	block("ClockFace", Vector3.new(6, 6, 0.4), clockBase + Vector3.new(0, 45, 4.2), Color3.fromRGB(245, 240, 225), map)
+
 	local humanPosts = {
 		{ Id = "Vendor", Name = "Vendor", Position = cartBase + Vector3.new(0, 0, 9), Color = Color3.fromRGB(90, 130, 220) },
 		{ Id = "Chef", Name = "Chef", Position = Vector3.new(-74, GROUND_Y, 49), Color = Color3.fromRGB(245, 245, 245) },

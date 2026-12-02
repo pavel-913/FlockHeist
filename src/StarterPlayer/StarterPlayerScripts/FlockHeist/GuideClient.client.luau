@@ -9,6 +9,7 @@
 --   4  "Your food earns Crumbs!"        the income line turns yellow (HudClient)    (income starts)
 --   5  "Recruit a pigeon!"              a dashed ring around Upgrades, then around Lift's price
 --                                                                                   (Lift is affordable)
+--                                      WildPigeons growth: the hint only, no ring, right away
 -- Done once Lift goes up. Dropping the food in step 3 goes back to step 1.
 -- Each hint (toast and ring) shows Config.Guide.HintSeconds, then returns after HintReturnSeconds without the action.
 --
@@ -198,6 +199,8 @@ RunService.RenderStepped:Connect(function()
 		liftAtStart = liftAtStart or level
 		if level > liftAtStart then
 			finished = true
+		elseif sharedFolder:GetAttribute("GrowthMode") == "WildPigeons" then
+			hint(5) -- no shop: just the hint, no ring (wild pigeons are recruited by flying to them)
 		elseif level < Config.Stats.Lift.MaxLevel and stat("Crumbs") >= Config.statCost("Lift", level) then
 			local menu = player.PlayerGui:FindFirstChild("FlockHeistMenu")
 			local panel = menu and menu:FindFirstChild("UpgradePanel")

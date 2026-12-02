@@ -70,8 +70,9 @@ local function actionsOf(player: Player)
 			Active = 0, -- Crumbs from banking fresh loot
 			Passive = 0, -- Crumbs from trophy income
 			Raided = 0, -- times their nest was raided
-			PigeonsGained = 0,
+			PigeonsGained = 0, -- bought (Shop) or recruited (WildPigeons)
 			PigeonsLost = 0,
+			Espresso = 0, -- espresso cups grabbed (WildPigeons)
 			UpgradesSeconds = 0, -- time with the Upgrades panel open
 			UpgradesOpenAt = nil, -- os.clock() when it opened, while open
 		}
@@ -179,10 +180,10 @@ local function printReport()
 		local upgrades = done.UpgradesSeconds + (if done.UpgradesOpenAt then now - done.UpgradesOpenAt else 0)
 		local earned = done.Active + done.Passive
 		print(string.format(
-			"[FlockHeist] Report #%d %s (%d): score %d, banking %d, income %d, active %d%%, pigeons +%d -%d, raids %d, raided %d, upgrades open %ds",
-			rank, player.Name, player.UserId, scoreOf(player), done.Active, done.Passive,
+			"[FlockHeist] Report #%d %s (%d): growth %s, score %d, banking %d, income %d, active %d%%, pigeons +%d -%d, espresso %d, raids %d, raided %d, upgrades open %ds",
+			rank, player.Name, player.UserId, tostring(sharedFolder:GetAttribute("GrowthMode")), scoreOf(player), done.Active, done.Passive,
 			if earned > 0 then math.round(done.Active / earned * 100) else 0,
-			done.PigeonsGained, done.PigeonsLost, done.Raids, done.Raided, math.round(upgrades)
+			done.PigeonsGained, done.PigeonsLost, done.Espresso, done.Raids, done.Raided, math.round(upgrades)
 		))
 	end
 end
@@ -362,6 +363,13 @@ end
 function MatchService.onIncome(player: Player, amount: number)
 	if running then
 		actionsOf(player).Passive += amount
+	end
+end
+
+-- An espresso cup was grabbed (match report).
+function MatchService.onEspresso(player: Player)
+	if running then
+		actionsOf(player).Espresso += 1
 	end
 end
 

@@ -507,8 +507,11 @@ local function setUpgradesOpen(open: boolean)
 		end)
 	end
 end
+local function isShop(): boolean
+	return sharedFolder:GetAttribute("GrowthMode") ~= "WildPigeons" -- WildPigeons growth has no shop (Config.Growth)
+end
 local function toggleUpgrades()
-	setUpgradesOpen(not panelOpen)
+	setUpgradesOpen(not panelOpen and isShop())
 end
 close.Activated:Connect(function()
 	setUpgradesOpen(false)
@@ -888,6 +891,12 @@ local function update()
 		TweenService:Create(upgradesPop, TweenInfo.new(H.PulseSeconds, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	end
 	wasAffordable = affordable
+	-- WildPigeons growth: no Upgrades button, no spendable Crumbs (Crumbs are only the score); Lock moves left.
+	local shop = isShop()
+	upgrades.Button.Visible, crumbsLabel.Visible = shop, shop
+	if not shop and panelOpen then
+		setUpgradesOpen(false)
+	end
 	if panel.Visible then
 		sizePanel()
 		refreshPanel()
@@ -906,9 +915,9 @@ local function update()
 	end
 	upgrades.Button.Position = UDim2.fromOffset(startX, bottomY)
 	crumbsLabel.Position = UDim2.fromOffset(startX + H.HitArea, bottomY)
-	local x = startX + H.HitArea + math.max(28, crumbsLabel.TextBounds.X / scale + H.Gap)
-	upgradesKey.Visible, lockKey.Visible = not touch, not touch
-	if not touch then
+	local x = if shop then startX + H.HitArea + math.max(28, crumbsLabel.TextBounds.X / scale + H.Gap) else startX
+	upgradesKey.Visible, lockKey.Visible = shop and not touch, not touch
+	if shop and not touch then
 		upgradesKey.Position = UDim2.fromOffset(x, bottomY)
 		x += H.KeyWidth + H.Gap * 2
 	end

@@ -60,6 +60,7 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 | `ServerScriptService/FlockHeist/WorldEvents.luau` | `ServerScriptService.FlockHeist.WorldEvents` | ModuleScript (experiment/match branch) |
 | `ServerScriptService/FlockHeist/PestControl.luau` | `ServerScriptService.FlockHeist.PestControl` | ModuleScript (experiment/match branch) |
 | `ServerScriptService/FlockHeist/Hawk.luau` | `ServerScriptService.FlockHeist.Hawk` | ModuleScript (experiment/match branch) |
+| `ServerScriptService/FlockHeist/WildPigeons.luau` | `ServerScriptService.FlockHeist.WildPigeons` | ModuleScript (experiment/match branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/MatchClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.MatchClient` | LocalScript (experiment/match branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/PigeonClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.PigeonClient` | LocalScript (experiment/match branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/HypeClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.HypeClient` | LocalScript (experiment/match branch) |
@@ -112,6 +113,7 @@ When adding a script, add its row to the table above and to `docs/02 Build/Archi
 - TestStartTrophies must be 0 before any public release.
 
 - **Studio runs the match experiment.** The cloud place (version 40 on) matches Git branch `experiment/match` (branched from `experiment/raid`). Work on that branch when pushing to Studio. Versions 19 to 36 match `experiment/raid`; version 17 is the last save matching `main`.
+- **Growth experiment** (`experiment/match`): `Config.Growth.Mode` is "Shop" (Upgrades panel) or "WildPigeons" (recruit wild pigeons on perches in `Workspace.GrowthSpots`, espresso cups for speed, no shop). Studio chat `/growth shop|wild` switches from the next match. `Workspace.GrowthSpots` lives in the place, not in `src/`.
 - **Match mode** (`experiment/match`): 10-minute matches, score = Crumbs earned this match, crown, podium, XP saved; Crumbs, stat levels and trophies reset each match and are no longer saved. See [[Match Mode Design]] and Architecture "How matches work".
 
 - **Saving and the stat ladder exist on `experiment/raid` only** (Progression Plan steps 1 and 2). Saves go to the test store `Config.Data.StoreName` = "FlockHeist_Test_v1"; the Lift upgrade perch is replaced by the Upgrades panel (U).

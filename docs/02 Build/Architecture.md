@@ -31,6 +31,7 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | MatchTimeline | ServerScriptService.FlockHeist.MatchTimeline | ModuleScript | Match experiment: the match arc. Fires the events in `Config.Timeline.Schedule` (calm over, rare, world event, Pest Control, Golden Hour, countdown) plus mid-match rares; runs Golden Hour; the Studio-only `/event <name>` chat command jumps the clock; stops everything at match end |
 | WorldEvents | ServerScriptService.FlockHeist.WorldEvents | ModuleScript | Match experiment: the 4:00 world event from `WorldEventPool`: Hawk (Hawk module) or Bread Lady (bread at the bench); Rainstorm only when added to the pool or forced |
 | Hawk | ServerScriptService.FlockHeist.Hawk | ModuleScript | Match experiment: the hawk world event. Circle, stalk, shadow and screech warning, slow-turning dive that pulls up at gaps it cannot fit, catch (drop, tumble, stun), leave |
+| WildPigeons | ServerScriptService.FlockHeist.WildPigeons | ModuleScript | Match experiment: the WildPigeons growth mode (Config.Growth): perches of wild pigeons to recruit, lost pigeons going wild, espresso cups; the `/growth` Studio command |
 | PestControl | ServerScriptService.FlockHeist.PestControl | ModuleScript | Match experiment: the 6:00 R6 exterminator walks to the leader's nest: lock and shields off, slow dodgeable nets (cage, drop, lose a pigeon), peckable stun |
 | RaidFairness | ServerScriptService.FlockHeist.RaidFairness | ModuleScript | Raid/match experiment: repeat-raid lock (90 s, cleared each match, revenge exception) and insurance. Raid Rating was removed |
 | ProfileStore | ServerStorage.ProfileStore | ModuleScript | Third-party saving library, see "How saving works". Do not edit |
@@ -232,8 +233,19 @@ Design: [[Match Mode Design]]. MatchService runs a loop: match of `Config.Match.
 ## Match report (experiment/match branch)
 
 At every match end MatchService.printReport prints one line per player to the server output (F9 on a live server), ranked:
-`[FlockHeist] Report #1 Name (UserId): score 219, banking 10, income 9, active 53%, pigeons +1 -0, raids 0, raided 0, upgrades open 3s`.
-Banking = fresh-loot bank payouts (MatchService.onBanked value). Income = trophy income (NestService OnIncome). Active % = banking / (banking + income); peck bonuses, raid bonuses, insurance and catch-up count in the score only. Pigeons: LiftLevel rises and falls while the match runs. Raids made and times raided: MatchService.onRaided. Upgrades open: the UpgradesPanel remote from HudClient. A player who leaves mid-match loses their counts.
+`[FlockHeist] Report #1 Name (UserId): growth WildPigeons, score 219, banking 10, income 9, active 53%, pigeons +5 -1, espresso 2, raids 0, raided 0, upgrades open 0s`.
+Banking = fresh-loot bank payouts (MatchService.onBanked value). Income = trophy income (NestService OnIncome). Active % = banking / (banking + income); peck bonuses, raid bonuses, insurance and catch-up count in the score only. Growth: the mode in play (GrowthMode). Pigeons: LiftLevel rises (bought in Shop, recruited in WildPigeons) and falls (swat, hawk, net) while the match runs. Espresso: cups grabbed (MatchService.onEspresso). Raids made and times raided: MatchService.onRaided. Upgrades open: the UpgradesPanel remote from HudClient. A player who leaves mid-match loses their counts.
+
+## How growth works (experiment/match branch)
+
+Two ways to grow in a match, to compare in playtests: `Config.Growth.Mode` = "Shop" or "WildPigeons". All numbers are in `Config.Growth`.
+
+- **Mode:** WildPigeons.onMatchStart (called from MatchService's OnMatchStart, before MatchTimeline) copies the pending mode to the `GrowthMode` attribute on ReplicatedStorage.FlockHeist. In Studio, chat `/growth shop|wild` sets the pending mode, so it applies from the next match. Clients read GrowthMode: HudClient hides the Upgrades button, U key and spendable Crumbs in WildPigeons (Lock moves left); GuideClient's step 5 shows the hint with no ring. StatService.buy refuses in WildPigeons.
+- **Spots:** `Workspace.GrowthSpots` is saved in the place (not in `src/`), so the parts can be moved in Studio: `Perches` (3x0.4x3 parts, attribute `Risky`; yellow safe, red risky, half see-through in Edit, invisible in play) and `EspressoCups` (small brown cylinders). If the folder is missing, WildPigeons.buildDefaultSpots makes it from its default table (10 perches, 2 cups on the cafe tables). Greybox builds the park at runtime, so in Edit the spots float over the empty baseplate.
+- **Recruiting:** every `TickSeconds` the server checks each bird's root against each perch. Within `RecruitRadius` of a perch with wild pigeons, and off that group's per-player `RecruitCooldown`, it takes 1 (`RiskyTake` from a risky perch) through StatService.addPigeons (+1 Lift level each, capped at `MaxFlock` pigeons). The perch's `Wild` attribute drops; it refills one every `RefillSeconds` while below `GroupSize`.
+- **Losing pigeons:** Main's scatterPigeon (human swat, hawk catch, net) calls StatService.scatterPigeon, then WildPigeons.onScattered: after the flight time (`ScatterFlySpeed`) the perch nearest the bird gets +1 Wild, above GroupSize if need be. The hawk now scatters a pigeon in both modes.
+- **Espresso:** within `EspressoRadius` of a ready cup the server hides it (Ready false), sets the player's `EspressoUntil` (server time) and brings the cup back after `EspressoRespawnSeconds`. FlightClient's speedBonus multiplies by `EspressoSpeed` until then and jitter() adds a small fast wobble to the body.
+- **Drawing:** PigeonClient draws each perch's Wild count as idle pecking pigeons (same parts as the flock), flies a lost pigeon to the nearest perch, and spawns a recruit at the perch beside the bird so it flies in.
 
 ## How the match arc works (experiment/match branch)
 

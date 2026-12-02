@@ -5,13 +5,18 @@
 -- They fly behind their bird in a loose V. Only Config.Match.MaxVisiblePigeons are drawn per bird (no
 -- count label: world text is kept to one tag, Config.Labels). When LiftLevel drops (a human swat scattered one),
 -- a pigeon flies off and disappears. Purely visual and local to this client: nothing here is replicated.
+--
+-- WildPigeons growth mode (Config.Growth): also draws each perch's wild pigeons (the Wild attribute on the parts
+-- in Workspace.GrowthSpots.Perches), idle and pecking. A lost pigeon flies to the nearest perch instead (the
+-- server adds it there when it lands), and a recruited one flies in from the perch it came from.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(ReplicatedStorage:WaitForChild("FlockHeist"):WaitForChild("Config"))
+local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
+local Config = require(sharedFolder:WaitForChild("Config"))
 
 local tuning = Config.Match
 local GREY = Color3.fromRGB(140, 145, 155)
@@ -22,6 +27,7 @@ folder.Parent = Workspace
 
 local flocks: { [Player]: { Pigeons: { any }, Count: number } } = {}
 local leaving = {} -- scattered pigeons flying off: { Body, Head, Velocity, Until }
+local wild: { [BasePart]: { any } } = {} -- each perch's drawn wild pigeons
 
 local function makePart(size: Vector3, shape: Enum.PartType): BasePart
 	local part = Instance.new("Part")
@@ -46,7 +52,43 @@ local function makePigeon(at: CFrame)
 	return { Body = body, Head = head }
 end
 
+local function destroy(pigeon)
+	pigeon.Body:Destroy()
+	pigeon.Head:Destroy()
+end
+
+local function perchParts(): { Instance }
+	local spots = Workspace:FindFirstChild("GrowthSpots")
+	local perches = spots and spots:FindFirstChild("Perches")
+	return if perches then perches:GetChildren() else {}
+end
+
+-- The perch nearest `at` and its distance (WildPigeons mode only).
+local function nearestPerch(at: Vector3): (BasePart?, number)
+	local best, bestDistance = nil, math.huge
+	if sharedFolder:GetAttribute("GrowthMode") == "WildPigeons" then
+		for _, perch in perchParts() do
+			local distance = (perch.Position - at).Magnitude
+			if distance < bestDistance then
+				best, bestDistance = perch, distance
+			end
+		end
+	end
+	return best, bestDistance
+end
+
 local function scatter(pigeon, from: CFrame)
+	local perch = nearestPerch(pigeon.Body.Position)
+	if perch then -- WildPigeons: it flies to that perch (the server adds it there when it arrives)
+		local offset = perch.Position - pigeon.Body.Position
+		table.insert(leaving, {
+			Body = pigeon.Body,
+			Head = pigeon.Head,
+			Velocity = offset.Unit * Config.Growth.ScatterFlySpeed,
+			Until = os.clock() + offset.Magnitude / Config.Growth.ScatterFlySpeed,
+		})
+		return
+	end
 	local away = (from.RightVector * (math.random() - 0.5) * 2 + from.LookVector * -0.5).Unit
 	table.insert(leaving, {
 		Body = pigeon.Body,
@@ -54,6 +96,28 @@ local function scatter(pigeon, from: CFrame)
 		Velocity = away * 30 + Vector3.new(0, 25, 0),
 		Until = os.clock() + tuning.PigeonScatterSeconds,
 	})
+end
+
+-- Wild pigeons stand in a little ring on their perch, each facing its own way, pecking now and then.
+local function stepWild(t: number)
+	for _, perch in perchParts() do
+		local list = wild[perch] or {}
+		wild[perch] = list
+		local count = math.min(perch:GetAttribute("Wild") or 0, tuning.MaxVisiblePigeons)
+		while #list > count do
+			destroy(table.remove(list))
+		end
+		while #list < count do
+			table.insert(list, makePigeon(perch.CFrame))
+		end
+		for index, pigeon in list do
+			local angle = index / #list * 2 * math.pi
+			local at = perch.CFrame * CFrame.new(math.cos(angle) * 1.3, perch.Size.Y / 2 + 0.35, math.sin(angle) * 1.3) * CFrame.Angles(0, index * 2.1, 0)
+			local peck = math.max(0, math.sin(t * 3 + index * 2)) ^ 8 * 0.5
+			pigeon.Body.CFrame = at
+			pigeon.Head.CFrame = at * CFrame.new(0, 0.4 - peck, -0.7 - peck * 0.3)
+		end
+	end
 end
 
 -- Where pigeon `index` flies, behind the bird: alternating left and right, one row further back each pair.
@@ -91,7 +155,10 @@ local function stepFlock(p: Player, dt: number, t: number)
 		pigeon.Head:Destroy()
 	end
 	while #pigeons < visible do
-		table.insert(pigeons, makePigeon(slot(root.CFrame, #pigeons + 1, t)))
+		-- A recruit flies in from the perch beside the bird (the follow below carries it over).
+		local perch, distance = nearestPerch(root.Position)
+		local from = if perch and distance <= Config.Growth.RecruitRadius * 1.5 then perch.CFrame else slot(root.CFrame, #pigeons + 1, t)
+		table.insert(pigeons, makePigeon(from))
 	end
 
 	local alpha = 1 - math.exp(-tuning.PigeonFollow * dt)
@@ -121,6 +188,7 @@ RunService.RenderStepped:Connect(function(dt)
 	for _, p in Players:GetPlayers() do
 		stepFlock(p, dt, t)
 	end
+	stepWild(t)
 	for index = #leaving, 1, -1 do
 		local pigeon = leaving[index]
 		if t >= pigeon.Until then

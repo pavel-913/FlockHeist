@@ -57,6 +57,17 @@ function StatService.scatterPigeon(player: Player): boolean
 	return true
 end
 
+-- WildPigeons mode: up to `count` wild pigeons join (+1 Lift level each), capped at Config.Growth.MaxFlock.
+-- Returns how many joined.
+function StatService.addPigeons(player: Player, count: number): number
+	local level = levelOf(player, "Lift")
+	local added = math.max(0, math.min(count, math.min(Stats.Lift.MaxLevel, Config.Growth.MaxFlock + 1) - level))
+	if added > 0 then
+		setLevel(player, "Lift", level + added)
+	end
+	return added
+end
+
 -- True if this player's Grip holds on through a swat.
 function StatService.gripHolds(player: Player): boolean
 	return math.random() < (levelOf(player, "Grip") - 1) * Stats.Grip.PerLevel
@@ -66,6 +77,9 @@ end
 function StatService.buy(player: Player, stat: any)
 	if type(stat) ~= "string" or not table.find(Stats.Order, stat) then
 		return
+	end
+	if sharedFolder:GetAttribute("GrowthMode") == "WildPigeons" then
+		return -- no shop in this mode (the client hides it too)
 	end
 	if not player:GetAttribute("DataLoaded") then
 		return -- a purchase before the save loads would be overwritten by it

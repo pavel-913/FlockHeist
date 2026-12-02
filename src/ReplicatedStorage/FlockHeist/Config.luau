@@ -115,6 +115,29 @@ function Config.statCost(stat: string, level: number): number
 	return math.floor(def.BaseCost * Config.Stats.CostGrowth ^ (level - 1) + 0.5)
 end
 
+-- Growth (match experiment): how a bird grows during a match. Two versions, to compare in playtests:
+--   "Shop"         Crumbs buy stat levels in the Upgrades panel (Config.Stats).
+--   "WildPigeons"  no shop: fly near a wild pigeon group to recruit (+1 Lift each), grab espresso for speed.
+--                  Crumbs are only the score; Stamina and Grip stay at level 1.
+-- Studio: "/growth shop|wild" in chat switches from the next match. Spots: Workspace.GrowthSpots (WildPigeons).
+Config.Growth = {
+	Mode = "Shop",
+	TickSeconds = 0.2, -- how often the server checks birds against perches and cups
+	RecruitRadius = 10, -- studs from a perch: closer than this and one of its pigeons joins you
+	RecruitCooldown = 8, -- seconds before the same group gives the same player another
+	GroupSize = 3, -- wild pigeons on a full perch
+	RiskyTake = 2, -- pigeons per recruit from a risky perch (attribute Risky = true)
+	RefillSeconds = 20, -- a perch below GroupSize gets one pigeon back this often
+	MaxFlock = 12, -- most recruited pigeons one bird can have (performance)
+	ScatterFlySpeed = 40, -- studs/s a lost pigeon flies to its new perch (drawn by PigeonClient)
+	EspressoRadius = 6, -- studs from a cup to grab it
+	EspressoSeconds = 15, -- how long the speed lasts
+	EspressoSpeed = 1.3, -- flight speed multiplier while it lasts
+	EspressoRespawnSeconds = 45, -- a grabbed cup comes back after this long
+	JitterDegrees = 6, -- espresso wobble: roll this far either way...
+	JitterRate = 20, -- ...this fast (radians/s)
+}
+
 Config.Cargo = {
 	GrabDistance = 12, -- how close you must be to grab
 	TrophyHoldSeconds = 0.6, -- grabbing someone else's trophy takes a hold this long (food is instant)
