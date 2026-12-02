@@ -7,6 +7,12 @@ updated: 2026-12-02
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-02: Pigeon Park is saved in the place, not built by code
+
+**Decision:** The park lives in `Workspace.Map` in the cloud place. Greybox only reads it: nest spots, loot spawns, human posts, shelters and Bread Lady points are Attachments inside the map parts. The code that built the park is gone (in Git history before this commit).
+**Why:** Pavel wants to see and edit the map in Studio's Edit mode before the layout pass.
+**Trade-off:** The map is no longer in `src/` or Git; the cloud place's version history is its only history, as for `Workspace.GrowthSpots`. Perches and espresso cups do not move with their landmark.
+
 ## 2026-12-02: A hit scatters a third of the flock, and anyone can grab them
 
 **Decision:** A swat, hawk catch or net scatters about a third of the recruited pigeons (at least 1) instead of one. They hover at the spot for 6 s, and any bird flying through one recruits it, the owner included after 1 s. Leftovers go to the nearest perch (WildPigeons) or fly away (Shop). Big scatters are announced and put on the minimap.
