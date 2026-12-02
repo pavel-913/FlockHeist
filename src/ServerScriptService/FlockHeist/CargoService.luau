@@ -725,47 +725,6 @@ function CargoService.spawnRare(entry, rarity: string): Vector3
 	return cargo.Part.Position
 end
 
--- Pest Control: throw one trophy resting on this nest in an arc onto the ground under `landing` (found by
--- a raycast, so it lands on whatever is there and never sinks into the thin lawn), over `flightSeconds`.
--- It stays anchored and stays the owner's trophy, lying loose: anyone may grab it (only a lock protects loose trophies),
--- and it goes back to its slot after Cargo.AbandonSeconds if nobody does. Returns it, or nil if none rest there.
-function CargoService.flingTrophy(nest, landing: Vector3, flightSeconds: number, arcHeight: number)
-	for _, cargo in cargos do
-		if restingOn(cargo, nest) then
-			local part = cargo.Part
-			local from = part.Position
-			local ignore: { Instance } = { lootFolder :: Instance }
-			for _, player in Players:GetPlayers() do
-				if player.Character then
-					table.insert(ignore, player.Character)
-				end
-			end
-			local params = RaycastParams.new()
-			params.FilterDescendantsInstances = ignore
-			params.RespectCanCollide = true -- land on solid things, not the see-through Ferris wheel or the van
-			local hit = Workspace:Raycast(Vector3.new(landing.X, from.Y + 20, landing.Z), Vector3.new(0, -from.Y - 200, 0), params)
-			local rest = (if hit then hit.Position else landing) + Vector3.new(0, part.Size.Y / 2, 0)
-			local droppedAt = os.clock()
-			cargo.DroppedAt = droppedAt
-			updateLabel(cargo)
-			Sfx.play("Grab", part)
-			task.spawn(function()
-				local t = 0
-				while t < 1 do
-					t = math.min(1, t + RunService.Heartbeat:Wait() / flightSeconds)
-					if cargo.DroppedAt ~= droppedAt or #cargo.Carriers > 0 or cargo.State ~= "Active" then
-						return -- grabbed in the air, sent home or removed: stop animating
-					end
-					local arc = Vector3.new(0, 4 * arcHeight * t * (1 - t), 0) -- arcHeight above the straight line at its peak
-					part.CFrame = CFrame.new(from:Lerp(rest, t) + arc)
-				end
-			end)
-			return cargo
-		end
-	end
-	return nil
-end
-
 -- One-off loot lying loose on a surface (the Bread Lady's bread). Gone once banked or when the match ends.
 function CargoService.spawnOneOff(lootId: string, surface: Vector3, rarity: string?)
 	createCargo({ Id = lootId, Surface = surface, Rarity = rarity, OneOff = true }, lootFolder)

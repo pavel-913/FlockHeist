@@ -32,11 +32,13 @@ Every feature built on branch `experiment/match` (and what it kept from `experim
 
 - Event schedule 2:00 / 4:00 / 6:00 / 8:00 / 9:50, cancelled at the match end: **tested** (18)
 - 2:00 rare and mid-match rares spaced away from events: **tested** (19)
-- World event Bread Lady (bread drops, 1 in 5 Golden): **tested** (18)
-- World event Rainstorm (humans shelter and ignore theft): **tested** (18)
-- Pest Control at the leader's nest (lock off, trophy flings, peck stuns): **tested** (18)
-- Golden Hour (Crumbs x2, every lock off, rare every 30 s, golden light): **tested** (18)
-- Banners with fanfare, 10 s countdown with ticks, crown ding: **tested** (18)
+- World event Bread Lady (walks to the bench, 40 bread pieces over 60 s, 1 in 10 Golden): **tested** (scripted, 2 December)
+- World event Hawk (shadow and screech warning, slow-turning dive, catch tumbles and stuns, hedge arch is cover): **tested** (scripted, 2 December). Not seen: a catch while carrying loot, a real player dodging the dive
+- World event Rainstorm (humans shelter and ignore theft): **tested** (18). Out of the random pool since 2 December; `/event rain` still runs it
+- Pest Control at the leader's nest (R6 exterminator walks in, lock and shields off, dodgeable nets, 3 s cage): **tested** (scripted, 2 December). Not seen: pigeon loss (the test bird had none), loot drop, pecking him
+- Golden Hour (Crumbs x2, every lock and shield off, rare every 30 s, golden light, own music): **tested** (scripted, 2 December)
+- Event toasts (top centre, danger, reward, hint) with fanfare, 10 s countdown with ticks, crown ding: **tested** (scripted, 2 December). The centre banner was removed
+- Studio debug jump `/event <name>`: **tested** (2 December)
 - Countdown on a phone: **not tested**
 
 ## Combat (Peck)

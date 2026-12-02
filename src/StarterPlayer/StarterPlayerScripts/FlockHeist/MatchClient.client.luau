@@ -556,6 +556,12 @@ local function updateMap()
 		end
 	end
 
+	-- Match event actors (hawk, Bread Lady, exterminator): their MapIcon while they are out.
+	for _, part in CollectionService:GetTagged("FlockHeistMapEvent") do
+		local name = part:GetAttribute("MapIcon")
+		place(part, part.Position, name and (I[name] or UIStyle.FoodIcons[name]), C.Red, 20, 5)
+	end
+
 	-- A trophy you chose to track (spec 4.6): the target marker.
 	local now = os.clock()
 	for _, part in CollectionService:GetTagged("FlockHeistTrophy") do

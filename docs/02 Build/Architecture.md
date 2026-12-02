@@ -28,9 +28,10 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | StatService | ServerScriptService.FlockHeist.StatService | ModuleScript | Stat ladder (Lift, Speed, Stamina, Grip): levels, purchases, Grip rolls. Match mode: in-match upgrades, reset each match; a human swat scatters one Lift level (pigeon) |
 | MatchService | ServerScriptService.FlockHeist.MatchService | ModuleScript | Match experiment: match loop and intermission, score, the leader (MatchLeader; LabelClient draws the crown), results and XP, catch-up Crumbs for late joiners |
 | CombatService | ServerScriptService.FlockHeist.CombatService | ModuleScript | Match experiment: the peck (wind-up, hit, snatch, whiff, cooldown, join-shield and defender reach), streaks and shutdowns, leader bounties |
-| MatchTimeline | ServerScriptService.FlockHeist.MatchTimeline | ModuleScript | Match experiment: the match arc. Fires the 2:00 rare, world event, Pest Control, Golden Hour and the final countdown at fixed times; runs Golden Hour; stops everything at match end |
-| WorldEvents | ServerScriptService.FlockHeist.WorldEvents | ModuleScript | Match experiment: the 4:00 world event, Bread Lady (scatters bread) or Rainstorm (humans shelter) |
-| PestControl | ServerScriptService.FlockHeist.PestControl | ModuleScript | Match experiment: the 6:00 van and exterminator at the leader's nest: lock off, flings trophies, peckable stun |
+| MatchTimeline | ServerScriptService.FlockHeist.MatchTimeline | ModuleScript | Match experiment: the match arc. Fires the events in `Config.Timeline.Schedule` (calm over, rare, world event, Pest Control, Golden Hour, countdown) plus mid-match rares; runs Golden Hour; the Studio-only `/event <name>` chat command jumps the clock; stops everything at match end |
+| WorldEvents | ServerScriptService.FlockHeist.WorldEvents | ModuleScript | Match experiment: the 4:00 world event from `WorldEventPool`: Hawk (Hawk module) or Bread Lady (bread at the bench); Rainstorm only when added to the pool or forced |
+| Hawk | ServerScriptService.FlockHeist.Hawk | ModuleScript | Match experiment: the hawk world event. Circle, stalk, shadow and screech warning, slow-turning dive that pulls up at gaps it cannot fit, catch (drop, tumble, stun), leave |
+| PestControl | ServerScriptService.FlockHeist.PestControl | ModuleScript | Match experiment: the 6:00 R6 exterminator walks to the leader's nest: lock and shields off, slow dodgeable nets (cage, drop, lose a pigeon), peckable stun |
 | RaidFairness | ServerScriptService.FlockHeist.RaidFairness | ModuleScript | Raid/match experiment: repeat-raid lock (90 s, cleared each match, revenge exception) and insurance. Raid Rating was removed |
 | ProfileStore | ServerStorage.ProfileStore | ModuleScript | Third-party saving library, see "How saving works". Do not edit |
 | FlightClient | StarterPlayer.StarterPlayerScripts.FlockHeist.FlightClient | LocalScript | Flight (with Speed and Stamina levels), input (R: peck wind-up lean and dash), the round touch buttons on touch screens, a translucent key list (icon and key, Grab only when usable) bottom right on PC, (Flap, Dive, Squawk, Peck, Grab/Drop with the hold ring and the food icon; touch only), the interact tag (rival trophy, too-heavy food, quirk state, PC key) and the reach highlight, the stamina ring, the edge pointers (tracking, raid, nest, food), swat knockback, dive FOV, wind |
@@ -39,7 +40,7 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | GuideClient | StarterPlayer.StarterPlayerScripts.FlockHeist.GuideClient | LocalScript | Match experiment: the first-minute guide (spec section 5) in a player's first match: five action-triggered steps and the dashed ring |
 | MatchClient | StarterPlayer.StarterPlayerScripts.FlockHeist.MatchClient | LocalScript | Match experiment: the results screen (top three as their own birds on a podium, crown on first, name plates, your reward lines, Next match countdown button) and the round minimap with icon blips and the tracked trophy |
 | PigeonClient | StarterPlayer.StarterPlayerScripts.FlockHeist.PigeonClient | LocalScript | Match experiment: draws every bird's recruited pigeons in a V (max 8, no count) and flies scattered ones away |
-| HypeClient | StarterPlayer.StarterPlayerScripts.FlockHeist.HypeClient | LocalScript | Match experiment: rain around the camera, event banners (yellow plate with an icon) with a fanfare, the final countdown badge with ticks, the crown ding |
+| HypeClient | StarterPlayer.StarterPlayerScripts.FlockHeist.HypeClient | LocalScript | Match experiment: rain around the camera, the final countdown badge with ticks, the crown ding |
 
 Source files live in `src/` with the same folder layout. Rojo syncs `src/` into Studio through `default.project.json`.
 
@@ -76,7 +77,7 @@ flowchart LR
   PC -- "fling trophy" --> CS
   PC -- "lock off" --> NS
   WE -- "shelter" --> HS
-  M -- "Banner, Countdown (RemoteEvents); Weather" --> HC[HypeClient]
+  M -- "Countdown (RemoteEvent); Weather" --> HC[HypeClient]
   OS -- "Order* attributes on ReplicatedStorage.FlockHeist" --> HUD
   CS -- "label, payout, step" --> CQ
   CS -- "payout multiplier" --> OS
@@ -140,12 +141,11 @@ flowchart LR
 | --- | --- | --- | --- |
 | RemoteEvent | Drop | Client to server | Let go of my cargo |
 | RemoteEvent | Squawk | Client to server | Distract humans near me |
-| RemoteEvent | Notify | Server to client | Short message for the screen (also sent to everyone for big steals) |
+| RemoteEvent | Notify | Server to client | A toast: (text, kind "Danger", "Reward", "Hint" or nil to guess from the words, icon name from UIStyle.Icons or FoodIcons). Also sent to everyone for big steals and match events |
 | RemoteEvent | Swatted | Server to client | You were swatted or pecked from this position: apply knockback, times an optional scale (a peck sends Config.Combat.KnockbackScale) |
 | RemoteEvent | Jolt | Server to client | Fizzing soda: add this sideways push to the bird |
 | RemoteEvent | Peck | Client to server | Match experiment: peck (R, gamepad R1 or the Peck button). The server checks cooldown and dizziness, times the wind-up and dash, and judges the hit |
 | RemoteEvent | Feed | Server to every client | Match experiment: one line for the event feed (raids, peck snatches, rare banks, crown changes, rolls and shutdowns) |
-| RemoteEvent | Banner | Server to every client | Match experiment: a big centre-screen banner for a match event (text, optional icon name from UIStyle.Icons or FoodIcons); HypeClient plays the fanfare |
 | RemoteEvent | Countdown | Server to every client | Match experiment: the final countdown runs until this server time |
 | Folder attribute | Weather | Server sets | Match experiment: "Rain" during the Rainstorm, otherwise unset |
 | Part attribute | LockedUntil, JoinShieldUntil, RaidShieldUntil (nests) | Server sets | Server times the nest's lock and shields end (nil when over), for the interact tag's lock time and LabelClient's lock icon |
@@ -230,15 +230,19 @@ Design: [[Match Mode Design]]. MatchService runs a loop: match of `Config.Match.
 
 ## How the match arc works (experiment/match branch)
 
-Design: [[Match Mode Design]] section 4. All numbers in `Config.Timeline`.
+Design: [[Match Mode Design]] section 4. The schedule is `Config.Timeline.Schedule` (time to event name); every event number is in the rest of `Config.Timeline` (Hawk, BreadLady, Rainstorm, PestControl, GoldenHour).
 
-- **Schedule:** MatchService calls MatchTimeline.start (OnMatchStart) and MatchTimeline.stop (OnMatchEnd). start() schedules each event with task.delay at its time from the match start; stop() bumps a run id so a waiting event does nothing, then ends whatever is running (WorldEvents.stop, PestControl.stop, Golden Hour). Each event logs one "[FlockHeist] Timeline:" line.
-- **2:00 rare:** RareService no longer has its own timer; spawnNow is called at `RareAt`, then every `GoldenHour.RareEverySeconds` during Golden Hour. Nothing spawns rares in between.
-- **4:00 world event:** WorldEvents.start picks Bread Lady or Rainstorm (`ForceWorldEvent` forces one for tests). Bread Lady: an anchored NPC walks Greybox's `BreadLadyPath` over `Seconds`, dropping one-off Bread loot (Config.Loot "Bread"; `GoldenChance` Golden) via CargoService.spawnOneOff. Rainstorm: `Weather = "Rain"` on the folder (HypeClient draws rain), a RainGloom ColorCorrection in Lighting, and HumanService.setRaining: every human enters the Shelter state, runs to the nearest of Greybox's three shelters and ignores theft, squawks and robberies until the rain stops, then walks back.
-- **6:00 Pest Control:** PestControl.start takes MatchService.leader() at that moment (no leader: nothing happens). A van tweens in to the foot of the nest; the exterminator stands on the nest's edge and is a CombatService target (any peck that reaches him stuns him `StunSeconds`). NestService.setLockOff(leader, reason) turns the leader's lock off. Every `FlingEverySeconds`, unless stunned, CargoService.flingTrophy moves one resting trophy in an anchored arc onto the solid surface below a random spot near the foot (raycast with RespectCanCollide), where it lies loose: anyone can grab it, and it returns to its slot after Cargo.AbandonSeconds.
-- **8:00 Golden Hour:** MatchService.setCrumbMultiplier(2): the score watcher adds the extra Crumbs itself (tracked so they are not multiplied again; see the shortcut note in MatchService). NestService.setLockOff(nil, reason) turns every lock off (LockOff attribute; the Lock button shows grey "Off"). A GoldenHour ColorCorrection and ClockTime 17.8 tween in. There is no music track, so there is no faster music.
-- **Final countdown:** at `LengthSeconds - CountdownSeconds` the Countdown remote sends the end time; HypeClient shows the number and ticks each second.
-- **Banners:** Main's announce(text, big) always feeds; big ones also fire Banner. Big: the 2:00 rare, Bread Lady, Rainstorm, Pest Control, Golden Hour. HypeClient shows the line for `BannerSeconds` with the Banner fanfare, then fades it.
+- **Schedule:** MatchService calls MatchTimeline.start (OnMatchStart) and MatchTimeline.stop (OnMatchEnd). start() builds this match's plan from the schedule plus the mid-match rares and starts a task.delay timer for each; stop() bumps the run and schedule ids so a waiting timer does nothing, then ends whatever is running (WorldEvents.stop, which also stops the hawk, PestControl.stop, Golden Hour). Each event logs one "[FlockHeist] Timeline:" line.
+- **Debug jump (Studio only):** MatchTimeline adds a TextChatCommand: `/event calm|rare|world|hawk|bread|rain|pest|golden|countdown` in chat. A future event: the match clock moves forward to it (MatchTimeline's start time and MatchService.skipClock, which also moves `MatchEndsAt`), the events before it are skipped (CalmOver still runs), and the timers restart. An event that already ran runs again now. hawk, bread and rain force that world event.
+- **Rares:** the Rare event (2:00) and the mid-match rares call RareService.spawnNow, which toasts "RARE SPAWN! ..." to everyone as a reward with a star; the minimap shows a star on it. Golden Hour spawns one every `RareEverySeconds`.
+- **4:00 world event:** WorldEvents.start picks from `WorldEventPool` (Hawk, BreadLady; `ForceWorldEvent` or the debug command picks one).
+  - Hawk (Hawk module): an anchored server part like the seagull, tagged FlockHeistMapEvent. Circle, Stalk to `StalkHeight` above the target (nearest bird, carriers `CarrierBonus` studs closer), Warn for `WarnSeconds` (a dark disc grows on the ground under the target, screech), Dive at `DiveSpeed` turning at most `DiveTurnRate` degrees/s. Every dive step sweeps a `BodyRadius` sphere (ignoring birds, loot and humans): a hit means it pulls up, so the hedge arch, tables and roofs are cover. A catch calls Main's Catch: CargoService.forceDrop with `StunSeconds` dizziness (Grip does not apply), the Swatted knockback at `KnockbackScale`, a red toast. After `Seconds` it leaves.
+  - Bread Lady: an anchored NPC walks from `BreadLadyPath[1]` to Greybox's `BreadBench` at `WalkSpeed`, drops `Pieces` one-off Bread pieces over `Seconds` within `Scatter` of the bench, then walks to `BreadLadyPath[2]` and is removed. Minimap icon: the bread.
+  - Rainstorm (out of the pool, still works): `Weather = "Rain"`, a RainGloom ColorCorrection, and HumanService.setRaining sends every human to shelter.
+- **6:00 Pest Control:** PestControl.start takes MatchService.leader() at that moment (no leader: nothing happens). An R6 rig (Players:CreateHumanoidModelFromDescription, green overalls, an orange net gun, server network owner) walks from `StartDistance` out to 20 studs outside the nest's foot (MoveTo, re-issued each second; teleports after `WalkTimeout`). NestService.setLockOff(leader) turns the leader's lock and shields off from the start. Once there he stays `Seconds`: every `ReloadSeconds`, unless stunned by a peck, he faces the nearest bird within `Range` of the nest and fires a Neon net in a lob (PestControl.launchVelocity, `NetSpeed`, `NetGravity`) at where the bird was. A net passing within `NetRadius` of any bird cages it: Main's Netted (forceDrop with `CageSeconds` dizziness, StatService.scatterPigeon, a red toast), the root anchored on the server and a see-through box with a SelectionBox around it for `CageSeconds`, then `NetGraceSeconds` of no nets. The leader gets a red toast, everyone else a hint toast.
+- **8:00 Golden Hour:** MatchService.setCrumbMultiplier(2). NestService.setLockOff(nil, reason) turns every lock and shield off (canRaid skips shields; the shield attributes are cleared). A GoldenHour ColorCorrection and ClockTime 17.8 tween in, and `MusicId` loops in SoundService until the match ends.
+- **Final countdown:** the Countdown event sends the end time; HypeClient shows the number and ticks each second.
+- **Toasts:** Main's announce(text, kind, icon) always feeds; with a kind it is also a toast for everyone (Notify with kind and icon) plus the Banner fanfare sound. Notify(text, kind, icon): HudClient uses the kind if given, else guesses it from the words. One toast at a time, top centre, danger before reward before hint. The old centre-screen banner is gone.
 - **Crown ding:** HypeClient plays Crown whenever MatchLeader changes to someone.
 - **Awards:** MatchService counts PeckHits (CombatService.OnPeckHit), BiggestBank (Weight, from OnBanked) and Raids per player; pigeons are LiftLevel - 1 at the end. Config.Match.Awards are given in order, each to the best player without an award (ties to the higher rank), each +`AwardXp`. Results carry `Award`; MatchClient adds "★ <award>" to the results list.
 
@@ -325,7 +329,7 @@ Client-side. After the first flap the Humanoid is held in the Physics state (wit
 | Seagull hits are judged on the server's lagged view of the bird | If dodging feels unfair on phones or high ping |
 | ProximityPrompts only show for loot on screen; big cargo must be looked at to grab | Fine for players; tests must aim the camera |
 | Match: the crown is an emoji BillboardGui, pigeons are two grey parts, the podium is a 2D panel | After match mode is kept |
-| HUD: toast kind (danger, reward, hint) is guessed from keywords in the text | If a toast shows the wrong colour: send the kind with Notify |
+| HUD: toast kind (danger, reward, hint) is guessed from keywords in the text, except match events, which send it | If a toast shows the wrong colour: send the kind with Notify |
 | HUD icons come from packs without a licence file (all but v3.1 Basic), by Pavel's choice | Before public launch: confirm the terms or replace those icons |
 | French fry, Hot dog and Wedding cake have no food icon (the packs have none) | When food art is made |
 

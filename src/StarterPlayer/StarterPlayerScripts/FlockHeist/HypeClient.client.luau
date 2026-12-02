@@ -3,7 +3,6 @@
 --
 --   Rain       while ReplicatedStorage.FlockHeist's Weather attribute is "Rain", streaks fall around
 --              the camera (a local part with a ParticleEmitter; nothing replicates).
---   Banner     the Banner remote: a big centre-screen line with a fanfare, for BannerSeconds, then a fade.
 --   Countdown  the Countdown remote (an end time): a big number each second with a tick.
 --   Crown      a ding whenever the crown (MatchLeader attribute) passes to someone.
 
@@ -59,7 +58,7 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
--- Banners and countdown ----------------------------------------------------
+-- Countdown ---------------------------------------------------------------
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "FlockHeistHype"
@@ -95,52 +94,12 @@ local function plate(name: string, size: UDim2, y: number, radius: UDim): (Canva
 	return group, pop
 end
 
--- Banner: a yellow plate with an icon, in the free band between the top-left buttons and the action
--- buttons (380 wide fits the Galaxy A06). Not a button, so no lip. Long lines wrap to two.
-local banner, bannerPop = plate("Banner", UDim2.fromOffset(380, 60), 0.55, UDim.new(0, UIStyle.Size.ButtonCorner))
-local bannerIcon = UIStyle.icon({ Size = UDim2.fromOffset(44, 44), Position = UDim2.new(0, 8, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = banner })
-local bannerText = UIStyle.label({ Name = "Text", TextSize = UIStyle.TextSize.Heading, Size = UDim2.new(1, -64, 1, -8), Position = UDim2.fromOffset(58, 4), Parent = banner })
-bannerText.TextScaled = true
-bannerText.TextWrapped = true
-local fit = Instance.new("UITextSizeConstraint")
-fit.MinTextSize = UIStyle.TextSize.Body
-fit.MaxTextSize = UIStyle.TextSize.Heading
-fit.Parent = bannerText
-
 -- Countdown: a small round badge with the seconds, top centre. Toasts wait while it shows (HudClient), so
 -- it takes their slot; any lower and it covers the bird on a 280-point-tall phone. Red for the last three.
 local countdown, countdownPop = plate("Countdown", UDim2.fromOffset(56, 56), 0, UDim.new(1, 0))
 countdown.AnchorPoint = Vector2.new(0.5, 0)
 countdown.Position = UDim2.new(0.5, 0, 0, UIStyle.Size.Margin)
 local countdownText = UIStyle.label({ Name = "Text", TextSize = 32, Size = UDim2.fromScale(1, 1), Parent = countdown })
-
-local bannerToken = 0
-remotes:WaitForChild("Banner").OnClientEvent:Connect(function(text: string, iconName: string?)
-	local tuning = Config.Timeline
-	bannerToken += 1
-	local token = bannerToken
-	local image = iconName and (UIStyle.Icons[iconName] or UIStyle.FoodIcons[iconName])
-	bannerIcon.Image = image or ""
-	bannerIcon.Visible = image ~= nil
-	bannerText.Size = if image then UDim2.new(1, -64, 1, -8) else UDim2.new(1, -16, 1, -8)
-	bannerText.Position = UDim2.fromOffset(if image then 58 else 8, 4)
-	bannerText.Text = text
-	banner.GroupTransparency = 0
-	banner.Visible = true
-	bannerPop.Scale = 0.6
-	TweenService:Create(bannerPop, POP, { Scale = 1 }):Play()
-	Sfx.play("Banner", SoundService)
-	task.delay(tuning.BannerSeconds, function()
-		if token ~= bannerToken then
-			return -- a newer banner took over
-		end
-		TweenService:Create(banner, TweenInfo.new(tuning.BannerFadeSeconds), { GroupTransparency = 1 }):Play()
-		task.wait(tuning.BannerFadeSeconds)
-		if token == bannerToken then
-			banner.Visible = false
-		end
-	end)
-end)
 
 remotes:WaitForChild("Countdown").OnClientEvent:Connect(function(endsAt: number)
 	local shown = nil

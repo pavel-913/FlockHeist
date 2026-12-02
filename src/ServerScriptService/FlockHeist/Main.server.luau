@@ -4,6 +4,7 @@
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
+local SoundService = game:GetService("SoundService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -39,7 +40,7 @@ local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
 
 local notifyRemote = Instance.new("RemoteEvent")
-notifyRemote.Name = "Notify" -- server -> client: short message for the HUD
+notifyRemote.Name = "Notify" -- server -> client: a toast (text, kind "Danger"|"Reward"|"Hint" or nil to guess, icon name)
 notifyRemote.Parent = remotes
 
 local dropRemote = Instance.new("RemoteEvent")
@@ -90,19 +91,15 @@ local feedRemote = Instance.new("RemoteEvent")
 feedRemote.Name = "Feed" -- server -> every client: one line for the event feed under the leaderboard
 feedRemote.Parent = remotes
 
-local bannerRemote = Instance.new("RemoteEvent")
-bannerRemote.Name = "Banner" -- server -> every client: a big centre-screen banner for a match event
-bannerRemote.Parent = remotes
-
 local countdownRemote = Instance.new("RemoteEvent")
 countdownRemote.Name = "Countdown" -- server -> every client: the final countdown runs until this server time
 countdownRemote.Parent = remotes
 
 remotes.Parent = sharedFolder
 
-local function notify(player: Player, text: string)
+local function notify(player: Player, text: string, kind: string?, icon: string?)
 	if player.Parent then
-		notifyRemote:FireClient(player, text)
+		notifyRemote:FireClient(player, text, kind, icon)
 	end
 end
 
@@ -146,20 +143,21 @@ end
 
 local layout = Greybox.build()
 
-local function notifyAll(text: string)
-	notifyRemote:FireAllClients(text)
+local function notifyAll(text: string, kind: string?, icon: string?)
+	notifyRemote:FireAllClients(text, kind, icon)
 end
 
 local function feed(text: string)
 	feedRemote:FireAllClients(text)
 end
 
--- An event line for the feed; `big` events also get a centre-screen banner with a sound. `big` may be
--- the name of a UIStyle.Icons icon for the banner.
-local function announce(text: string, big: (boolean | string)?)
+-- An event line for the feed. With a kind ("Danger", "Reward", "Hint") it is also a toast for everyone
+-- (icon: a UIStyle.Icons or food icon name) with the event fanfare.
+local function announce(text: string, kind: string?, icon: string?)
 	feed(text)
-	if big then
-		bannerRemote:FireAllClients(text, if type(big) == "string" then big else nil)
+	if kind then
+		notifyAll(text, kind, icon)
+		Sfx.play("Banner", SoundService)
 	end
 end
 
@@ -268,18 +266,31 @@ WorldEvents.init({
 	SpawnOneOff = CargoService.spawnOneOff,
 	SetRaining = HumanService.setRaining,
 	Announce = announce,
+	IsCarrying = CargoService.isCarrying,
+	Catch = function(player: Player, from: Vector3) -- the hawk caught a bird: loot drops (no Grip), it tumbles
+		local dropped = CargoService.forceDrop(player, Config.Timeline.Hawk.StunSeconds)
+		swattedRemote:FireClient(player, from, Config.Timeline.Hawk.KnockbackScale)
+		local character = player.Character
+		Sfx.play("Dizzy", character and character:FindFirstChild("HumanoidRootPart"))
+		notify(player, if dropped then "Caught by the hawk! Loot dropped" else "Caught by the hawk!", "Danger", "Warning")
+	end,
 })
 
 PestControl.init({
 	Layout = layout,
 	Leader = MatchService.leader,
 	NestOf = NestService.nestOf,
-	FlingTrophy = CargoService.flingTrophy,
 	SetLockOff = NestService.setLockOff,
 	AddTarget = CombatService.addTarget,
 	RemoveTarget = CombatService.removeTarget,
 	Announce = announce,
 	Notify = notify,
+	Netted = function(player: Player) -- like a human swat: loot drops (no Grip in a net), a pigeon scatters
+		local dropped = CargoService.forceDrop(player, Config.Timeline.PestControl.CageSeconds)
+		local scattered = StatService.scatterPigeon(player)
+		CombatService.onSwatted(player)
+		notify(player, "Netted!" .. (if dropped then " Loot dropped" else "") .. (if scattered then ", pigeon lost" else ""), "Danger", "Warning")
+	end,
 })
 
 MatchTimeline.init({
@@ -294,6 +305,8 @@ MatchTimeline.init({
 	StartCountdown = function(seconds: number)
 		countdownRemote:FireAllClients(Workspace:GetServerTimeNow() + seconds)
 	end,
+	SkipClock = MatchService.skipClock,
+	Notify = notify,
 	StopAll = function()
 		WorldEvents.stop()
 		PestControl.stop()

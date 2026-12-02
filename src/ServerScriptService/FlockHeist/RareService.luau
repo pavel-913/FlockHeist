@@ -17,7 +17,7 @@ local api = {
 	SpawnRare = function(_entry, _rarity: string): Vector3?
 		return nil
 	end,
-	NotifyAll = function(_text: string) end,
+	NotifyAll = function(_text: string, _kind: string?, _icon: string?) end,
 }
 
 local function rollRarity(): string
@@ -41,7 +41,7 @@ function RareService.spawnNow()
 		return nil
 	end
 	local name = string.upper(Config.getLoot(entry.Id).Name)
-	api.NotifyAll(string.format("%s %s at %s!", Config.Rare.Kinds[rarity].Label, string.lower(name), entry.Place))
+	api.NotifyAll(string.format("RARE SPAWN! %s %s at %s!", Config.Rare.Kinds[rarity].Label, string.lower(name), entry.Place), "Reward", "Star")
 	return position
 end
 

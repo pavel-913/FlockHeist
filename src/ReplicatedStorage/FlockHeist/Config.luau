@@ -558,25 +558,49 @@ Config.Combat = {
 
 -- The match arc (match experiment): events at fixed match times, run by MatchTimeline.
 -- Times are seconds from the match start. Nothing runs in the intermission.
+-- In a Studio playtest, type "/event <name>" in chat to jump the match clock to an event (MatchTimeline).
 Config.Timeline = {
-	RareAt = 120, -- the first announced rare spawn
-	WorldEventAt = 240, -- Bread Lady or Rainstorm, picked at random
-	PestControlAt = 360, -- targets the leader's nest
-	GoldenHourAt = 480, -- until the end of the match
-	CountdownSeconds = 10, -- the final countdown starts this long before the end (9:50)
-	CalmSeconds = 30, -- Order Up and the seagull start this long into the match, so the opening is calm
-	MidRareMinSeconds = 75, -- between the 2:00 rare and Golden Hour, a rare every 75 to 105 s (random)
+	-- The schedule: retune a time here and nothing else. Event names are MatchTimeline's.
+	Schedule = {
+		{ At = 30, Event = "CalmOver" }, -- Order Up and the seagull start, so the opening is calm
+		{ At = 120, Event = "Rare" }, -- the first announced rare spawn (Golden or Rainbow)
+		{ At = 240, Event = "WorldEvent" }, -- one of WorldEventPool, at random
+		{ At = 360, Event = "PestControl" }, -- the exterminator visits the leader's nest
+		{ At = 480, Event = "GoldenHour" }, -- until the end of the match
+		{ At = 590, Event = "Countdown" }, -- the final countdown, to the end of the match
+	},
+	WorldEventPool = { "Hawk", "BreadLady" }, -- "Rainstorm" also exists; add it here to put it back in the draw
+	ForceWorldEvent = nil, -- testing aid: one world event name always; nil picks from the pool. Keep nil
+	MidRareMinSeconds = 75, -- between the first rare and Golden Hour, a rare every 75 to 105 s (random)
 	MidRareMaxSeconds = 105,
 	MidRareEventGap = 30, -- never within this long of the start of the world event or Pest Control
-	ForceWorldEvent = nil, -- testing aid: "BreadLady" or "Rainstorm" always; nil picks one at random. Keep nil
-	BannerSeconds = 2.5, -- big centre-screen banner for each event, then it fades
-	BannerFadeSeconds = 0.5,
 
+	-- Every event's numbers live below: the one tuning table for the arc.
+	Hawk = {
+		Seconds = 60, -- how long it hunts, then it flies off
+		CircleHeight = 80, -- circles this high over the park between strikes
+		CircleRadius = 90,
+		CruiseSpeed = 45, -- studs/s circling and stalking
+		CruiseTurnRate = 120, -- degrees/s it can turn while cruising
+		StalkHeight = 40, -- hovers this far above the target during the warning
+		WarnSeconds = 1.5, -- shadow on the target plus a screech, then it dives
+		DiveSpeed = 120, -- studs/s: big and fast in a dive
+		DiveTurnRate = 35, -- degrees/s in a dive: slow to turn, so a sharp turn dodges it
+		DiveMaxSeconds = 2.5, -- a dive that has not hit by then pulls up
+		HitRadius = 6, -- a dive passing this close catches the bird
+		BodyRadius = 4, -- too big for gaps narrower than this (hedge arch, under a table): the dive pulls up
+		CooldownSeconds = 5, -- climbs back up this long before the next strike
+		CarrierBonus = 150, -- a bird carrying cargo counts this many studs closer: it prefers them
+		StunSeconds = 1.5, -- a caught bird drops its cargo and tumbles this long
+		KnockbackScale = 0.8, -- the tumble's push, as a share of a human swat's
+		ShadowSize = 10, -- the warning shadow's width on the ground (studs)
+	},
 	BreadLady = {
-		Pieces = 15, -- bread pieces she scatters
-		Seconds = 30, -- over this long, walking across the park (path in Greybox)
-		GoldenChance = 0.2, -- 1 in 5 pieces is Golden
-		Scatter = 5, -- pieces land up to this far from her (studs)
+		Seconds = 60, -- she scatters bread at the bench this long, then walks off
+		Pieces = 40, -- bread pieces over that time: lots of small free food in one spot
+		GoldenChance = 0.1, -- 1 in 10 pieces is Golden
+		Scatter = 10, -- pieces land up to this far from her (studs)
+		WalkSpeed = 10, -- studs/s to and from the bench
 	},
 	Rainstorm = {
 		Seconds = 45, -- every human shelters this long; their food is unguarded
@@ -588,16 +612,23 @@ Config.Timeline = {
 		TintColor = Color3.fromRGB(255, 214, 150), -- golden colour correction over everything
 		Saturation = 0.15, -- a little richer colour
 		TweenSeconds = 3, -- how long the light takes to change
+		MusicId = "rbxassetid://9038575693", -- looped during Golden Hour ("Everybody Move (b 60)" by APMOfficial); "" plays none
+		MusicVolume = 0.4,
 	},
 	PestControl = {
-		Seconds = 45, -- how long the exterminator works on the leader's nest
-		FlingEverySeconds = 8, -- one of the leader's trophies thrown to the ground this often
-		FlingDistance = 14, -- it lands up to this far from the foot of the nest (studs)
-		FlingFlightSeconds = 1.4,
-		FlingArcHeight = 12, -- studs the arc rises above a straight line
-		StunSeconds = 4, -- a peck stuns him this long: no flings
-		VanDriveSeconds = 4, -- the van drives in from the park edge
-		VanFrom = 70, -- studs out from the nest, toward the park edge, where the van starts
+		Seconds = 60, -- he stays this long once he reaches the leader's nest
+		WalkSpeed = 16, -- studs/s across the park to the nest
+		WalkTimeout = 25, -- if he has not arrived by then he steps to the nest
+		StartDistance = 90, -- he walks in from this far out (studs), on the side away from the park centre
+		Range = 60, -- he nets birds within this many studs of the leader's nest
+		ReloadSeconds = 2.5, -- one net this often
+		NetSpeed = 35, -- studs/s along the aim: slow, so it can be dodged
+		NetGravity = 30, -- studs/s2 pull on a net in flight, for the arc
+		NetRadius = 3.5, -- a net passing this close to a bird catches it
+		NetMaxSeconds = 4, -- a net that hits nothing falls away after this long
+		CageSeconds = 3, -- a netted bird sits in a cage this long; it also drops its cargo and loses a pigeon
+		NetGraceSeconds = 3, -- after the cage opens, nets ignore that bird this long so it can get away
+		StunSeconds = 4, -- a peck stuns him this long: no nets
 	},
 }
 

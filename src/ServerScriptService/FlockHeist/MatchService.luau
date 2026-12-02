@@ -320,6 +320,13 @@ function MatchService.endNow()
 	forceEnd = true
 end
 
+-- Debug jump (MatchTimeline): the match ends `seconds` sooner, on the server and on every timer.
+local matchEndsAt = 0
+function MatchService.skipClock(seconds: number)
+	matchEndsAt -= seconds
+	sharedFolder:SetAttribute("MatchEndsAt", (sharedFolder:GetAttribute("MatchEndsAt") or 0) - seconds)
+end
+
 function MatchService.init(options)
 	for key in api do
 		api[key] = options[key] or api[key]
@@ -336,8 +343,8 @@ function MatchService.init(options)
 	task.spawn(function()
 		while true do
 			startMatch()
-			local endsAt = os.clock() + Config.Match.LengthSeconds
-			while os.clock() < endsAt and not forceEnd do
+			matchEndsAt = os.clock() + Config.Match.LengthSeconds
+			while os.clock() < matchEndsAt and not forceEnd do
 				updateLeader()
 				task.wait(Config.Match.LeaderTickSeconds)
 			end

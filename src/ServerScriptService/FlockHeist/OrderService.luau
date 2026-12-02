@@ -36,7 +36,7 @@ function OrderService.claim(lootId: string, carriers: { Player }): number
 	return Config.Order.Multiplier
 end
 
--- Orders run only during a match, from Config.Timeline.CalmSeconds in (MatchTimeline sets CalmOver).
+-- Orders run only during a match, from the CalmOver time in Config.Timeline.Schedule (MatchTimeline sets CalmOver).
 local function matchRunning(): boolean
 	return sharedFolder:GetAttribute("MatchState") == "Running" and sharedFolder:GetAttribute("CalmOver") == true
 end

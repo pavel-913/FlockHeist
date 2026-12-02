@@ -211,6 +211,19 @@ function Greybox.build()
 	shelter("Bus shelter", 110, 60) -- by the hot dog cart
 	shelter("Gazebo", 40, 130) -- by the bandstand
 
+	-- Park bench (Bread Lady event): she stands in front of it and scatters bread.
+	local benchBase = Vector3.new(70, GROUND_Y, -60)
+	onMap(block("Bench", Vector3.new(10, 2, 3), benchBase, wood, map))
+	block("BenchBack", Vector3.new(10, 3, 0.6), benchBase + Vector3.new(0, 2, 1.2), wood, map)
+	local breadBench = benchBase + Vector3.new(0, 0, -5)
+
+	-- Hedge arch (Hawk event): a bird fits through the 6-stud gap, the hawk does not.
+	local hedge = Color3.fromRGB(60, 120, 60)
+	local archBase = Vector3.new(-70, GROUND_Y, -40)
+	block("HedgeLeft", Vector3.new(4, 10, 4), archBase + Vector3.new(-5, 0, 0), hedge, map)
+	block("HedgeRight", Vector3.new(4, 10, 4), archBase + Vector3.new(5, 0, 0), hedge, map)
+	onMap(block("HedgeTop", Vector3.new(14, 3, 4), archBase + Vector3.new(0, 10, 0), hedge, map))
+
 	local humanPosts = {
 		{ Id = "Vendor", Name = "Vendor", Position = cartBase + Vector3.new(0, 0, 9), Color = Color3.fromRGB(90, 130, 220) },
 		{ Id = "Chef", Name = "Chef", Position = Vector3.new(-74, GROUND_Y, 49), Color = Color3.fromRGB(245, 245, 245) },
@@ -252,7 +265,8 @@ function Greybox.build()
 		LootSpawns = lootSpawns,
 		HumanPosts = humanPosts,
 		Shelters = shelters, -- ground points under each rain shelter
-		BreadLadyPath = { Vector3.new(-200, GROUND_Y, -10), Vector3.new(200, GROUND_Y, 10) }, -- she walks in, scattering bread, and out
+		BreadLadyPath = { Vector3.new(200, GROUND_Y, -40), Vector3.new(200, GROUND_Y, -90) }, -- she walks in from here to the bench, then out to here
+		BreadBench = breadBench, -- where she scatters bread
 		GroundY = GROUND_Y,
 	}
 end

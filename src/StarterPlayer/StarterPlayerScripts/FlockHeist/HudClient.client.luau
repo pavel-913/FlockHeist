@@ -673,12 +673,11 @@ local showToken = 0
 
 local showNext -- defined below
 
--- A banner or the final countdown (HypeClient) is the same top-centre message slot, so toasts wait for it.
+-- The final countdown (HypeClient) is the same top-centre message slot, so toasts wait for it.
 local function bannerUp(): boolean
 	local hype = player.PlayerGui:FindFirstChild("FlockHeistHype")
-	local banner = hype and hype:FindFirstChild("Banner")
 	local countdown = hype and hype:FindFirstChild("Countdown")
-	return (banner ~= nil and banner.Visible) or (countdown ~= nil and countdown.Visible)
+	return countdown ~= nil and countdown.Visible
 end
 
 -- Icon left of the text, the pair centred in the slot.
@@ -756,8 +755,9 @@ local function push(item)
 	end
 end
 
--- One line only: a server message's second line (an old hint detail) is dropped.
-remotes:WaitForChild("Notify").OnClientEvent:Connect(function(message: string)
+-- One line only: a server message's second line (an old hint detail) is dropped. Match events send their kind
+-- ("Danger", "Reward", "Hint") and an icon name; other messages have their kind guessed from the words.
+remotes:WaitForChild("Notify").OnClientEvent:Connect(function(message: string, kind: string?, iconName: string?)
 	local headline = string.match(message, "^(.-)\n") or message
 	for start, times in LIMITED_HINTS do
 		if string.find(string.lower(headline), start, 1, true) == 1 then
@@ -767,7 +767,8 @@ remotes:WaitForChild("Notify").OnClientEvent:Connect(function(message: string)
 			end
 		end
 	end
-	push({ Kind = kindOf(headline), Headline = headline })
+	local icon = iconName and (UIStyle.Icons[iconName] or UIStyle.FoodIcons[iconName])
+	push({ Kind = if kind and PRIORITY[kind] then kind else kindOf(headline), Headline = headline, Icon = icon })
 end)
 
 -- Spec 4.5: one of your trophies was lifted off your nest. A red toast; tapping it starts tracking
@@ -1006,13 +1007,8 @@ local function update()
 		orderRow.Visible = false
 	end
 
-	-- The feed is the least urgent thing: it steps aside while a toast, a pointer or a banner shows.
+	-- The feed is the least urgent thing: it steps aside while a toast, a pointer or the countdown shows.
 	feed.Visible = not toastFrame.Visible and not top5.Visible and gui:GetAttribute("PointerShown") ~= true and not bannerUp()
 end
 
 RunService.RenderStepped:Connect(update)
--- A banner arrives through HypeClient's event: lay out at once, so a toast never shares a frame with it.
-task.spawn(function()
-	local banner = player.PlayerGui:WaitForChild("FlockHeistHype"):WaitForChild("Banner")
-	banner:GetPropertyChangedSignal("Visible"):Connect(update)
-end)
