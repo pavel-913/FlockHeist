@@ -91,6 +91,10 @@ local feedRemote = Instance.new("RemoteEvent")
 feedRemote.Name = "Feed" -- server -> every client: one line for the event feed under the leaderboard
 feedRemote.Parent = remotes
 
+local upgradesPanelRemote = Instance.new("RemoteEvent")
+upgradesPanelRemote.Name = "UpgradesPanel" -- client -> server: my Upgrades panel opened (true) or closed (false); match report only
+upgradesPanelRemote.Parent = remotes
+
 local countdownRemote = Instance.new("RemoteEvent")
 countdownRemote.Name = "Countdown" -- server -> every client: the final countdown runs until this server time
 countdownRemote.Parent = remotes
@@ -179,7 +183,7 @@ CargoService.init({
 		if rarity and carriers[1] then
 			feed(string.format("%s banked a %s %s!", carriers[1].DisplayName, Config.Rare.Kinds[rarity].Label, def.Name))
 		end
-		MatchService.onBanked(carriers, def.Weight)
+		MatchService.onBanked(carriers, def.Weight, value)
 		CombatService.onBanked(carriers, value) -- after the payout, so a roll started now pays from the next bank
 	end,
 	OnRobbed = function(guardId: string, player: Player)
@@ -188,7 +192,9 @@ CargoService.init({
 	OnRecovered = function(cargo)
 		SeagullService.onRecovered(cargo)
 	end,
-	PayoutMultiplier = OrderService.claim,
+	PayoutMultiplier = function(lootId: string, carriers: { Player }): number
+		return OrderService.claim(lootId, carriers) * MatchService.bankMultiplier() -- Order Up x3, Golden Hour x2
+	end,
 	GripHolds = StatService.gripHolds,
 	CanTakeTrophy = RaidFairness.check,
 	OnTrophyTaken = function(owner: Player, part: BasePart, thief: Player, itemName: string)
@@ -202,6 +208,8 @@ CargoService.init({
 NestService.init({
 	Layout = layout,
 	Notify = notify,
+	BankMultiplier = MatchService.bankMultiplier, -- Golden Hour doubles the revenge bonus
+	OnIncome = MatchService.onIncome, -- match report
 	TrophyIncome = CargoService.trophyIncome,
 	RemoveTrophies = CargoService.removeTrophies,
 	MoveTrophies = CargoService.moveNestTrophies,
@@ -210,8 +218,9 @@ NestService.init({
 		revengeMarkRemote:FireClient(victim, raider, seconds)
 	end,
 	OnRaided = function(victim: Player, thieves: { Player }, value: number): number
-		MatchService.onRaided(thieves)
-		CombatService.onRaided(victim, thieves, value) -- leader bounty, before the crown can move
+		MatchService.onRaided(victim, thieves)
+		-- Leader bounty, before the crown can move. Golden Hour doubles it (Crumbs for banking a stolen trophy).
+		CombatService.onRaided(victim, thieves, value * MatchService.bankMultiplier())
 		feed(string.format("%s raided %s's nest!", thieves[1].DisplayName, victim.DisplayName))
 		return RaidFairness.onRaided(victim, thieves, value)
 	end,
@@ -343,6 +352,10 @@ MatchService.init({
 
 buyStatRemote.OnServerEvent:Connect(function(player, stat)
 	StatService.buy(player, stat)
+end)
+
+upgradesPanelRemote.OnServerEvent:Connect(function(player, open)
+	MatchService.setUpgradesOpen(player, open)
 end)
 
 SeagullService.init({

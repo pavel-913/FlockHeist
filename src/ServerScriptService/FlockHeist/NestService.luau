@@ -53,6 +53,10 @@ local api = {
 	OnRaided = function(_victim: Player, _thieves: { Player }, _value: number): number
 		return 0 -- RaidFairness: repeat-raid timers and insurance; returns the insurance paid
 	end,
+	BankMultiplier = function(): number
+		return 1 -- Golden Hour x2 on the revenge bonus
+	end,
+	OnIncome = function(_player: Player, _amount: number) end, -- trophy income paid (match report)
 }
 
 -- Is `avenger` still allowed revenge on `raider`?
@@ -419,7 +423,7 @@ function NestService.onRaided(nest, thieves: { Player }, value: number)
 	for _, thief in thieves do
 		if victim and thief ~= victim then
 			if hasRevenge(thief, victim, now) then
-				local bonus = math.floor(value * tuning.BonusMultiplier)
+				local bonus = math.floor(value * tuning.BonusMultiplier * api.BankMultiplier())
 				addCrumbs(thief, bonus)
 				api.Notify(thief, string.format("Revenge! +%d", bonus))
 			end
@@ -481,6 +485,7 @@ function NestService.init(options)
 				if whole > 0 then
 					nest.IncomeCarry -= whole
 					addCrumbs(owner, whole)
+					api.OnIncome(owner, whole)
 				end
 			end
 			updateNest(nest, now)

@@ -606,7 +606,7 @@ Config.Timeline = {
 		Seconds = 45, -- every human shelters this long; their food is unguarded
 	},
 	GoldenHour = {
-		CrumbMultiplier = 2, -- every Crumb earned x2
+		CrumbMultiplier = 2, -- Crumbs from banking x2 (fresh loot, and the raid bonuses for banking a stolen trophy); trophy income is not
 		RareEverySeconds = 30, -- a rare spawn this often until the end
 		ClockTime = 17.8, -- the sun drops to a warm late afternoon
 		TintColor = Color3.fromRGB(255, 214, 150), -- golden colour correction over everything

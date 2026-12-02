@@ -11,7 +11,7 @@
 --   Top centre   one toast at a time, one line of outlined text, danger > reward > hint. Danger is red
 --                with an icon and stays while a human is still chasing you. The red "<item> stolen! Tap to
 --                track" toast can be tapped (spec 4.5). The guide's hint shows when the slot is free.
---   Top right    the minimap (MatchClient), the timer under it, Order Up (food icon and "x3") under that.
+--   Top right    the minimap (MatchClient), the timer under it, Order Up (food icon, "x3", seconds left) under that.
 --
 -- The Upgrades panel is a menu: it keeps the chunky look and lives in its own ScreenGui, FlockHeistMenu.
 
@@ -486,6 +486,7 @@ local function setUpgradesOpen(open: boolean)
 		return
 	end
 	panelOpen = open
+	remotes.UpgradesPanel:FireServer(open) -- the server times it for the match report
 	slideToken += 1
 	local token = slideToken
 	sizePanel()
@@ -994,14 +995,14 @@ local function update()
 		display({ Kind = "Hint", Headline = guideText, Icon = UIStyle.Icons.Bird, Sticky = true })
 	end
 
-	-- Order Up: the food's icon and "x3" (the name only for food without an icon).
+	-- Order Up: the food's icon, "x3" and the seconds left (the name only for food without an icon).
 	local orderName = sharedFolder:GetAttribute("OrderLoot")
 	local endsAt = sharedFolder:GetAttribute("OrderEndsAt")
 	if orderName and endsAt and now < endsAt then
 		local foodIcon, glyph = UIStyle.foodIcon(orderName)
 		orderIcon.Image = foodIcon or ""
 		orderIcon.Visible = foodIcon ~= nil
-		orderLabel.Text = (glyph or "") .. "x" .. Config.Order.Multiplier
+		orderLabel.Text = string.format("%sx%d %ds", glyph or "", Config.Order.Multiplier, math.ceil(endsAt - now))
 		orderRow.Visible = not toastFrame.Visible and not bannerUp()
 	else
 		orderRow.Visible = false

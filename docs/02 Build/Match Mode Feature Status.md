@@ -36,7 +36,7 @@ Every feature built on branch `experiment/match` (and what it kept from `experim
 - World event Hawk (shadow and screech warning, slow-turning dive, catch tumbles and stuns, hedge arch is cover): **tested** (scripted, 2 December). Not seen: a catch while carrying loot, a real player dodging the dive
 - World event Rainstorm (humans shelter and ignore theft): **tested** (18). Out of the random pool since 2 December; `/event rain` still runs it
 - Pest Control at the leader's nest (R6 exterminator walks in, lock and shields off, dodgeable nets, the leader first when in range, 3 s cage): **tested** (scripted, 2 December). Not seen: the leader picked over a nearer bird (needs two players), pigeon loss (the test bird had none), loot drop, pecking him
-- Golden Hour (Crumbs x2, every lock and post-raid shield off, late-join shield kept, rare every 30 s, golden light, own music): **tested** (scripted, 2 December)
+- Golden Hour (Crumbs x2 from banking only, every lock and post-raid shield off, late-join shield kept, rare every 30 s, golden light, own music): **tested** (scripted, 2 December)
 - Event toasts (top centre, danger, reward, hint) with fanfare, 10 s countdown with ticks, crown ding: **tested** (scripted, 2 December). The centre banner was removed
 - Studio debug jump `/event <name>`: **tested** (2 December)
 - Countdown on a phone: **not tested**

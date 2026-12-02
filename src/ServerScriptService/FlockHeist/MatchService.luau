@@ -10,7 +10,9 @@
 --   End       ranking, XP by placement and actions (saved by DataService), results sent to every client.
 --             Awards (Config.Match.Awards): at most one per player, +AwardXp each.
 --   Late join a player who first joins mid-match gets CatchUpShare of the median score in Crumbs (once per match). Their nest
---             already has the join shield (Config.Raid.JoinProtectSeconds).
+--             already has the join shield (Config.Raid.JoinProtectSeconds). Tracked by UserId: leaving and
+--             rejoining the same match gives nothing extra.
+--   Report    at the end, one "[FlockHeist] Report" line per player in the server output (printReport).
 --
 -- Match state for clients lives as attributes on ReplicatedStorage.FlockHeist:
 --   MatchState ("Running" or "Intermission"), MatchEndsAt and NextMatchAt (server time), MatchLeader (UserId).
@@ -25,9 +27,9 @@ local Config = require(sharedFolder:WaitForChild("Config"))
 local MatchService = {}
 
 local running = false
-local crumbMultiplier = 1 -- Golden Hour: every Crumb earned is multiplied by this
+local crumbMultiplier = 1 -- Golden Hour: Crumbs earned by banking are multiplied by this (income is not)
 local leader: Player? = nil
-local actions: { [Player]: { Banks: number, Raids: number, PeckHits: number, BiggestBank: number } } = {}
+local actions = {} -- [player] = this match's counts, see actionsOf
 local joinedThisMatch: { [number]: boolean } = {} -- UserIds that already had their chance at catch-up Crumbs
 
 local api = {
@@ -58,7 +60,21 @@ local function scoreOf(player: Player): number
 end
 
 local function actionsOf(player: Player)
-	actions[player] = actions[player] or { Banks = 0, Raids = 0, PeckHits = 0, BiggestBank = 0 }
+	actions[player] = actions[player]
+		or {
+			Banks = 0,
+			Raids = 0, -- raids made
+			PeckHits = 0,
+			BiggestBank = 0,
+			-- Match report only:
+			Active = 0, -- Crumbs from banking fresh loot
+			Passive = 0, -- Crumbs from trophy income
+			Raided = 0, -- times their nest was raided
+			PigeonsGained = 0,
+			PigeonsLost = 0,
+			UpgradesSeconds = 0, -- time with the Upgrades panel open
+			UpgradesOpenAt = nil, -- os.clock() when it opened, while open
+		}
 	return actions[player]
 end
 
@@ -153,6 +169,24 @@ local function startMatch()
 	api.NotifyAll("New match! Most Crumbs wins")
 end
 
+-- One line per player in the server output (F9 on a live server), for playtests.
+-- Active share = banking / (banking + income). Other Crumbs (pecks, raid bonuses, insurance, catch-up) are
+-- in the score but in neither.
+local function printReport()
+	local now = os.clock()
+	for rank, player in ranking() do
+		local done = actionsOf(player)
+		local upgrades = done.UpgradesSeconds + (if done.UpgradesOpenAt then now - done.UpgradesOpenAt else 0)
+		local earned = done.Active + done.Passive
+		print(string.format(
+			"[FlockHeist] Report #%d %s (%d): score %d, banking %d, income %d, active %d%%, pigeons +%d -%d, raids %d, raided %d, upgrades open %ds",
+			rank, player.Name, player.UserId, scoreOf(player), done.Active, done.Passive,
+			if earned > 0 then math.round(done.Active / earned * 100) else 0,
+			done.PigeonsGained, done.PigeonsLost, done.Raids, done.Raided, math.round(upgrades)
+		))
+	end
+end
+
 -- Config.Match.Awards in order: each goes to the best player without an award yet (ties: higher rank).
 local function assignAwards(ranked: { Player }): { [Player]: string }
 	local given = {}
@@ -176,6 +210,7 @@ end
 local function endMatch()
 	running = false
 	api.OnMatchEnd()
+	printReport()
 	local xp = Config.Match.Xp
 	local results = {}
 	local ranked = ranking()
@@ -234,22 +269,28 @@ local function onPlayerAdded(player: Player)
 	score.Parent = stats
 
 	local last = crumbs.Value
-	local bonusOwed = 0 -- Crumbs this handler added itself (Golden Hour), so they are not multiplied again
 	crumbs.Changed:Connect(function(value)
 		local gain = value - last
 		last = value
-		if not running or gain <= 0 then
-			return
+		if running and gain > 0 then
+			score.Value += gain
 		end
-		score.Value += gain
-		local own = math.min(gain, bonusOwed)
-		bonusOwed -= own
-		-- shortcut: a real gain that lands while a bonus change is still queued is taken for the bonus and
-		-- not doubled. Rare (needs two gains in one frame); double at each payout instead if it matters.
-		local extra = math.floor((gain - own) * (crumbMultiplier - 1))
-		if extra > 0 then
-			bonusOwed += extra
-			crumbs.Value += extra
+	end)
+
+	-- Match report: pigeons are Lift levels above 1 (StatService's LiftLevel). The reset to 1 between
+	-- matches happens while no match runs, so it is not counted.
+	local lastLift = player:GetAttribute("LiftLevel") or 1
+	player:GetAttributeChangedSignal("LiftLevel"):Connect(function()
+		local level = player:GetAttribute("LiftLevel") or 1
+		local change = level - lastLift
+		lastLift = level
+		if running and change ~= 0 then
+			local done = actionsOf(player)
+			if change > 0 then
+				done.PigeonsGained += change
+			else
+				done.PigeonsLost -= change
+			end
 		end
 	end)
 
@@ -273,12 +314,14 @@ end
 
 -- Public API ---------------------------------------------------------------
 
--- Fresh loot of this Weight banked: one bank action for each carrier, and their heaviest bank so far.
-function MatchService.onBanked(carriers: { Player }, weight: number)
+-- Fresh loot of this Weight banked for `value` Crumbs each: one bank action for each carrier, their heaviest
+-- bank so far, and the Crumbs for the report.
+function MatchService.onBanked(carriers: { Player }, weight: number, value: number)
 	if running then
 		for _, player in carriers do
 			local done = actionsOf(player)
 			done.Banks += 1
+			done.Active += value
 			done.BiggestBank = math.max(done.BiggestBank, weight)
 		end
 	end
@@ -291,9 +334,10 @@ function MatchService.onPeckHit(pecker: Player)
 	end
 end
 
--- A trophy was raided into someone's nest: one raid action for each thief.
-function MatchService.onRaided(thieves: { Player })
+-- A trophy was raided into someone's nest: one raid action for each thief, one "raided" for the victim.
+function MatchService.onRaided(victim: Player, thieves: { Player })
 	if running then
+		actionsOf(victim).Raided += 1
 		for _, player in thieves do
 			actionsOf(player).Raids += 1
 		end
@@ -304,9 +348,35 @@ function MatchService.isRunning(): boolean
 	return running
 end
 
--- Golden Hour: every Crumb earned from now on is multiplied (1 = normal). Spending is not affected.
+-- Golden Hour: Crumbs earned by banking (fresh loot, and the bonuses for banking a stolen trophy) are
+-- multiplied from now on (1 = normal). Trophy income and spending are not affected.
 function MatchService.setCrumbMultiplier(multiplier: number)
 	crumbMultiplier = multiplier
+end
+
+function MatchService.bankMultiplier(): number
+	return crumbMultiplier
+end
+
+-- Trophy income paid to `player` (match report).
+function MatchService.onIncome(player: Player, amount: number)
+	if running then
+		actionsOf(player).Passive += amount
+	end
+end
+
+-- The client opened or closed its Upgrades panel (match report). `open` comes from the client: checked.
+function MatchService.setUpgradesOpen(player: Player, open: any)
+	if not running or type(open) ~= "boolean" then
+		return
+	end
+	local done = actionsOf(player)
+	if open and not done.UpgradesOpenAt then
+		done.UpgradesOpenAt = os.clock()
+	elseif not open and done.UpgradesOpenAt then
+		done.UpgradesSeconds += os.clock() - done.UpgradesOpenAt
+		done.UpgradesOpenAt = nil
+	end
 end
 
 -- The crown holder right now (nil if nobody has scored).

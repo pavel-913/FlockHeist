@@ -142,6 +142,7 @@ flowchart LR
 | RemoteEvent | Drop | Client to server | Let go of my cargo |
 | RemoteEvent | Squawk | Client to server | Distract humans near me |
 | RemoteEvent | Notify | Server to client | A toast: (text, kind "Danger", "Reward", "Hint" or nil to guess from the words, icon name from UIStyle.Icons or FoodIcons). Also sent to everyone for big steals and match events |
+| RemoteEvent | UpgradesPanel | Client to server | Match experiment: my Upgrades panel opened (true) or closed (false). MatchService times it for the match report only |
 | RemoteEvent | Swatted | Server to client | You were swatted or pecked from this position: apply knockback, times an optional scale (a peck sends Config.Combat.KnockbackScale) |
 | RemoteEvent | Jolt | Server to client | Fizzing soda: add this sideways push to the bird |
 | RemoteEvent | Peck | Client to server | Match experiment: peck (R, gamepad R1 or the Peck button). The server checks cooldown and dizziness, times the wind-up and dash, and judges the hit |
@@ -228,6 +229,12 @@ Design: [[Match Mode Design]]. MatchService runs a loop: match of `Config.Match.
 - **Minimap:** MatchClient, top right (clear of the phone thumbstick and jump button; Roblox's player list is hidden so it does not cover it), a CanvasGroup with a round corner so blips clip to the circle. Up is the camera's look direction. Blips: your nest (⌂), owned nests in `NestColors[NestIndex]`, the leader (👑), loose rares (★), and your trophies more than NestRadius from your nest (!). Things beyond `MinimapRange` are pinned to the rim.
 - **Test aid:** MatchService.endNow() ends the current match early (only from code running in the server's own scripts).
 
+## Match report (experiment/match branch)
+
+At every match end MatchService.printReport prints one line per player to the server output (F9 on a live server), ranked:
+`[FlockHeist] Report #1 Name (UserId): score 219, banking 10, income 9, active 53%, pigeons +1 -0, raids 0, raided 0, upgrades open 3s`.
+Banking = fresh-loot bank payouts (MatchService.onBanked value). Income = trophy income (NestService OnIncome). Active % = banking / (banking + income); peck bonuses, raid bonuses, insurance and catch-up count in the score only. Pigeons: LiftLevel rises and falls while the match runs. Raids made and times raided: MatchService.onRaided. Upgrades open: the UpgradesPanel remote from HudClient. A player who leaves mid-match loses their counts.
+
 ## How the match arc works (experiment/match branch)
 
 Design: [[Match Mode Design]] section 4. The schedule is `Config.Timeline.Schedule` (time to event name); every event number is in the rest of `Config.Timeline` (Hawk, BreadLady, Rainstorm, PestControl, GoldenHour).
@@ -240,7 +247,7 @@ Design: [[Match Mode Design]] section 4. The schedule is `Config.Timeline.Schedu
   - Bread Lady: an anchored NPC walks from `BreadLadyPath[1]` to Greybox's `BreadBench` at `WalkSpeed`, drops `Pieces` one-off Bread pieces over `Seconds` within `Scatter` of the bench, then walks to `BreadLadyPath[2]` and is removed. Minimap icon: the bread.
   - Rainstorm (out of the pool, still works): `Weather = "Rain"`, a RainGloom ColorCorrection, and HumanService.setRaining sends every human to shelter.
 - **6:00 Pest Control:** PestControl.start takes MatchService.leader() at that moment (no leader: nothing happens). An R6 rig (Players:CreateHumanoidModelFromDescription, green overalls, an orange net gun, server network owner) walks from `StartDistance` out to 20 studs outside the nest's foot (MoveTo, re-issued each second; teleports after `WalkTimeout`). NestService.setLockOff(leader) turns the leader's lock and shields off from the start. Once there he stays `Seconds`: every `ReloadSeconds`, unless stunned by a peck, he faces the current leader if they are within `Range` of the nest, otherwise the nearest bird within `Range`, and fires a Neon net in a lob (PestControl.launchVelocity, `NetSpeed`, `NetGravity`) at where the bird was. A net passing within `NetRadius` of any bird cages it: Main's Netted (forceDrop with `CageSeconds` dizziness, StatService.scatterPigeon, a red toast), the root anchored on the server and a see-through box with a SelectionBox around it for `CageSeconds`, then `NetGraceSeconds` of no nets. The leader gets a red toast, everyone else a hint toast.
-- **8:00 Golden Hour:** MatchService.setCrumbMultiplier(2). NestService.setLockOff(nil, reason) turns every lock and post-raid shield off; the late-join shield stays (Pest Control turns both shields off). A GoldenHour ColorCorrection and ClockTime 17.8 tween in, and `MusicId` loops in SoundService until the match ends.
+- **8:00 Golden Hour:** MatchService.setCrumbMultiplier(2): MatchService.bankMultiplier() doubles bank payouts (Main's PayoutMultiplier, times Order Up), the revenge bonus (NestService) and the leader raid bounty (Main's OnRaided); trophy income is not doubled. NestService.setLockOff(nil, reason) turns every lock and post-raid shield off; the late-join shield stays (Pest Control turns both shields off). A GoldenHour ColorCorrection and ClockTime 17.8 tween in, and `MusicId` loops in SoundService until the match ends.
 - **Final countdown:** the Countdown event sends the end time; HypeClient shows the number and ticks each second.
 - **Toasts:** Main's announce(text, kind, icon) always feeds; with a kind it is also a toast for everyone (Notify with kind and icon) plus the Banner fanfare sound. Notify(text, kind, icon): HudClient uses the kind if given, else guesses it from the words. One toast at a time, top centre, danger before reward before hint. The old centre-screen banner is gone.
 - **Crown ding:** HypeClient plays Crown whenever MatchLeader changes to someone.

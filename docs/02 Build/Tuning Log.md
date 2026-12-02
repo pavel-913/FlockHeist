@@ -9,6 +9,7 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-12-02 | Timeline.GoldenHour.CrumbMultiplier | x2 on every Crumb earned | x2 on banking only (bank payouts, revenge bonus, leader raid bounty) | Pavel: trophy income should not double. Tested: a 5-Crumb fry paid 10, income stayed 0.24/s |
 | 2026-12-02 | Timeline.PestControl.Range | nearest bird within 60 | the leader within 60 first, else the nearest bird within 60 | Pavel: Pest Control should go for the leader. Same value, new meaning |
 | 2026-12-02 | Timeline.PestControl.NetGraceSeconds | (new) | 3 | Scripted playtest: a bird let out of the cage was netted again at once, every 4 s, while it stood still |
 | 2026-12-02 | Timeline (whole table) | RareAt etc. | Schedule table, Hawk, new BreadLady and PestControl numbers, GoldenHour.MusicId | Slice 2 brief. Starting values, not yet hand-played: hawk dive 120 studs/s turning 35°/s, 1.5 s warning and stun; nets 35 studs/s every 2.5 s, 3 s cage; Bread Lady 40 pieces over 60 s |
