@@ -9,6 +9,10 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-12-02 | Flight.Scheme, FlyLook (whole table) | (new) | "Look", see Config | "Fly where you look" controls. Starting values matched to Classic: cruise 46, glide sink 9, lean 40. Not yet hand-flown |
+| 2026-12-02 | FlyLook.AimPitchOffsetDegrees | (new) | 15 | Scripted playtest: the default camera looks 15° down at the bird, so W from takeoff dived straight back to the ground. With 15 the bird holds altitude at the default camera |
+| 2026-12-02 | FlyLook.TiredRecoverShare | (new) | 0.25 | Scripted playtest: at zero stamina, descending regenerated a sliver that let the bird climb again, so it crept upward on an empty bar |
+| 2026-12-02 | FlyLook.SkimHeight, SkimSeconds, SkimMinShare, SkimPullRate | 25, -, 0.15, - | 25, 2, 0.1, 10 | Scripted playtest: a 60° dive at 95 studs/s hit the ground at 67 down. Now it levels to 17 down and touches down at a shallow angle |
 | 2026-12-01 | Raid.SignHeight, SignDistance, OwnSignCompactDistance | 8, 60, 15 | (removed) | Nest signs are gone in the quiet HUD pass; LabelClient draws a marker and a nearby tag (Config.Labels). Not a playtest tuning change |
 | 2026-12-01 | Raid.SignHeight, SignDistance, OwnSignCompactDistance | (new) | 8, 60, 15 | Nest signs above the bird, only nearby, your own one line up close. Tested on the A06 and iPhone: your label never covered the toast, your bird or the HUD in 60 camera views each |
 | 2026-12-01 | Raid.StolenBannerSeconds | (new) | 6 | The red "stolen" banner stays long enough to tap. Tested: tapping it started tracking on PC and the A06 |

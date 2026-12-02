@@ -2,10 +2,16 @@
 -- Flock Heist: flight controller, the action buttons, stamina ring, pointers and grab/drop.
 -- (Score, Upgrades, Lock, toasts and the feed are HudClient's.) Buttons from UIStyle.
 --
--- Controls (spec section 6), each also an on-screen button bottom right
+-- Two schemes, Config.Flight.Scheme (Studio: Config.FlyLook.SwapKey swaps them mid-session):
+-- Look (fly where you look)
+--   Space / Flap button   take off; in the air one flap per tap (up and forward burst)
+--   W / move stick        fly where the camera faces: look up to climb, down to dive
+--   mouse                 aims while airborne (cursor locked to centre unless a menu is open)
+-- Classic
 --   Space / Flap button   flap (hold to keep flapping). First flap takes off.
 --   Move stick / WASD     steer, relative to the camera
 --   Left Ctrl / C / Dive  dive (hold)
+-- Both
 --   E / Grab-Drop button  grab what is in reach, or drop what you carry (hold for a rival's trophy)
 --   Q / Squawk            squawk (distracts humans)
 --   R / Peck              peck
@@ -30,6 +36,8 @@ local Sfx = require(sharedFolder:WaitForChild("Sfx"))
 local UIStyle = require(sharedFolder:WaitForChild("UIStyle"))
 local remotes = sharedFolder:WaitForChild("Remotes")
 local F = Config.Flight
+local LK = Config.FlyLook
+local lookMode = F.Scheme == "Look"
 
 local player = Players.LocalPlayer
 
@@ -48,6 +56,12 @@ local bird = {
 	SpinUntil = 0, -- after a swat: tumbling, the aligner lets go until this time
 	Wind = nil :: ParticleEmitter?,
 	FovBoosted = false,
+	JumpWas = false, -- Look: Space's state last frame, so a flap needs a fresh press
+	Roll = 0, -- Look: current bank (radians)
+	Tired = false, -- Look: stamina ran out and has not recovered to FlyLook.TiredRecoverShare yet
+	CamPos = nil :: Vector3?, -- Look: the camera spring's point and speed
+	CamVel = Vector3.zero,
+	MouseLocked = false,
 }
 
 local baseFov = Workspace.CurrentCamera and Workspace.CurrentCamera.FieldOfView or 70
@@ -213,21 +227,140 @@ local function flap()
 		return
 	end
 	local now = os.clock()
-	if now - bird.LastFlap < F.FlapCooldown then
+	local cooldown = if lookMode then LK.FlapCooldown else F.FlapCooldown
+	local cost = if lookMode then LK.FlapCost else F.FlapCost
+	if now - bird.LastFlap < cooldown then
 		return
 	end
-	if isDizzy() or bird.Stamina < F.FlapCost then
+	if isDizzy() or bird.Stamina < cost or (lookMode and bird.Tired) then
 		return
 	end
 	bird.LastFlap = now
-	bird.Stamina -= F.FlapCost
+	bird.Stamina -= cost
 	Sfx.play("Flap", root)
 	if not bird.Flying then
 		startFlying()
 	end
+	if lookMode then
+		-- One burst up and forward; momentum (stepLook) carries it off.
+		local strength = LK.FlapHeavyShare + (1 - LK.FlapHeavyShare) * carrySpeed()
+		bird.Velocity += (Vector3.yAxis * LK.FlapUp + bird.Facing * LK.FlapForward) * strength
+		return
+	end
 	-- Heavy cargo makes every flap weaker, so a barely-lifted cake climbs slowly.
 	local power = F.FlapImpulse * (0.55 + 0.45 * carrySpeed())
 	bird.Velocity = Vector3.new(bird.Velocity.X, power, bird.Velocity.Z)
+end
+
+-- Land when sinking onto something solid.
+local function tryLanding(root: BasePart, vertical: number)
+	if vertical <= 0 and os.clock() - bird.LastFlap > 0.25 then
+		local hit = Workspace:Raycast(root.Position, Vector3.new(0, -F.LandCheckDistance, 0), rayParams)
+		if hit then
+			stopFlying()
+		end
+	end
+end
+
+-- Look scheme: one frame of flight (Config.FlyLook). The path eases toward where the camera aims; speed has
+-- momentum (diving gains, climbing spends); with no input the bird settles into a slow sinking glide.
+local function stepLook(dt: number, humanoid: Humanoid, root: BasePart, mover: LinearVelocity, aligner: AlignOrientation)
+	local dizzy = isDizzy()
+	local carry = carrySpeed()
+	local cruise = LK.CruiseSpeed * carry * speedBonus()
+	local camera = Workspace.CurrentCamera
+	local vel = bird.Velocity
+	local heading = if vel.Magnitude > 1 then vel.Unit else bird.Facing
+	local wish = if dizzy then Vector3.zero else humanoid.MoveDirection
+	local steering = wish.Magnitude > 0.05 and camera ~= nil
+
+	if steering then
+		-- MoveDirection is flat and camera-relative: split it into forward and sideways, then tilt forward to the camera's pitch.
+		local cameraLook = camera.CFrame.LookVector
+		local flatLook = Vector3.new(cameraLook.X, 0, cameraLook.Z)
+		flatLook = if flatLook.Magnitude > 1e-3 then flatLook.Unit else bird.Facing
+		-- The camera sits above the bird looking down at it, so aim a little above its centre line.
+		local lookPitch = math.clamp(math.asin(math.clamp(cameraLook.Y, -1, 1)) + math.rad(LK.AimPitchOffsetDegrees), -math.pi / 2, math.pi / 2)
+		local look = flatLook * math.cos(lookPitch) + Vector3.yAxis * math.sin(lookPitch)
+		local right = flatLook:Cross(Vector3.yAxis)
+		local aim = look * wish:Dot(flatLook) + right * wish:Dot(right)
+		aim = if aim.Magnitude > 1e-3 then aim.Unit else heading
+		-- Pitch limits: cargo lowers the climb, no stamina forbids it, the ground levels a dive into a skim.
+		local maxClimb = if bird.Tired then -math.rad(LK.TiredGlideDegrees) else math.rad(LK.MaxClimbDegrees) * carry
+		local minPitch = -math.rad(LK.MaxDiveDegrees)
+		-- The skim zone grows with sink speed, so a fast dive starts levelling out in time.
+		local skimRange = math.max(LK.SkimHeight, -vel.Y * LK.SkimSeconds)
+		local hit = Workspace:Raycast(root.Position, Vector3.new(0, -skimRange, 0), rayParams)
+		if hit then
+			minPitch *= math.clamp((root.Position.Y - hit.Position.Y) / skimRange, LK.SkimMinShare, 1)
+		end
+		local pitch = math.clamp(math.asin(math.clamp(aim.Y, -1, 1)), minPitch, math.max(minPitch, maxClimb))
+		local flat = Vector3.new(aim.X, 0, aim.Z)
+		flat = if flat.Magnitude > 1e-3 then flat.Unit else bird.Facing
+		aim = flat * math.cos(pitch) + Vector3.yAxis * math.sin(pitch)
+		heading = heading:Lerp(aim, 1 - math.exp(-LK.TurnRate * dt))
+		heading = if heading.Magnitude > 1e-3 then heading.Unit else aim
+		-- Near the ground the path itself pulls up to the skim limit, faster than an ordinary turn.
+		if heading.Y < math.sin(minPitch) then
+			local level = Vector3.new(heading.X, 0, heading.Z)
+			level = if level.Magnitude > 1e-3 then level.Unit else flat
+			heading = heading:Lerp(level * math.cos(minPitch) + Vector3.yAxis * math.sin(minPitch), 1 - math.exp(-LK.SkimPullRate * dt)).Unit
+		end
+
+		-- Momentum: descending adds speed, climbing spends it; the wings push back toward cruise.
+		local before = vel.Magnitude
+		local speed = before - heading.Y * LK.SlopeGravity * dt
+		speed = if speed < cruise then math.min(cruise, speed + LK.Acceleration * dt) else math.max(cruise, speed - LK.Drag * dt)
+		-- Gains stop at MaxSpeed; a bird already faster (cargo just grabbed) bleeds down instead of snapping.
+		speed = math.min(speed, math.max(LK.MaxSpeed * carry * speedBonus(), math.min(before, speed)))
+		vel = heading * speed
+		-- Climbing on wing power costs stamina; climbing on spare dive speed is free.
+		if vel.Y > 0 and speed <= cruise + 0.5 then
+			bird.Stamina = math.max(0, bird.Stamina - vel.Y * LK.ClimbDrain * dt)
+		end
+	else
+		local flat = Vector3.new(heading.X, 0, heading.Z)
+		flat = if flat.Magnitude > 1e-3 then flat.Unit else bird.Facing
+		local sink = if dizzy then F.DizzySinkSpeed else LK.GlideSinkSpeed
+		vel = vel:Lerp(flat * LK.GlideSpeed * carry - Vector3.yAxis * sink, 1 - math.exp(-LK.GlideEase * dt))
+	end
+	if not steering or vel.Y < -1 then
+		bird.Stamina = math.min(staminaMax(), bird.Stamina + LK.StaminaRegenAir * dt)
+	end
+	-- Out of stamina: no climbing until it is back to TiredRecoverShare, so the bird cannot dribble upward on scraps.
+	if bird.Stamina <= 0 then
+		bird.Tired = true
+	elseif bird.Stamina >= staminaMax() * LK.TiredRecoverShare then
+		bird.Tired = false
+	end
+
+	if os.clock() < (bird.DashUntil or 0) then
+		vel = bird.DashDir * Config.Combat.DashSpeed + Vector3.new(0, vel.Y, 0) -- the peck dash
+	end
+	if root.Position.Y > F.MaxAltitude and vel.Y > 0 then
+		vel = Vector3.new(vel.X, 0, vel.Z)
+	end
+	bird.Velocity = vel
+	mover.VectorVelocity = vel
+
+	-- Body: face the flat travel direction, bank into turns, pitch with the climb or dive.
+	local flatVel = Vector3.new(vel.X, 0, vel.Z)
+	local before = bird.Facing
+	if flatVel.Magnitude > 2 then
+		bird.Facing = flatVel.Unit
+	end
+	local turnRate = math.asin(math.clamp(before:Cross(bird.Facing).Y, -1, 1)) / math.max(dt, 1e-3) -- rad/s, + = left
+	local roll = math.clamp(turnRate * LK.BankPerTurnRate, -1, 1) * math.rad(LK.BankMaxDegrees)
+	bird.Roll += (roll - bird.Roll) * (1 - math.exp(-LK.BankEase * dt))
+	local climb = if vel.Magnitude > 1 then math.asin(math.clamp(vel.Unit.Y, -1, 1)) else 0
+	local lean = math.rad(LK.LeanDegrees) * math.clamp(flatVel.Magnitude / LK.CruiseSpeed, 0, 1)
+	if os.clock() < (bird.WindupUntil or 0) then
+		lean = -math.rad(Config.Combat.WindupLeanDegrees) -- the peck tell: lean back
+	end
+	aligner.CFrame = CFrame.lookAt(Vector3.zero, bird.Facing) * CFrame.Angles(climb * LK.BodyPitchShare - lean, 0, 0) * CFrame.Angles(0, 0, bird.Roll)
+	aligner.Enabled = os.clock() >= bird.SpinUntil -- free to tumble right after a swat
+
+	tryLanding(root, vel.Y)
 end
 
 local function step(dt: number)
@@ -238,6 +371,7 @@ local function step(dt: number)
 
 	if not bird.Flying then
 		bird.Stamina = math.min(staminaMax(), bird.Stamina + F.StaminaRegenGround * dt)
+		bird.JumpWas = humanoid.Jump
 		return
 	end
 
@@ -246,12 +380,24 @@ local function step(dt: number)
 		humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 	end
 
+	local mover, aligner = bird.Mover, bird.Aligner
+	if lookMode then
+		-- One flap per press: Humanoid.Jump stays true while Space is held, so act on its rising edge.
+		if humanoid.Jump and not bird.JumpWas then
+			flap()
+		end
+		bird.JumpWas = humanoid.Jump
+		if mover and aligner then
+			stepLook(dt, humanoid, root, mover, aligner)
+		end
+		return
+	end
+
 	-- Hold to keep flapping: JumpRequest stops repeating in Physics, but Humanoid.Jump stays true while held.
 	if humanoid.Jump or bird.FlapHeld then
 		flap()
 	end
 
-	local mover, aligner = bird.Mover, bird.Aligner
 	if not mover or not aligner then
 		return
 	end
@@ -294,13 +440,7 @@ local function step(dt: number)
 
 	bird.Stamina = math.min(staminaMax(), bird.Stamina + F.StaminaRegenGlide * dt)
 
-	-- Land when sinking onto something solid.
-	if vertical <= 0 and os.clock() - bird.LastFlap > 0.25 then
-		local hit = Workspace:Raycast(root.Position, Vector3.new(0, -F.LandCheckDistance, 0), rayParams)
-		if hit then
-			stopFlying()
-		end
-	end
+	tryLanding(root, vertical)
 end
 
 -- Character lifecycle ------------------------------------------------------
@@ -309,6 +449,7 @@ local function onCharacter(character: Model)
 	bird.Flying = false
 	bird.Velocity = Vector3.zero
 	bird.Stamina = staminaMax()
+	bird.Tired = false
 	bird.Character = character
 
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
@@ -381,7 +522,7 @@ end
 UserInputService.JumpRequest:Connect(flap)
 
 local function setDiving(on: boolean)
-	bird.Diving = on
+	bird.Diving = on and not lookMode -- Look has no dive key: diving is looking down
 end
 
 ContextActionService:BindAction("FlockDive", function(_name, inputState)
@@ -841,6 +982,8 @@ local FL, DV, SQ, PK, GR = H.Flap, H.Dive, H.Squawk, H.Peck, H.Grab
 local flapButton = actionButton("Flap", FL, M + FL / 2, M + FL / 2, "Flap")
 local diveButton = actionButton("Dive", DV, M + FL + G + DV / 2, M + DV / 2, "Dive")
 local squawkButton = actionButton("Squawk", SQ, M + FL + G + DV / 2, M + DV + G + SQ / 2, "Squawk")
+-- Look has no Dive button: Squawk takes its spot beside Flap. (applyScheme moves it.)
+local SQUAWK_SPOT = { Classic = squawkButton.Button.Position, Look = UDim2.new(1, -(M + FL + G + DV / 2), 1, -(M + DV / 2)) }
 local peckButton = actionButton("Peck", PK, M + FL + G + DV + G + PK / 2, M + PK / 2, "Peck")
 local grabButton = actionButton("Grab", GR, M + FL / 2, M + FL + G + GR / 2, "Grab")
 grabButton.Button.Visible = false
@@ -924,8 +1067,15 @@ end
 local grabKeyLine = keyLine(1, "Grab", "E")
 keyLine(2, "Squawk", "Q")
 keyLine(3, "Peck", "R")
-keyLine(4, "Dive", "Ctrl")
+local diveKeyLine = keyLine(4, "Dive", "Ctrl") -- Classic only
 keyLine(5, "Flap", "Space")
+
+-- The HUD bits that differ between the schemes.
+local function applyScheme()
+	diveKeyLine.Row.Visible = not lookMode
+	squawkButton.Button.Position = if lookMode then SQUAWK_SPOT.Look else SQUAWK_SPOT.Classic
+end
+applyScheme()
 
 local function setGrabIcon(image: string?, glyph: string?)
 	local icon = image or (if glyph then "glyph:" .. glyph else nil)
@@ -983,6 +1133,7 @@ local function updateControls()
 	for _, button in { flapButton, diveButton, squawkButton, peckButton } do
 		button.Button.Visible = touch and not resultsUp
 	end
+	diveButton.Button.Visible = diveButton.Button.Visible and not lookMode
 	grabButton.Button.Visible = touch and grabShown and not resultsUp
 	keyList.Visible = not touch and not resultsUp
 	grabKeyLine.Row.Visible = grabShown
@@ -1192,13 +1343,27 @@ remotes:WaitForChild("Jolt").OnClientEvent:Connect(function(push: Vector3)
 end)
 
 -- Speed feel: a wider view while diving, and wind streaks when fast.
-local function updateFeel()
+local function updateFeel(dt: number)
 	local camera = Workspace.CurrentCamera
 	local root = bird.Root
 	if not camera or not root then
 		return
 	end
 	local feel = Config.Feel
+	if lookMode then
+		-- Wider view with speed, more while diving (nose steeply down and fast), eased every frame.
+		local velocity = bird.Velocity
+		local speed = velocity.Magnitude
+		local diving = bird.Flying and not isDizzy() and speed > LK.DiveFxSpeed and velocity.Y < -speed * math.sin(math.rad(LK.DivePitchDegrees))
+		local fast = if bird.Flying then math.clamp((speed - LK.CruiseSpeed) / (LK.MaxSpeed - LK.CruiseSpeed), 0, 1) else 0
+		local goal = baseFov + LK.FovSpeedBoost * fast + (if diving then LK.DiveFovBoost else 0)
+		camera.FieldOfView += (goal - camera.FieldOfView) * (1 - math.exp(-LK.FovEase * dt))
+		bird.FovBoosted = true -- so a swap back to Classic tweens the view home
+		if bird.Wind then
+			bird.Wind.Enabled = bird.Flying and (diving or root.AssemblyLinearVelocity.Magnitude > feel.WindSpeed)
+		end
+		return
+	end
 	local boost = bird.Flying and bird.Diving and not isDizzy()
 	if boost ~= bird.FovBoosted then
 		bird.FovBoosted = boost
@@ -1210,10 +1375,76 @@ local function updateFeel()
 	end
 end
 
+-- Look: is a menu up that needs the cursor? (Roblox's own menu, the Upgrades panel, the results screen)
+local upgradePanel: GuiObject? = nil
+local function menuOpen(): boolean
+	if GuiService.MenuIsOpen then
+		return true
+	end
+	upgradePanel = upgradePanel or player.PlayerGui:FindFirstChild("UpgradePanel", true)
+	local match = player.PlayerGui:FindFirstChild("FlockHeistMatch")
+	local results = match and match:FindFirstChild("Results")
+	return (upgradePanel ~= nil and upgradePanel.Visible) or (results ~= nil and results.Visible)
+end
+
+-- Look, before the camera moves: a soft spring follow (Humanoid.CameraOffset trails the bird a little).
+RunService:BindToRenderStep("FlockLookCameraSpring", Enum.RenderPriority.Camera.Value - 1, function(dt)
+	local root, humanoid = bird.Root, bird.Humanoid
+	if not root or not humanoid then
+		return
+	end
+	if not (lookMode and bird.Flying) then
+		bird.CamPos, bird.CamVel = nil, Vector3.zero
+		humanoid.CameraOffset = Vector3.zero
+		return
+	end
+	local target = root.Position
+	local pos = bird.CamPos or target
+	local w = LK.CameraSpring
+	bird.CamVel += (w * w * (target - pos) - 2 * w * bird.CamVel) * dt -- critically damped
+	pos += bird.CamVel * dt
+	local lag = pos - target
+	if lag.Magnitude > LK.CameraLagMax then
+		lag = lag.Unit * LK.CameraLagMax
+		pos = target + lag
+	end
+	bird.CamPos = pos
+	humanoid.CameraOffset = root.CFrame:VectorToObjectSpace(lag)
+end)
+
+-- Look, after the camera: airborne on PC, the cursor locks to the centre so the mouse aims without right-click.
+RunService:BindToRenderStep("FlockLookMouse", Enum.RenderPriority.Camera.Value + 1, function()
+	local lock = lookMode and bird.Flying and not touch and not menuOpen()
+	if lock then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+	elseif bird.MouseLocked then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	end
+	bird.MouseLocked = lock
+end)
+
+-- Studio only: swap Look and Classic mid-session to compare them.
+if RunService:IsStudio() then
+	-- InputBegan, not ContextActionService: a CAS binding on an F key never fired in Studio playtests.
+	UserInputService.InputBegan:Connect(function(input)
+		if input.KeyCode ~= LK.SwapKey or UserInputService:GetFocusedTextBox() then
+			return
+		end
+		lookMode = not lookMode
+		bird.Diving = false
+		applyScheme()
+		local name = if lookMode then "Look" else "Classic"
+		print("[FlockHeist] flight scheme:", name)
+		pcall(function()
+			game:GetService("StarterGui"):SetCore("SendNotification", { Title = "Flight", Text = name, Duration = 2 })
+		end)
+	end)
+end
+
 RunService.PreSimulation:Connect(step)
-RunService.RenderStepped:Connect(function()
+RunService.RenderStepped:Connect(function(dt)
 	updateControls()
-	updateFeel()
+	updateFeel(dt)
 	updateTracking()
 	updateNestPointer()
 	updateFoodPointer()

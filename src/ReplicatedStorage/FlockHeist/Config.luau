@@ -22,6 +22,60 @@ Config.Flight = {
 	StaminaRegenGlide = 6, -- per second while gliding
 	LandCheckDistance = 3.4, -- ground distance below the root that counts as landing
 	MaxAltitude = 260,
+	-- "Look": fly where the camera looks (Config.FlyLook). "Classic": hold-to-flap, Ctrl dives (the table above).
+	-- In Studio, Config.FlyLook.SwapKey swaps the two mid-session.
+	Scheme = "Look",
+}
+
+-- "Fly where you look" tuning (Config.Flight.Scheme = "Look"). Speeds in studs/s, angles in degrees.
+-- Shared with Classic and kept above: DizzySinkSpeed, StaminaMax, StaminaRegenGround, LandCheckDistance, MaxAltitude.
+Config.FlyLook = {
+	-- Speed and momentum
+	CruiseSpeed = 46, -- powered flight speed, same as Classic's CruiseSpeed
+	MaxSpeed = 95, -- dive cap (Classic dove at about 80 across and 60 down)
+	Acceleration = 30, -- studs/s^2 the wings add while below cruise
+	Drag = 12, -- studs/s^2 bled off while above cruise, so dive speed lasts
+	SlopeGravity = 45, -- studs/s^2 along the path: a straight-down dive gains this, a straight-up climb loses it
+	AimPitchOffsetDegrees = 15, -- aim this far above the camera's centre line (the default camera looks ~15 down at the bird)
+	TurnRate = 4, -- how fast the flight path swings toward where you aim (higher = snappier)
+	MaxClimbDegrees = 45, -- steepest climb with an empty beak; times the cargo's speed share when carrying
+	MaxDiveDegrees = 80, -- steepest dive
+	-- No input: a slow, sinking glide, so grabs and nest landings stay precise
+	GlideSpeed = 16,
+	GlideSinkSpeed = 9, -- Classic's GlideSinkSpeed
+	GlideEase = 1.5, -- how fast speed settles into the glide (higher = sooner)
+	-- Ground skim: inside the skim zone the steepest allowed dive shrinks toward SkimMinShare of MaxDiveDegrees.
+	-- The zone is SkimHeight deep, or SkimSeconds of the current sink speed if that is deeper.
+	SkimHeight = 25,
+	SkimSeconds = 2,
+	SkimMinShare = 0.1,
+	SkimPullRate = 10,-- how fast the path levels out inside the zone (higher = harder pull-up)
+	-- Flap: one burst per tap of Space or the Flap button
+	FlapUp = 30, -- upward speed added
+	FlapForward = 10, -- forward speed added
+	FlapHeavyShare = 0.55, -- a flap's strength at the heaviest cargo, as a share of full (Classic's rule)
+	FlapCost = 10, -- stamina per flap
+	FlapCooldown = 0.4,
+	-- Stamina
+	ClimbDrain = 0.8, -- stamina per stud of height gained on wing power (climbing on spare dive speed is free)
+	StaminaRegenAir = 10, -- per second while gliding (no input) or descending
+	TiredGlideDegrees = 8, -- at zero stamina the path must slope down at least this much...
+	TiredRecoverShare = 0.25, -- ...and no climbing or flapping until stamina is back to this share of max
+	-- Body
+	LeanDegrees = 40, -- forward lean at cruise, as Classic
+	BodyPitchShare = 0.8, -- how much of the climb/dive angle the body shows
+	BankMaxDegrees = 40,
+	BankPerTurnRate = 0.6, -- bank share per radian/s of turning (1 = full bank at 1 rad/s)
+	BankEase = 6, -- how fast the roll follows (higher = snappier)
+	-- Camera
+	CameraSpring = 10, -- follow spring stiffness (rad/s; higher = tighter)
+	CameraLagMax = 5, -- the camera never trails the bird by more than this (studs)
+	FovSpeedBoost = 8, -- field of view added at MaxSpeed (none at cruise)
+	DiveFovBoost = 10, -- added on top while diving (steep and fast), like Classic's Dive key
+	DivePitchDegrees = 35, -- "diving" for the camera and wind: nose down at least this much...
+	DiveFxSpeed = 55, -- ...and at least this fast
+	FovEase = 4,
+	SwapKey = Enum.KeyCode.F7, -- Studio only: swap Look and Classic
 }
 
 Config.Lift = {
@@ -234,8 +288,8 @@ Config.Hud = {
 	OrderIcon = 20,
 	FeedRow = 17,
 	FeedWidth = 240,
-	-- Touch buttons, bottom right. Same arrangement as before: Grab above Flap, Dive left of Flap, Squawk
-	-- above Dive, Peck left of Dive.
+	-- Touch buttons, bottom right. Grab above Flap, Dive left of Flap, Squawk above Dive, Peck left of Dive.
+	-- Look scheme (Flight.Scheme): no Dive button; Squawk takes its spot beside Flap.
 	Flap = 68,
 	Dive = 48,
 	Grab = 48,

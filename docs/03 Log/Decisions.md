@@ -7,6 +7,12 @@ updated: 2026-12-01
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-02: "Fly where you look" controls, Classic kept behind a flag
+
+**Decision:** `Config.Flight.Scheme = "Look"` is the default on `experiment/match`. W (or the stick) flies where the camera faces; Space is one flap per tap; no dive key or Dive button; airborne on PC the cursor locks to the centre. Classic (hold to flap, Ctrl dives) stays in the code, and F7 swaps the two in Studio.
+**Why:** Pavel asked for fewer keys and a smoother feel.
+**Trade-off:** Two flight models to keep working until one is dropped. Look needs the camera aimed to fly level, so `FlyLook.AimPitchOffsetDegrees` aims above the camera's centre line. Whichever loses the comparison should be deleted, not left in.
+
 ## 2026-12-01: One results screen, and icons by name in Config
 
 **Decision:** The match end shows one screen: the top three as their own birds on a podium, your rewards line by line, and a Next match countdown button. The full ranking list is gone. HUD icons are named in `Config.Icons`; each line is an image id or a placeholder glyph until art exists.
