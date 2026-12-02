@@ -62,6 +62,7 @@ local bird = {
 	CamPos = nil :: Vector3?, -- Look: the camera spring's point and speed
 	CamVel = Vector3.zero,
 	MouseLocked = false,
+	CursorFree = false, -- Look, PC: the player unlocked the airborne camera with FlyLook.CursorKey
 }
 
 local baseFov = Workspace.CurrentCamera and Workspace.CurrentCamera.FieldOfView or 70
@@ -1068,11 +1069,21 @@ local grabKeyLine = keyLine(1, "Grab", "E")
 keyLine(2, "Squawk", "Q")
 keyLine(3, "Peck", "R")
 local diveKeyLine = keyLine(4, "Dive", "Ctrl") -- Classic only
+local cursorKeyLine = keyLine(4, "Cursor", "Alt") -- Look only: lock or free the camera
 keyLine(5, "Flap", "Space")
+
+-- Look, PC: the cursor key toggles the airborne camera between locked (mouse aims) and free. The choice
+-- stays across landings. (FlockLookMouse applies it.)
+UserInputService.InputBegan:Connect(function(input)
+	if lookMode and input.KeyCode == LK.CursorKey and not UserInputService:GetFocusedTextBox() then
+		bird.CursorFree = not bird.CursorFree
+	end
+end)
 
 -- The HUD bits that differ between the schemes.
 local function applyScheme()
 	diveKeyLine.Row.Visible = not lookMode
+	cursorKeyLine.Row.Visible = lookMode
 	squawkButton.Button.Position = if lookMode then SQUAWK_SPOT.Look else SQUAWK_SPOT.Classic
 end
 applyScheme()
@@ -1414,7 +1425,7 @@ end)
 
 -- Look, after the camera: airborne on PC, the cursor locks to the centre so the mouse aims without right-click.
 RunService:BindToRenderStep("FlockLookMouse", Enum.RenderPriority.Camera.Value + 1, function()
-	local lock = lookMode and bird.Flying and not touch and not menuOpen()
+	local lock = lookMode and bird.Flying and not touch and not bird.CursorFree and not menuOpen()
 	if lock then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	elseif bird.MouseLocked then

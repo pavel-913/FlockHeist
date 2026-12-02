@@ -76,6 +76,7 @@ Config.FlyLook = {
 	DiveFxSpeed = 55, -- ...and at least this fast
 	FovEase = 4,
 	SwapKey = Enum.KeyCode.F7, -- Studio only: swap Look and Classic
+	CursorKey = Enum.KeyCode.LeftAlt, -- PC: toggles the airborne camera between locked (mouse aims) and free (cursor moves, right-drag turns)
 }
 
 Config.Lift = {
@@ -347,6 +348,7 @@ Config.Icons = {
 	Flap = "glyph:\u{25B2}", -- placeholder: single up arrow
 	Dive = "glyph:\u{25BC}", -- placeholder: single down arrow
 	Squawk = "glyph:\u{25C0})", -- placeholder: speaker with sound waves
+	Cursor = "glyph:\u{25CE}", -- placeholder: a target ring, the free/locked camera key
 	Peck = "glyph:\u{25B6}", -- placeholder: the peck dashes forward (a star or curved arrow glyph does not render)
 	Grab = "glyph:\u{261F}", -- placeholder: a white hand pointing down at the food (white text, charcoal outline; the ✋ emoji was yellow on yellow)
 	Drop = "glyph:\u{1F354}", -- placeholder: generic food, for food with no entry in Foods
