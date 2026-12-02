@@ -76,7 +76,7 @@ Config.FlyLook = {
 	DiveFxSpeed = 55, -- ...and at least this fast
 	FovEase = 4,
 	SwapKey = Enum.KeyCode.F7, -- Studio only: swap Look and Classic
-	CursorKey = Enum.KeyCode.LeftAlt, -- PC: toggles the airborne camera between locked (mouse aims) and free (cursor moves, right-drag turns)
+	CursorKey = Enum.KeyCode.LeftAlt, -- PC: toggles the camera (walking and flying) between locked (mouse aims) and free (cursor moves, right-drag turns)
 }
 
 Config.Lift = {

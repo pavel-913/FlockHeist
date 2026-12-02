@@ -6,7 +6,7 @@
 -- Look (fly where you look)
 --   Space / Flap button   take off; in the air one flap per tap (up and forward burst)
 --   W / move stick        fly where the camera faces: look up to climb, down to dive
---   mouse                 aims while airborne (cursor locked to centre unless a menu is open)
+--   mouse                 aims (cursor locked to centre, walking too, unless a menu is open; Left Alt frees it)
 -- Classic
 --   Space / Flap button   flap (hold to keep flapping). First flap takes off.
 --   Move stick / WASD     steer, relative to the camera
@@ -62,7 +62,7 @@ local bird = {
 	CamPos = nil :: Vector3?, -- Look: the camera spring's point and speed
 	CamVel = Vector3.zero,
 	MouseLocked = false,
-	CursorFree = false, -- Look, PC: the player unlocked the airborne camera with FlyLook.CursorKey
+	CursorFree = false, -- Look, PC: the player unlocked the camera with FlyLook.CursorKey
 }
 
 local baseFov = Workspace.CurrentCamera and Workspace.CurrentCamera.FieldOfView or 70
@@ -1072,7 +1072,7 @@ local diveKeyLine = keyLine(4, "Dive", "Ctrl") -- Classic only
 local cursorKeyLine = keyLine(4, "Cursor", "Alt") -- Look only: lock or free the camera
 keyLine(5, "Flap", "Space")
 
--- Look, PC: the cursor key toggles the airborne camera between locked (mouse aims) and free. The choice
+-- Look, PC: the cursor key toggles the camera (walking and flying) between locked (mouse aims) and free. The choice
 -- stays across landings. (FlockLookMouse applies it.)
 UserInputService.InputBegan:Connect(function(input)
 	if lookMode and input.KeyCode == LK.CursorKey and not UserInputService:GetFocusedTextBox() then
@@ -1423,9 +1423,9 @@ RunService:BindToRenderStep("FlockLookCameraSpring", Enum.RenderPriority.Camera.
 	humanoid.CameraOffset = root.CFrame:VectorToObjectSpace(lag)
 end)
 
--- Look, after the camera: airborne on PC, the cursor locks to the centre so the mouse aims without right-click.
+-- Look, after the camera: on PC, walking or flying, the cursor locks to the centre so the mouse aims without right-click.
 RunService:BindToRenderStep("FlockLookMouse", Enum.RenderPriority.Camera.Value + 1, function()
-	local lock = lookMode and bird.Flying and not touch and not bird.CursorFree and not menuOpen()
+	local lock = lookMode and bird.Root ~= nil and not touch and not bird.CursorFree and not menuOpen()
 	if lock then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	elseif bird.MouseLocked then
