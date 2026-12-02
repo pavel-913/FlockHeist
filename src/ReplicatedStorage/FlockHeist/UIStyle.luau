@@ -781,8 +781,9 @@ function UIStyle.crumb(props): Frame
 	return holder
 end
 
--- An info chip (score, timer, Order Up, toast): charcoal at Config.Hud.ChipOpacity, fully rounded, no outline.
--- props: ClassName ("Frame" or "TextButton"), plus placement. Returns the chip.
+-- An info pill (score, timer, Order Up, standings, toast): charcoal at Config.Hud.ChipOpacity, fully rounded, a thin
+-- light outline (its UIStroke is the child "Outline"; toasts recolour it). props: ClassName ("Frame" or
+-- "TextButton"), plus placement. Returns the chip.
 function UIStyle.infoChip(props): GuiObject
 	local chip = Instance.new(props.ClassName or "Frame")
 	if chip:IsA("TextButton") then
@@ -797,15 +798,30 @@ function UIStyle.infoChip(props): GuiObject
 	local round = Instance.new("UICorner")
 	round.CornerRadius = UDim.new(1, 0)
 	round.Parent = chip
+	local outline = Instance.new("UIStroke")
+	outline.Name = "Outline"
+	outline.Color = UIStyle.Colors.White
+	outline.Transparency = Hud.PillOutlineTransparency
+	outline.Thickness = Hud.PillOutline
+	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	outline.Parent = chip
 	return chip
 end
 
--- White HUD text on a chip: no outline, size kept above Hud.MinTextPx by attachHudScale.
+-- White HUD text on a pill, with a thin charcoal outline (dark text, on a white keycap, gets none); size kept above
+-- Hud.MinTextPx by attachHudScale.
 function UIStyle.chipText(props): TextLabel
 	local label = UIStyle.label(props)
 	label.TextColor3 = props.Color or UIStyle.Colors.White
 	label:SetAttribute("BaseTextSize", label.TextSize)
 	label.Interactable = false
+	if label.TextColor3 ~= UIStyle.Colors.Charcoal then
+		local s = Instance.new("UIStroke")
+		s.Color = UIStyle.Colors.Charcoal
+		s.Thickness = Hud.ChipTextStroke
+		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+		s.Parent = label
+	end
 	return label
 end
 
@@ -840,9 +856,10 @@ function UIStyle.minimapSize(): number
 	return if UIStyle.isTouch() then Hud.MinimapTouch else Hud.MinimapMouse
 end
 
--- A round HUD button: a circle (`Size` points, charcoal at Config.Hud.RoundOpacity, a thin white rim) inside a
+-- A round HUD button: a circle (`Size` points, charcoal at Config.Hud.RoundOpacity, a coloured ring) inside a
 -- transparent hit area at least Config.Hud.HitArea square. props: Size, Line (a line icon name) or Icon (an
--- image), Rim (rim thickness, default Hud.ActionOutline), Name, Position, AnchorPoint, Parent.
+-- image), Rim (ring thickness, default Hud.ActionOutline; 0 = no ring), RimColor (default white), Name, Position,
+-- AnchorPoint, Parent.
 -- Returns { Button (the hit area), Face (the circle), Rim (its UIStroke), Line (line icon object) or Icon (ImageLabel) }.
 function UIStyle.roundButton(props)
 	local hit = math.max(props.Size, Hud.HitArea)
@@ -864,8 +881,9 @@ function UIStyle.roundButton(props)
 	face.Parent = button
 	corner(face, props.Size)
 	local rim = Instance.new("UIStroke")
-	rim.Color = UIStyle.Colors.White
+	rim.Color = props.RimColor or UIStyle.Colors.White
 	rim.Thickness = props.Rim or Hud.ActionOutline
+	rim.Enabled = rim.Thickness > 0
 	rim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	rim.Parent = face
 	local object = { Button = button, Face = face, Rim = rim }

@@ -1087,11 +1087,12 @@ ContextActionService:BindAction("FlockGrab", function(_name, inputState)
 end, false, Enum.KeyCode.E, Enum.KeyCode.ButtonX)
 
 -- Action buttons (bottom right, the same cluster on phone and PC) ----------------
--- Round, charcoal at Config.Hud.ActionOpacity, thin white rim, white line icon; pressed is more opaque. Flap is the
--- one emphasised button: largest, in the corner, with a thicker rim. Squawk then Peck to its left in a row (Dive left
--- of Peck in the Classic scheme), Grab or Drop (yellow) centred above Flap, always in that spot. Bottom edges sit on
--- the margin. PC: the cluster is drawn at Config.Hud.ActionMouseScale with each key as a keycap on the button.
--- First match (the Guide attribute): a short label under Peck, Squawk and Flap, the cluster raised to fit them.
+-- Version D: round, dark translucent (Config.Hud.ActionOpacity), white line icon, a coloured ring: Flap blue (the
+-- largest button, thickest ring, in the corner), Squawk purple then Peck orange to its left in a row (Dive, white, left
+-- of Peck in the Classic scheme); pressed is more opaque. Grab or Drop is solid yellow, the only filled button, centred
+-- above Flap, always in that spot. Bottom edges sit on the margin. PC: the cluster is drawn at
+-- Config.Hud.ActionMouseScale with each key as a keycap on the button.
+-- First match (the Guide attribute): a 12-point label under each button, the cluster raised to fit them.
 
 local function isPress(input: InputObject): boolean
 	return input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1
@@ -1110,8 +1111,8 @@ local actionsScale = Instance.new("UIScale")
 actionsScale.Parent = actions
 
 -- `right` and `bottom` place the circle's centre, in points from the cluster's corner. `icon` is a Config.Icons name.
-local function actionButton(name: string, size: number, right: number, bottom: number, icon: string, key: string, label: string?, rim: number?)
-	local round = UIStyle.roundButton({ Name = name, Size = size, Rim = rim, Position = UDim2.fromOffset(-right, -bottom), AnchorPoint = Vector2.new(0.5, 0.5), Parent = actions })
+local function actionButton(name: string, size: number, right: number, bottom: number, icon: string, key: string, label: string?, rim: number?, ring: Color3?)
+	local round = UIStyle.roundButton({ Name = name, Size = size, Rim = rim, RimColor = ring, Position = UDim2.fromOffset(-right, -bottom), AnchorPoint = Vector2.new(0.5, 0.5), Parent = actions })
 	local button, face = round.Button, round.Face
 	local iconSize = math.floor(size * H.ActionIconShare)
 	local view, setIcon, setTransparency, setIconColor = UIStyle.iconView({ Icon = icon, Size = UDim2.fromOffset(iconSize, iconSize), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = face })
@@ -1122,17 +1123,18 @@ local function actionButton(name: string, size: number, right: number, bottom: n
 		caption.Interactable = false
 	end
 	local object = { Button = button, Face = face, View = view, SetIcon = setIcon, Rim = round.Rim, Keycap = keycap, Caption = caption, Color = C.White, Opacity = H.ActionOpacity, Held = false }
-	-- Dimmed icon while cooling down.
+	-- Dimmed icon and ring while cooling down.
 	function object:setDim(dim: boolean)
 		setTransparency(if dim then 0.6 else 0)
+		round.Rim.Transparency = if dim then 0.6 else 0
 	end
-	-- State colour (White = normal: charcoal face, white rim; Yellow = tap me; Grey = blocked) and resting opacity;
-	-- pressed shows Config.Hud.ActionPressedOpacity.
+	-- State colour (White = normal: dark face, the button's own ring; Yellow = solid yellow; Grey = blocked) and
+	-- resting opacity; pressed shows Config.Hud.ActionPressedOpacity.
 	function object:setLook(color: Color3, opacity: number)
 		self.Color, self.Opacity = color, opacity
 		local normal = color == C.White
 		face.BackgroundColor3 = if normal then C.Charcoal else color
-		round.Rim.Color = color
+		round.Rim.Color = if normal then ring or C.White else color
 		setIconColor(if color == C.Yellow then C.Charcoal else C.White)
 		face.BackgroundTransparency = 1 - (if self.Held then math.max(opacity, H.ActionPressedOpacity) else opacity)
 	end
@@ -1154,11 +1156,12 @@ end
 
 local G = H.Gap
 local FL, DV, SQ, PK, GR = H.Flap, H.Dive, H.Squawk, H.Peck, H.Grab
-local flapButton = actionButton("Flap", FL, FL / 2, FL / 2, "Flap", "Space", "Flap", H.FlapOutline)
-local squawkButton = actionButton("Squawk", SQ, FL + G + SQ / 2, SQ / 2, "Squawk", "Q", "Squawk")
-local peckButton = actionButton("Peck", PK, FL + G + SQ + G + PK / 2, PK / 2, "Peck", "R", "Peck")
-local diveButton = actionButton("Dive", DV, FL + G + SQ + G + PK + G + DV / 2, DV / 2, "Dive", "Ctrl") -- Classic only
-local grabButton = actionButton("Grab", GR, FL / 2, FL + G + GR / 2, "Grab", "E")
+local flapButton = actionButton("Flap", FL, FL / 2, FL / 2, "Flap", "Space", "Flap", H.FlapOutline, H.FlapRing)
+local squawkButton = actionButton("Squawk", SQ, FL + G + SQ / 2, SQ / 2, "Squawk", "Q", "Squawk", nil, H.SquawkRing)
+local peckButton = actionButton("Peck", PK, FL + G + SQ + G + PK / 2, PK / 2, "Peck", "R", "Peck", nil, H.PeckRing)
+local diveButton = actionButton("Dive", DV, FL + G + SQ + G + PK + G + DV / 2, DV / 2, "Dive", "Ctrl", "Dive") -- Classic only
+local GRAB_BOTTOM = FL + G + GR / 2
+local grabButton = actionButton("Grab", GR, FL / 2, GRAB_BOTTOM, "Grab", "E", "Grab")
 grabButton.Button.Visible = false
 grabButton:setLook(C.Yellow, H.GrabOpacity)
 -- Hold progress for a trophy grab: a ring around the Grab button.
@@ -1272,6 +1275,9 @@ local function updateControls()
 			button.Caption.Visible = labels
 		end
 	end
+	grabButton.Caption.Text = if carried then "Drop" else "Grab"
+	-- Grab's label sits between it and Flap: Grab rises by a label's height while labels show.
+	grabButton.Button.Position = UDim2.fromOffset(-FL / 2, -(GRAB_BOTTOM + (if labels then H.ActionLabelLift else 0)))
 	actions.Position = UDim2.new(1, -H.Margin, 1, -(H.Margin + (if labels then H.ActionLabelLift * actionsScale.Scale else 0)))
 
 	-- Peck and Squawk dim while cooling down.

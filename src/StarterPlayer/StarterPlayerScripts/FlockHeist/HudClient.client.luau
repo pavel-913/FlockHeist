@@ -1,16 +1,18 @@
 --!nonstrict
--- HudClient: the in-match HUD, a quiet layer (Config.Hud): info chips (charcoal 40%, white text), thin white line
--- icons, colour only for state (yellow = tap me / affordable, red = danger).
+-- HudClient: the in-match HUD, a quiet layer (Config.Hud), Version D style: pills (charcoal 55%, thin light outline,
+-- white text with a thin dark outline), thin white line icons, colour only for state (yellow = tap me / affordable /
+-- reward, red = danger).
 -- It owns the HUD root, the ScreenGui "FlockHeistHud" with the one UIScale (UIStyle.attachHudScale);
 -- FlightClient (action buttons, pointers) and MatchClient (minimap) put their pieces in it too.
 --
---   Top left     the score chip: rank | crumb and score | income. Tap it for the top 5. Under it the event feed.
---   Top centre   the timer chip and the Order Up chip, centred as a pair on the screen; one toast chip under them
---                (danger > reward > hint; danger is red and stays while a human is still chasing you; the
+--   Top left     the score pill: rank | score and crumb, income under them. Tap it for the standings. Under it the
+--                event feed. A bank's reward pop flies into it (FlockHeistPop).
+--   Top centre   the timer pill and the Order Up pill, centred as a pair on the screen; one toast pill under them
+--                (danger > reward > hint; danger has a red outline and stays while a human is still chasing you; the
 --                "<item> stolen! Tap to track" toast can be tapped, spec 4.5; the guide's hint when the slot is free).
 --   Top right    the minimap (MatchClient), the admin gear under it (AdminClient).
---   Bottom left  Upgrades (Crumbs badge, yellow when something is affordable) and Lock (ready; protected green with
---                a draining ring; recharging with a filling ring; red and pulsing while you are raided).
+--   Bottom left  Upgrades (no ring; Crumbs badge, yellow when something is affordable) and Lock (teal ring: full when
+--                ready, draining while protected, filling while recharging; red and pulsing while you are raided).
 --
 -- The Upgrades panel is a menu: it keeps the chunky look and lives in its own ScreenGui, FlockHeistMenu.
 
@@ -177,25 +179,54 @@ local function divider(order: number, parent: Instance): Frame
 	return line
 end
 
--- Top left, H.Margin right of Roblox's top-bar buttons (the strip starts at their real inset): one score chip,
--- rank (yellow, "you") | golden crumb and score | income. The chip is the score tap, the only pressable thing at
--- the top. It opens the top 5.
-local scoreTap = UIStyle.infoChip({ ClassName = "TextButton", Name = "ScoreTap", Size = UDim2.fromOffset(0, H.ChipHeight), Position = UDim2.new(0, H.Margin, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = strip })
+-- Top left, H.Margin right of Roblox's top-bar buttons (the strip starts at their real inset): one score pill,
+-- rank (yellow, "you") | score then the golden crumb, income under them. The pill is the score tap, the only
+-- pressable thing at the top. It opens the standings.
+local scoreTap = UIStyle.infoChip({ ClassName = "TextButton", Name = "ScoreTap", Size = UDim2.fromOffset(0, H.ScorePillHeight), Position = UDim2.new(0, H.Margin, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = strip })
 chipRow(scoreTap, H.Gap)
 local rankLabel = chipText({ Name = "Rank", TextSize = H.ScoreText, Color = C.Yellow, LayoutOrder = 1, Parent = scoreTap })
 divider(2, scoreTap)
-UIStyle.crumb({ Name = "Crumb", Size = UDim2.fromOffset(H.ChipIcon, H.ChipIcon), LayoutOrder = 3, Parent = scoreTap })
-local scoreLabel = chipText({ Name = "Score", TextSize = H.ScoreText, LayoutOrder = 4, Parent = scoreTap })
-local incomeGap = divider(5, scoreTap)
-local incomeLabel = chipText({ Name = "Income", TextSize = H.SmallText, LayoutOrder = 6, Parent = scoreTap })
+local scoreColumn = Instance.new("Frame")
+scoreColumn.Name = "ScoreColumn"
+scoreColumn.BackgroundTransparency = 1
+scoreColumn.AutomaticSize = Enum.AutomaticSize.XY
+scoreColumn.LayoutOrder = 3
+scoreColumn.Interactable = false
+scoreColumn.Parent = scoreTap
+local columnLayout = Instance.new("UIListLayout")
+columnLayout.SortOrder = Enum.SortOrder.LayoutOrder
+columnLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+columnLayout.Parent = scoreColumn
+local scoreRow = Instance.new("Frame")
+scoreRow.Name = "ScoreRow"
+scoreRow.BackgroundTransparency = 1
+scoreRow.AutomaticSize = Enum.AutomaticSize.X
+scoreRow.Size = UDim2.fromOffset(0, H.ScoreText + 4)
+scoreRow.LayoutOrder = 1
+scoreRow.Interactable = false
+scoreRow.Parent = scoreColumn
+local scoreRowLayout = Instance.new("UIListLayout")
+scoreRowLayout.FillDirection = Enum.FillDirection.Horizontal
+scoreRowLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+scoreRowLayout.SortOrder = Enum.SortOrder.LayoutOrder
+scoreRowLayout.Padding = UDim.new(0, 4)
+scoreRowLayout.Parent = scoreRow
+local scoreLabel = chipText({ Name = "Score", TextSize = H.ScoreText, LayoutOrder = 1, Parent = scoreRow })
+scoreLabel.Size = UDim2.fromOffset(0, H.ScoreText + 4)
+UIStyle.crumb({ Name = "Crumb", Size = UDim2.fromOffset(H.ChipIcon, H.ChipIcon), LayoutOrder = 2, Parent = scoreRow })
+local incomeLabel = chipText({ Name = "Income", TextSize = H.ScoreIncomeText, LayoutOrder = 2, Parent = scoreColumn })
+incomeLabel.Size = UDim2.fromOffset(0, H.ScoreIncomeText + 2)
 
--- Top 5: outlined rows under the strip at the top left (clear of chat on PC), closing by itself. Yours is yellow.
-local top5 = Instance.new("Frame")
-top5.Name = "Top5"
-top5.BackgroundTransparency = 1
-top5.Size = UDim2.fromOffset(170, H.Top5Row * 5)
-top5.Visible = false
-top5.Parent = gui
+-- Standings (top 5): rows on one pill under the strip at the top left (clear of chat on PC), closing by itself.
+-- Yours is yellow.
+local top5 = UIStyle.infoChip({ Name = "Top5", Size = UDim2.fromOffset(170 + 2 * H.Top5Padding, H.Top5Row * 5 + 2 * H.Top5Padding), Parent = gui, Visible = false })
+top5:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, 16) -- a list, not a capsule -- fwjelaa-ignore: findfirstchild-chain (infoChip always makes it)
+local top5Rows = Instance.new("Frame")
+top5Rows.Name = "Rows"
+top5Rows.BackgroundTransparency = 1
+top5Rows.Size = UDim2.new(1, -2 * H.Top5Padding, 1, -2 * H.Top5Padding)
+top5Rows.Position = UDim2.fromOffset(H.Top5Padding, H.Top5Padding)
+top5Rows.Parent = top5
 local topRows = {}
 for index = 1, 5 do
 	local row = Instance.new("Frame")
@@ -203,9 +234,9 @@ for index = 1, 5 do
 	row.BackgroundTransparency = 1
 	row.Size = UDim2.new(1, 0, 0, H.Top5Row)
 	row.Position = UDim2.fromOffset(0, H.Top5Row * (index - 1))
-	row.Parent = top5
-	local name = text({ Name = "Name", TextSize = H.SmallText, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -78, 1, 0), Parent = row })
-	local score = text({ Name = "Score", TextSize = H.SmallText, XAlign = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(56, H.Top5Row), Position = UDim2.new(1, -56, 0, 0), Parent = row })
+	row.Parent = top5Rows
+	local name = text({ Name = "Name", TextSize = H.SmallText, Stroke = H.ChipTextStroke, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -78, 1, 0), Parent = row })
+	local score = text({ Name = "Score", TextSize = H.SmallText, Stroke = H.ChipTextStroke, XAlign = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(56, H.Top5Row), Position = UDim2.new(1, -56, 0, 0), Parent = row })
 	local crown = UIStyle.icon({ Image = UIStyle.Icons.Crown, Size = UDim2.fromOffset(16, 16), Position = UDim2.new(1, -76, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = row, Visible = false })
 	name.TextTruncate = Enum.TextTruncate.AtEnd
 	topRows[index] = { Frame = row, Name = name, Score = score, Crown = crown }
@@ -225,15 +256,23 @@ end)
 -- Upgrades and Lock ---------------------------------------------------------
 
 -- Two round buttons H.Gap apart, faces on the bottom margin. Spendable Crumbs are a badge on Upgrades' top-right
--- corner; on PC each has its key as a keycap on the bottom-right corner.
-local upgrades = UIStyle.roundButton({ Name = "Upgrades", Size = H.RoundButton, Line = "Chevrons", Parent = bottomLeft })
+-- corner; on PC each has its key as a keycap on the bottom-right corner. Version D: Upgrades has no ring; Lock has a
+-- teal ring (drawn as dots while it drains or refills). First match: a 12-point label under each.
+local upgrades = UIStyle.roundButton({ Name = "Upgrades", Size = H.RoundButton, Line = "Chevrons", Rim = 0, Parent = bottomLeft })
 local upgradesPop = pulse(upgrades.Face)
 local crumbsBadge, crumbsLabel = UIStyle.pill("0", upgrades.Face, H.Badge)
-local lock = UIStyle.roundButton({ Name = "Lock", Size = H.RoundButton, Line = "Lock", Parent = bottomLeft })
+local lock = UIStyle.roundButton({ Name = "Lock", Size = H.RoundButton, Line = "Lock", RimColor = H.LockRing, Parent = bottomLeft })
 local lockPop = pulse(lock.Face)
-local setLockRing = UIStyle.dotRing(lock.Face, H.RingDots, H.RoundButton / 2 + 3, H.RingDot)
+local setLockRing = UIStyle.dotRing(lock.Face, H.LockRingDots, H.RoundButton / 2 + H.ActionOutline / 2, H.LockRingDot)
 local upgradesKey = UIStyle.pill("U", upgrades.Face, H.Keycap, true)
 local lockKey = UIStyle.pill("L", lock.Face, H.Keycap, true)
+local function caption(button: GuiObject, label: string): TextLabel
+	local t = UIStyle.hudText({ Name = "Caption", Text = label, TextSize = H.LabelText, Size = UDim2.fromOffset(H.RoundButton + 24, H.ActionLabelLift), Position = UDim2.new(0.5, 0, 0.5, H.RoundButton / 2), AnchorPoint = Vector2.new(0.5, 0), Parent = button })
+	t.Interactable = false
+	return t
+end
+local upgradesCaption = caption(upgrades.Button, "Upgrades")
+local lockCaption = caption(lock.Button, "Lock")
 lock.Button.Activated:Connect(function()
 	remotes:WaitForChild("LockNest"):FireServer()
 end)
@@ -682,12 +721,14 @@ local function chased(): boolean
 	return false
 end
 
--- The toast: an info chip H.Gap under the timer, screen-centred. Danger turns the chip red (red is only for danger).
+-- The toast: an info pill H.Gap under the timer, screen-centred. Its outline is red for danger (red is only for
+-- danger), yellow for rewards.
 -- Its width follows the rendered text, capped by a size constraint (the text truncates past it).
 -- A toast with an Action (the "stolen" toast) can be tapped: the chip is the button, pressable only then.
 local TOAST_ICON_SIZE = H.ChipIcon + 4
 local toastFrame = UIStyle.infoChip({ ClassName = "TextButton", Name = "Toast", Size = UDim2.fromOffset(0, H.ChipHeight), Position = UDim2.new(0.5, 0, 0, H.Margin), AnchorPoint = Vector2.new(0.5, 0), Parent = gui, Visible = false })
 chipRow(toastFrame, 4)
+local toastOutline = toastFrame:WaitForChild("Outline") :: UIStroke
 local toastTap = toastFrame
 local toastIcon = UIStyle.icon({ Name = "Icon", Size = UDim2.fromOffset(TOAST_ICON_SIZE, TOAST_ICON_SIZE), LayoutOrder = 1, Parent = toastFrame })
 local toastCrumb = UIStyle.crumb({ Name = "Crumb", Size = UDim2.fromOffset(TOAST_ICON_SIZE, TOAST_ICON_SIZE), LayoutOrder = 1, Parent = toastFrame, Visible = false })
@@ -724,10 +765,13 @@ local function display(item)
 	toastCrumb.Visible = image == "Crumb"
 	toastIcon.Image = if image and image ~= "Crumb" then image else ""
 	toastIcon.Visible = toastIcon.Image ~= ""
+	toastIcon.ImageColor3 = if image == UIStyle.Icons.Warning then C.Red else C.White -- the danger toast's red warning
 	toastText.Text = item.Headline
-	local danger = item.Kind == "Danger"
-	toastFrame.BackgroundColor3 = if danger then C.Red else C.Charcoal
-	toastFrame.BackgroundTransparency = 1 - (if danger then H.DangerOpacity else H.ChipOpacity)
+	-- Version D: always the dark pill; the outline says the kind (red danger, yellow reward, the light one for hints).
+	local color = if item.Kind == "Danger" then C.Red elseif item.Kind == "Reward" then C.Yellow else nil
+	toastOutline.Color = color or C.White
+	toastOutline.Transparency = if color then 0 else H.PillOutlineTransparency
+	toastOutline.Thickness = if color then H.ToastOutline else H.PillOutline
 	toastTap.Interactable = item.Action ~= nil -- otherwise taps go through to the world
 	toastFrame.Visible = true
 	layoutToast()
@@ -779,10 +823,161 @@ local function push(item)
 	end
 end
 
+-- Reward pop ------------------------------------------------------------------
+-- Version D: when your loot banks ("+N Crumbs" from CargoService), a golden "+N" with sparkles rises from the nest,
+-- then flies into the score along a short sparkle trail, and the score counts up when it arrives. It takes the place
+-- of the "+N Crumbs" toast. Its own ScreenGui ignores the inset, so its points are viewport pixels / scale.
+local popGui = Instance.new("ScreenGui")
+popGui.Name = "FlockHeistPop"
+popGui.ResetOnSpawn = false
+popGui.IgnoreGuiInset = true
+popGui.DisplayOrder = 4 -- over the top bar, where the score is
+popGui.Parent = player.PlayerGui
+local popScale = UIStyle.attachHudScale(popGui)
+local scorePop = pulse(scoreTap)
+
+local inFlight = 0 -- Crumbs of pops still flying: the score holds them back until they land
+local shownScore = 0
+local tickRate = 0
+
+-- The score as drawn: it counts up to the real one over Config.Hud.ScoreTickSeconds, minus what is still flying.
+local function scoreShown(dt: number): number
+	local target = math.max(0, stat(player, "Score") - inFlight)
+	if target < shownScore then
+		if inFlight == 0 then
+			shownScore = target -- a new match reset it (while a pop flies, the score may just not have replicated yet)
+		end
+	elseif target > shownScore then
+		tickRate = math.max(tickRate, (target - shownScore) / H.ScoreTickSeconds)
+		shownScore = math.min(target, shownScore + tickRate * dt)
+	else
+		tickRate = 0
+	end
+	return math.floor(shownScore)
+end
+
+local function sparkle(at: Vector2, size: number, drift: Vector2)
+	local s = Instance.new("Frame")
+	s.Name = "Sparkle"
+	s.AnchorPoint = Vector2.new(0.5, 0.5)
+	s.Position = UDim2.fromOffset(at.X, at.Y)
+	s.Size = UDim2.fromOffset(size, size)
+	s.Rotation = 45 -- a diamond
+	s.BackgroundColor3 = if math.random() < 0.6 then C.Yellow else C.Cream
+	s.BorderSizePixel = 0
+	s.Interactable = false
+	s.Parent = popGui
+	local goal = { Position = UDim2.fromOffset(at.X + drift.X, at.Y + drift.Y), Size = UDim2.fromOffset(size * 0.3, size * 0.3), BackgroundTransparency = 0.7 }
+	TweenService:Create(s, TweenInfo.new(H.PopSparkleSeconds, Enum.EasingStyle.Sine, Enum.EasingDirection.In), goal):Play()
+	task.delay(H.PopSparkleSeconds, s.Destroy, s)
+end
+
+local function burst(at: Vector2, count: number, reach: number)
+	for index = 1, count do
+		local angle = (index / count + math.random() * 0.1) * 2 * math.pi
+		sparkle(at, H.PopSparkle * (0.7 + math.random() * 0.5), Vector2.new(math.cos(angle), math.sin(angle)) * reach * (0.6 + math.random() * 0.4))
+	end
+end
+
+-- Where the pop starts, in world space: over the nearest nest within Config.Hud.PopNestDistance (the one you landed
+-- on), else over your bird.
+local function popOrigin(): Vector3?
+	local character = player.Character
+	local root = character and character.PrimaryPart
+	if not root then
+		return nil
+	end
+	local best, bestDistance = nil, H.PopNestDistance
+	for _, nest in CollectionService:GetTagged("FlockHeistNest") do
+		local distance = (nest.Position - root.Position).Magnitude
+		if nest:IsA("BasePart") and nest:GetAttribute("OwnerId") and distance <= bestDistance then
+			best, bestDistance = nest, distance
+		end
+	end
+	return if best then best.Position + Vector3.new(0, best.Size.Y / 2 + 1.5, 0) else root.Position + Vector3.new(0, 2, 0)
+end
+
+local function rewardPop(value: number)
+	local camera = Workspace.CurrentCamera
+	local s = math.max(popScale.Scale, 0.01)
+	local start = camera.ViewportSize / s / 2
+	local origin = popOrigin()
+	if origin then
+		local point, onScreen = camera:WorldToViewportPoint(origin)
+		if onScreen then
+			start = Vector2.new(point.X, point.Y) / s
+		end
+	end
+	inFlight += value
+	-- The server's floating "+N" over the nest (Celebration) stays for everyone else; on a carrier's screen the pop
+	-- replaces it. It can replicate just before or just after this message: hide the one there and any in the next second.
+	-- shortcut: every bank shares the one Celebration part, so a bank elsewhere in the same second loses its "+N" here too.
+	local celebration = Workspace:FindFirstChild("NestCelebration", true)
+	if celebration then
+		local function hideBillboard(child: Instance)
+			if child:IsA("BillboardGui") then
+				child.Enabled = false
+			end
+		end
+		for _, child in celebration:GetChildren() do
+			hideBillboard(child)
+		end
+		local hide = celebration.ChildAdded:Connect(hideBillboard)
+		task.delay(1, hide.Disconnect, hide)
+	end
+	local label = UIStyle.label({ Name = "Pop", Text = "+" .. commas(value), TextSize = H.PopText, Color = C.Yellow, Size = UDim2.fromOffset(200, H.PopText + 8), Position = UDim2.fromOffset(start.X, start.Y), AnchorPoint = Vector2.new(0.5, 0.5), Parent = popGui })
+	label.Interactable = false
+	local outline = Instance.new("UIStroke")
+	outline.Color = C.Charcoal
+	outline.Thickness = H.Stroke
+	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	outline.Parent = label
+	local size = Instance.new("UIScale")
+	size.Scale = 0.3
+	size.Parent = label
+	burst(start, H.PopSparkles, 28)
+	local risen = start - Vector2.new(0, H.PopRise)
+	local rise = TweenInfo.new(H.PopRiseSeconds, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	TweenService:Create(label, rise, { Position = UDim2.fromOffset(risen.X, risen.Y) }):Play()
+	TweenService:Create(size, rise, { Scale = 1 }):Play()
+	task.delay(H.PopRiseSeconds + H.PopHoldSeconds, function()
+		-- Into the score: along an arc, speeding up and shrinking, sparkles dropping behind it.
+		local s2 = math.max(popScale.Scale, 0.01)
+		local target = (scoreLabel.AbsolutePosition + scoreLabel.AbsoluteSize / 2 - popGui.AbsolutePosition) / s2
+		local control = Vector2.new((risen.X + target.X) / 2, math.min(risen.Y, target.Y) - 40)
+		local began, lastSparkle = os.clock(), 0
+		while true do
+			local t = math.min((os.clock() - began) / H.PopFlySeconds, 1)
+			local e = t * t
+			local p = risen * (1 - e) ^ 2 + control * (2 * (1 - e) * e) + target * (e * e)
+			label.Position = UDim2.fromOffset(p.X, p.Y)
+			size.Scale = 1 + (H.PopArriveScale - 1) * e
+			if os.clock() - lastSparkle >= H.PopTrailEvery then
+				lastSparkle = os.clock()
+				sparkle(p + Vector2.new(math.random(-6, 6), math.random(-6, 6)), H.PopSparkle * (0.5 + math.random() * 0.5), Vector2.new(0, 6))
+			end
+			if t >= 1 then
+				break
+			end
+			RunService.RenderStepped:Wait()
+		end
+		label:Destroy()
+		inFlight -= value
+		burst(target, 6, 18)
+		scorePop.Scale = 1.15
+		TweenService:Create(scorePop, TweenInfo.new(H.PulseSeconds, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	end)
+end
+
 -- One line only: a server message's second line (an old hint detail) is dropped. Match events send their kind
 -- ("Danger", "Reward", "Hint") and an icon name; other messages have their kind guessed from the words.
 remotes:WaitForChild("Notify").OnClientEvent:Connect(function(message: string, kind: string?, iconName: string?)
 	local headline = string.match(message, "^(.-)\n") or message
+	local banked = string.match(headline, "^%+(%d+) Crumbs")
+	if banked then
+		rewardPop(tonumber(banked) :: number) -- the pop is the reward: no toast
+		return
+	end
 	for start, times in LIMITED_HINTS do
 		if string.find(string.lower(headline), start, 1, true) == 1 then
 			hintCount[start] = (hintCount[start] or 0) + 1
@@ -847,7 +1042,7 @@ end
 
 local wasAffordable = false
 
-local function update()
+local function update(dt: number)
 	local now = Workspace:GetServerTimeNow()
 	local list = ranked()
 	local scale = math.max(hudScale.Scale, 0.01)
@@ -855,7 +1050,7 @@ local function update()
 	-- Score.
 	local rank = table.find(list, player) or 1
 	rankLabel.Text = "#" .. rank
-	scoreLabel.Text = commas(stat(player, "Score"))
+	scoreLabel.Text = commas(scoreShown(dt))
 	local income = player:GetAttribute("Income") or 0
 	incomeLabel.Text = string.format("+%s/s", if income < 10 then string.format("%.1f", income) else tostring(math.floor(income)))
 	incomeLabel.TextColor3 = if player:GetAttribute("GuideStep") == 4 then C.Yellow else C.White -- yellow in guide step 5.4
@@ -868,12 +1063,6 @@ local function update()
 	local ts = math.max(topScale.Scale, 0.01)
 	local screenWidth = Workspace.CurrentCamera.ViewportSize.X
 	topCentre.Position = UDim2.new(0, (screenWidth / 2 - strip.AbsolutePosition.X) / ts, 0.5, 0)
-	-- Income goes first when the score chip would come within H.Gap of the timer pair.
-	local incomeWidth = (incomeLabel.TextBounds.X + incomeGap.AbsoluteSize.X) / ts + 2 * H.Gap
-	local chipWidth = scoreTap.AbsoluteSize.X / ts - (if incomeLabel.Visible then incomeWidth else 0)
-	local pairLeft = (topCentre.AbsolutePosition.X - strip.AbsolutePosition.X) / ts
-	local fits = H.Margin + chipWidth + incomeWidth <= pairLeft - H.Gap
-	incomeLabel.Visible, incomeGap.Visible = fits, fits
 
 	-- Top left, under the strip (and under the chat window on PC): the top 5 and the feed. Reading only.
 	local chat = chatBounds(scale)
@@ -886,6 +1075,7 @@ local function update()
 		top5.Visible = false -- the countdown sits where the list would open
 	end
 	if top5.Visible then
+		top5.Size = UDim2.fromOffset(top5.Size.X.Offset, H.Top5Row * math.min(#list, 5) + 2 * H.Top5Padding)
 		local leaderId = sharedFolder:GetAttribute("MatchLeader")
 		for index, row in topRows do
 			local p = list[index]
@@ -901,15 +1091,12 @@ local function update()
 		end
 	end
 
-	-- Upgrades: icon, rim and Crumbs badge turn yellow, with one pulse, only when something is affordable.
+	-- Upgrades: white chevrons, no ring; the Crumbs badge turns yellow, with one pulse, only when something is affordable.
 	local crumbs = stat(player, "Crumbs")
 	local cheapest = cheapestCost()
 	local affordable = cheapest ~= nil and crumbs >= cheapest
 	crumbsLabel.Text = commas(crumbs)
-	local accent = if affordable then C.Yellow else C.White
-	upgrades.Line.setColor(accent)
-	upgrades.Rim.Color = accent
-	crumbsBadge.BackgroundColor3 = accent
+	crumbsBadge.BackgroundColor3 = if affordable then C.Yellow else C.White
 	if affordable and not wasAffordable then
 		upgradesPop.Scale = H.PulseScale
 		TweenService:Create(upgradesPop, TweenInfo.new(H.PulseSeconds, Enum.EasingStyle.Back), { Scale = 1 }):Play()
@@ -929,7 +1116,9 @@ local function update()
 	-- visible ring, with Config.Hud.StickGap between. PC: in the corner, clear of the chat window.
 	local view = gui.AbsoluteSize / scale
 	local faceInset = (H.HitArea - H.RoundButton) / 2 -- the hit area is at least as big as the face
-	local bottomY = view.Y - H.Margin - H.RoundButton - faceInset
+	local labels = player:GetAttribute("Guide") == true -- first match: labels under the buttons, which rise to fit them
+	upgradesCaption.Visible, lockCaption.Visible = labels, labels
+	local bottomY = view.Y - H.Margin - H.RoundButton - faceInset - (if labels then H.ActionLabelLift else 0)
 	local startX = H.Margin - faceInset
 	local ring = if touch then stickRing(scale) else nil
 	if ring then
@@ -943,28 +1132,35 @@ local function update()
 	upgradesKey.Visible, lockKey.Visible = not touch, not touch
 	lock.Button.Position = UDim2.fromOffset(x, bottomY)
 
-	-- Lock: no text. Ready white icon; protected green with a draining ring; recharging grey with a
-	-- filling ring; raided red and pulsing; switched off (Golden Hour) grey.
+	-- Lock: dark face, white padlock, no text. Ready: a full teal ring. Active (protected): teal padlock, the ring drains.
+	-- Recharging: the teal ring fills (dots), the padlock dimmed. Raided: red ring, pulsing. Off (Golden Hour): grey.
 	local lockedFor = (player:GetAttribute("LockedUntil") or 0) - now
 	local readyIn = (player:GetAttribute("LockReadyAt") or 0) - now
 	local off = player:GetAttribute("LockOff")
 	local face = lock.Face
 	lockPop.Scale = 1
+	face.BackgroundColor3, face.BackgroundTransparency = C.Charcoal, 1 - H.RoundOpacity
+	lock.Line.setTransparency(0)
+	lock.Line.setColor(C.White)
+	lock.Rim.Enabled = true
 	if os.clock() < raidUntil and lockedFor <= 0 and readyIn <= 0 and not off then
-		face.BackgroundColor3, face.BackgroundTransparency = C.Red, 0
+		lock.Rim.Color = C.Red
 		lockPop.Scale = 1 + 0.15 * math.abs(math.sin(os.clock() * math.pi / H.RaidPulseSeconds))
 		setLockRing(0, C.White)
 	elseif off then
-		face.BackgroundColor3, face.BackgroundTransparency = C.Grey, 0.2
+		lock.Rim.Color = C.Grey
+		lock.Line.setTransparency(0.6)
 		setLockRing(0, C.White)
 	elseif lockedFor > 0 then
-		face.BackgroundColor3, face.BackgroundTransparency = C.Green, 0
-		setLockRing(lockedFor / Config.Lock.DurationSeconds, C.Green)
+		lock.Line.setColor(H.LockRing)
+		lock.Rim.Enabled = false
+		setLockRing(lockedFor / Config.Lock.DurationSeconds, H.LockRing)
 	elseif readyIn > 0 then
-		face.BackgroundColor3, face.BackgroundTransparency = C.Grey, 0.2
-		setLockRing(1 - readyIn / Config.Lock.RechargeSeconds, C.White)
+		lock.Rim.Enabled = false
+		lock.Line.setTransparency(0.5)
+		setLockRing(1 - readyIn / Config.Lock.RechargeSeconds, H.LockRing)
 	else
-		face.BackgroundColor3, face.BackgroundTransparency = C.Charcoal, 1 - H.RoundOpacity
+		lock.Rim.Color = H.LockRing
 		setLockRing(0, C.White)
 	end
 

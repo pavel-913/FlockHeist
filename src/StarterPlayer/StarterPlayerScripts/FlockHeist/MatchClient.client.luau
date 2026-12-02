@@ -501,6 +501,11 @@ local function shapeFor(part: BasePart): Frame
 	return shape
 end
 
+local raidUntil = 0
+remotes:WaitForChild("RaidAlert").OnClientEvent:Connect(function()
+	raidUntil = os.clock() + Config.Raid.AlertSeconds
+end)
+
 local function updateMap()
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -553,6 +558,15 @@ local function updateMap()
 		if ownerId then
 			if ownerId == player.UserId then
 				place(nest, nest.Position, I.House, C.White, 22, 3)
+				-- Version D: your house flashes red while you are raided (the red danger toast shows meanwhile).
+				local flash = os.clock() < raidUntil and math.sin(os.clock() * math.pi / Config.Hud.RaidPulseSeconds) > 0
+				local house = blips[nest] :: ImageLabel
+				if not house:FindFirstChildOfClass("UICorner") then
+					corner(house, UDim.new(0.5, 0))
+					house.BackgroundColor3 = C.Red -- a red disc behind the (green) house icon
+				end
+				house.BackgroundTransparency = if flash then 0 else 1
+				house.Size = UDim2.fromOffset(if flash then 26 else 22, if flash then 26 else 22)
 			else
 				place(nest, nest.Position, nil, tuning.NestColors[nest:GetAttribute("NestIndex")] or C.White, 10, 2)
 			end

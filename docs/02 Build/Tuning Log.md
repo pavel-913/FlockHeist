@@ -9,6 +9,7 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-12-02 | Hud.PopSparkle, PopSparkles, PopTrailEvery, PopSparkleSeconds | 6, 8, 0.03, 0.45 | 11, 12, 0.02, 0.6 | Reward pop sparkles were 4 to 8 px and shrank to nothing, invisible in the PC playtest captures; seen on the phone bank after the change |
 | 2026-12-02 | Cargo.GrabSecondsPerWeight, GrabMaxSeconds, GrabInstantBelow | food instant | 0.08 s per Weight, at most 1.0, under 0.15 instant | Pavel: heavier food takes longer to grab. Tested: fry instant, soda 0.16, hot dog 0.24 (ring filled in 0.24 s), pizza 0.48, cake 1.0 |
 | 2026-12-02 | Flight.SplatSeconds, SplatHopSpeed, SplatFeathers, SplatStarRate, SplatStarHeight | (new) | 1.0, 14, 10, 10, 1.5 | Pavel: a crash landing lies flat for 1 s. Tested: flat 0.4 s after touchdown, stood up 1.0 s after it |
 | 2026-12-02 | Labels.KeyChip, KeyChipLift (replace KeyBeside) | key cap beside the item | 28 px chip, 0.4 studs above it | Pavel: the E prompt becomes a key chip on the item |
