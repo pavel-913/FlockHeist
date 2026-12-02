@@ -242,14 +242,26 @@ end
 
 -- Match end: XP and Feathers for this place and score, records and the matches quest.
 -- Returns { Xp, Feathers, LevelUp (the new level, if any), Saved } for the results screen.
+-- XP for a finished match. A score of 0 earns nothing; `first`: the first scoring match today.
+local function matchXp(score: number, rank: number, first: boolean): number
+	if score <= 0 then
+		return 0
+	end
+	return (score // P.CrumbsPerXp + P.FinishXp + (P.PlaceXp[rank] or 0)) * (if first then P.FirstMatchXp else 1)
+end
+
 function ProgressService.reward(player: Player, rank: number, score: number)
-	local placed = score > 0 -- standing still earns no place bonus
-	local xp = score // P.CrumbsPerXp + (if placed then P.PlaceXp[rank] or 0 else 0)
+	local placed = score > 0 -- standing still earns no bonus
 	local feathers = score // P.CrumbsPerFeather + (if placed then P.PlaceFeathers[rank] or 0 else 0)
 	local data = DataService.data(player)
 	if not data then
-		return { Xp = xp, Feathers = feathers, Saved = false }
+		return { Xp = matchXp(score, rank, false), Feathers = feathers, Saved = false }
 	end
+	-- The first scoring match of the UTC day: kept with the quests, which reset each day.
+	local quests = questsOf(data)
+	local first = placed and not quests.Played
+	quests.Played = quests.Played or placed
+	local xp = matchXp(score, rank, first)
 	data.Feathers += feathers
 	local levelUp = addXp(player, data, xp)
 	local records = data.Records
@@ -257,7 +269,7 @@ function ProgressService.reward(player: Player, rank: number, score: number)
 	records.Wins += if rank == 1 and placed then 1 else 0
 	records.BestScore = math.max(records.BestScore, score)
 	ProgressService.addQuest(player, "Matches", 1) -- pushes
-	return { Xp = xp, Feathers = feathers, LevelUp = levelUp, Saved = true }
+	return { Xp = xp, Feathers = feathers, LevelUp = levelUp, FirstToday = first, Saved = true }
 end
 
 -- `amount` more of a quest stat (Config.Quests' Stat). Reaching a goal pays its Feathers once.
@@ -353,6 +365,7 @@ end
 for id, node in Config.SkillNodes do
 	assert(node.Prev == nil or Config.SkillNodes[node.Prev], "Skill node " .. id .. " needs a missing node")
 end
+assert(matchXp(0, 1, true) == 0 and matchXp(500, 1, false) == 50 + P.FinishXp + P.PlaceXp[1] and matchXp(500, 4, true) == (50 + P.FinishXp) * P.FirstMatchXp, "match XP self-check")
 assert(Config.levelFor(0) == 1 and Config.levelFor(P.LevelXp[2]) == 2 and Config.skillPoints(1) == 1, "level self-check")
 
 return ProgressService

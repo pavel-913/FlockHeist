@@ -658,9 +658,11 @@ Config.Match = {
 -- Progress between matches (ProgressService, MenuClient). Saved: XP, Bird Level, Feathers, skill nodes,
 -- species, cosmetic, records and daily quests.
 Config.Progress = {
-	CrumbsPerXp = 10, -- match XP = floor(Crumbs earned / this) + PlaceXp[rank]
+	CrumbsPerXp = 10, -- match XP = floor(Crumbs earned / this) + FinishXp + PlaceXp[rank]
+	FinishXp = 40, -- every finished match with a score above 0
+	FirstMatchXp = 2, -- x this on the whole XP of the first such match each UTC day
 	CrumbsPerFeather = 50, -- match Feathers = floor(Crumbs earned / this) + PlaceFeathers[rank]
-	PlaceXp = { 50, 30, 20 }, -- 1st, 2nd, 3rd; only with a score above 0
+	PlaceXp = { 40, 25, 15 }, -- 1st, 2nd, 3rd; only with a score above 0
 	PlaceFeathers = { 10, 6, 4 },
 	LevelXp = { 0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200, 4000, 4900, 5900, 7000, 8200, 9500, 11000, 12700, 14600, 16700 }, -- total XP to be at each Bird Level
 	PointLevels = 15, -- every level up to this one, level 1 included, gives one skill point
@@ -674,7 +676,8 @@ Config.Progress = {
 	MenuHeight = 400,
 	MenuMargin = 12,
 	TabHeight = 40,
-	NodeHeight = 52, -- one skill node button
+	NodeHeight = 52,
+	MenuEdge = 3, -- room inside the scrolling list for a button outline (UIStyle Outline) -- one skill node button
 }
 
 function Config.levelFor(xp: number): number

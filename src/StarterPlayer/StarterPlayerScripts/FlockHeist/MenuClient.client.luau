@@ -74,6 +74,11 @@ local contentLayout = Instance.new("UIListLayout")
 contentLayout.SortOrder = Enum.SortOrder.LayoutOrder
 contentLayout.Padding = UDim.new(0, GAP)
 contentLayout.Parent = content
+local contentEdge = Instance.new("UIPadding") -- or the list clips the outline of a button on its edge
+contentEdge.PaddingLeft = UDim.new(0, P.MenuEdge)
+contentEdge.PaddingTop = UDim.new(0, P.MenuEdge)
+contentEdge.PaddingBottom = UDim.new(0, P.MenuEdge)
+contentEdge.Parent = content
 
 local state = nil -- the last Progress from the server
 local tab = "Play"
@@ -149,7 +154,7 @@ end
 local function grid(columns: number, height: number, count: number): (Frame, number)
 	local lines = math.ceil(count / columns)
 	local holder = row(lines * height + (lines - 1) * GAP)
-	local width = math.floor((contentWidth - 8 - (columns - 1) * GAP) / columns)
+	local width = math.floor((contentWidth - 8 - P.MenuEdge - (columns - 1) * GAP) / columns)
 	local layout = Instance.new("UIGridLayout")
 	layout.CellSize = UDim2.fromOffset(width, height)
 	layout.CellPadding = UDim2.fromOffset(GAP, GAP)
@@ -345,7 +350,7 @@ local function render()
 	local scrolled = content.CanvasPosition
 	countdown = nil
 	for _, child in content:GetChildren() do
-		if child ~= contentLayout then
+		if child ~= contentLayout and child ~= contentEdge then
 			child:Destroy()
 		end
 	end

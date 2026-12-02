@@ -245,6 +245,7 @@ local function endMatch()
 			Xp = reward.Xp,
 			Feathers = reward.Feathers,
 			LevelUp = reward.LevelUp,
+			FirstToday = reward.FirstToday,
 			Award = awards[player],
 			Saved = reward.Saved,
 		})

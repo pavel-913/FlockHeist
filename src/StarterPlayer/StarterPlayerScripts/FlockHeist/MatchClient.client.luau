@@ -348,6 +348,9 @@ local function showResults(list)
 	else
 		line("Rewards", string.format("%s of %d", ordinal(rank), #list), nil, true)
 		line("XP", string.format("+%d", mine.Xp), I.Star)
+		if mine.FirstToday then
+			line(string.format("First match today: XP x%g", Config.Progress.FirstMatchXp), nil, I.Star)
+		end
 		line("Feathers", string.format("+%d", mine.Feathers or 0), I.Bird)
 		if mine.LevelUp then
 			line(string.format("Level up! Bird Level %d", mine.LevelUp), nil, I.MedalGold)
