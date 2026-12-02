@@ -5,7 +5,7 @@
 -- Gameplay points are Attachments inside the map parts, so moving a part moves its points:
 --   NestSpot (Id, Name, Order)            a player nest spot; Order matches Config.NestColors
 --   NestCentre                            the Big Tree's celebration point
---   Loot (Kind, Guard, Place)             a loot spawn on a surface
+--   Loot (Kind, Guard, Place, RareSpot)   a loot spawn on a surface; RareSpot: rares appear only at these (if any)
 --   HumanPost (Id, Name, Color, Defends)  a human's post; with Defends he guards his parent part's centre
 --   Shelter                               ground under a rain shelter
 --   BreadSpot                             where the Bread Lady scatters bread
@@ -64,7 +64,7 @@ function Greybox.build()
 		elseif kind == "NestCentre" then
 			nestPosition = at
 		elseif kind == "Loot" then
-			table.insert(lootSpawns, { Id = point:GetAttribute("Kind"), Surface = at, Guard = point:GetAttribute("Guard"), Place = point:GetAttribute("Place") })
+			table.insert(lootSpawns, { Id = point:GetAttribute("Kind"), Surface = at, Guard = point:GetAttribute("Guard"), Place = point:GetAttribute("Place"), RareSpot = point:GetAttribute("RareSpot") })
 		elseif kind == "HumanPost" then
 			local centre = point.Parent.Position
 			table.insert(humanPosts, {

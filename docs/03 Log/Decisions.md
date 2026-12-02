@@ -7,6 +7,12 @@ updated: 2026-12-02
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-02: Pigeon Park layout v2
+
+**Decision:** Nests on the edge (eight landmarks at 300 out), food and rares in the middle, a 760-stud lawn and the altitude cap at 120. The clock tower replaces the fountain statue as a nest; rares spawn only on the plaza blankets.
+**Why:** Pavel's layout brief: about 15 s to cross, dense cover below 60 so low flight is a real choice, and players crossing paths at the centre.
+**Trade-off:** Longer trips mean fewer banks per match. The v1 park is kept as `ServerStorage.MapBackup_v1` to compare or roll back.
+
 ## 2026-12-02: Pigeon Park is saved in the place, not built by code
 
 **Decision:** The park lives in `Workspace.Map` in the cloud place. Greybox only reads it: nest spots, loot spawns, human posts, shelters and Bread Lady points are Attachments inside the map parts. The code that built the park is gone (in Git history before this commit).

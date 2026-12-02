@@ -21,7 +21,7 @@ Config.Flight = {
 	StaminaRegenGround = 45, -- per second while standing
 	StaminaRegenGlide = 6, -- per second while gliding
 	LandCheckDistance = 3.4, -- ground distance below the root that counts as landing
-	MaxAltitude = 260,
+	MaxAltitude = 120, -- layout v2: keeps flight near the cover (was 260)
 	-- "Look": fly where the camera looks (Config.FlyLook). "Classic": hold-to-flap, Ctrl dives (the table above).
 	-- In Studio, Config.FlyLook.SwapKey swaps the two mid-session.
 	Scheme = "Look",
@@ -506,14 +506,15 @@ Config.Revenge = {
 -- Income multiplier per nest spot. High or far spots are safer and earn less;
 -- low spots near food are exposed and earn more. Ids match Greybox's nest spots.
 Config.NestSpots = {
-	BigTree = 0.85,
-	ChurchSteeple = 0.8,
-	WaterTower = 0.8,
-	FerrisTower = 0.9,
-	Lamppost = 1.3,
-	FountainStatue = 1.25,
-	Billboard = 1.2,
-	Chimney = 1.2,
+	-- Layout v2: every nest is on the edge, so height alone sets the multiplier (lower earns more).
+	Lamppost = 1.3, -- 20 up
+	Chimney = 1.2, -- 30
+	Billboard = 1.15, -- 35
+	BigTree = 0.9, -- 52
+	ClockTower = 0.85, -- 55
+	WaterTower = 0.85, -- 60
+	FerrisTower = 0.8, -- 65
+	ChurchSteeple = 0.8, -- 70
 }
 
 -- Match mode (experiment): short server-wide matches. Score = Crumbs earned this match; spending never lowers it.
@@ -632,7 +633,7 @@ Config.Timeline = {
 		Pieces = 40, -- bread pieces over that time: lots of small free food in one spot
 		GoldenChance = 0.1, -- 1 in 10 pieces is Golden
 		Scatter = 10, -- pieces land up to this far from her (studs)
-		WalkSpeed = 10, -- studs/s to and from the bench
+		WalkSpeed = 16, -- studs/s to and from the bench (about 20 s in from the east street)
 	},
 	Rainstorm = {
 		Seconds = 45, -- every human shelters this long; their food is unguarded
@@ -651,7 +652,7 @@ Config.Timeline = {
 		Seconds = 60, -- he stays this long once he reaches the leader's nest
 		WalkSpeed = 16, -- studs/s across the park to the nest
 		WalkTimeout = 25, -- if he has not arrived by then he steps to the nest
-		StartDistance = 90, -- he walks in from this far out (studs), on the side away from the park centre
+		StartDistance = 70, -- he walks in from this far out (studs), on the side away from the park centre; past 80 an edge nest's start is behind the edge wall
 		Range = 60, -- net range: studs from the leader's nest. The current leader in range is the only target; else the nearest bird in range
 		ReloadSeconds = 2.5, -- one net this often
 		NetSpeed = 35, -- studs/s along the aim: slow, so it can be dodged

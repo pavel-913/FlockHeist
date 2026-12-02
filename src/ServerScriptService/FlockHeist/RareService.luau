@@ -28,11 +28,17 @@ end
 local spawns = {}
 
 function RareService.spawnNow()
-	local spots = {}
+	local spots, rareSpots = {}, {}
 	for _, entry in spawns do
 		if entry.Place then -- only fixed food spots, not snackers' hands
 			table.insert(spots, entry)
+			if entry.RareSpot then -- map Loot attachments marked RareSpot (the plaza blankets)
+				table.insert(rareSpots, entry)
+			end
 		end
+	end
+	if #rareSpots > 0 then
+		spots = rareSpots
 	end
 	local entry = spots[math.random(#spots)]
 	local rarity = rollRarity()

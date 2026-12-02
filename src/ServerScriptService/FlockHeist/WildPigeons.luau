@@ -57,18 +57,18 @@ local api = {
 
 -- Default spots for a place without Workspace.GrowthSpots, on Greybox's landmarks: { name, surface point, risky }.
 local DEFAULT_PERCHES = {
-	{ "PicnicLawn", Vector3.new(-12, 1, -40) },
-	{ "TreeBranch", Vector3.new(0, 19, -141) },
-	{ "ChurchRoof", Vector3.new(-160, 26, -90) },
-	{ "HouseRoof", Vector3.new(-140, 21, 30) },
-	{ "FountainRim", Vector3.new(-46, 3, 84) },
-	{ "BenchBack", Vector3.new(70, 6, -58.8) },
-	{ "HedgeArch", Vector3.new(-70, 14, -40) },
-	{ "Bandstand", Vector3.new(10, 3, 150), true }, -- by the Guard and the cake
-	{ "ClockTower", Vector3.new(110, 56, -20), true }, -- high and exposed
-	{ "HotDogCart", Vector3.new(86, 1, 40) }, -- by the Vendor, who only chases thieves
+	{ "GroveClearing", Vector3.new(-150, 1, -150) },
+	{ "GroveRock", Vector3.new(-178.4, 10.1, -101.5) },
+	{ "CafeAwning1", Vector3.new(118, 10.6, -172) },
+	{ "CafeAwning2", Vector3.new(172, 10.6, -118) },
+	{ "Bridge", Vector3.new(-150, 9.5, 150) },
+	{ "BenchRing1", Vector3.new(109.8, 5.5, 45.5) },
+	{ "BenchRing2", Vector3.new(-109.8, 5.5, 45.5) },
+	{ "BenchRing3", Vector3.new(45.5, 5.5, -109.8) },
+	{ "BandstandRoof", Vector3.new(150, 17, 150), true }, -- over the cake: the Guard chases anyone this close
+	{ "FountainRim", Vector3.new(-6, 3, -6), true }, -- mid-plaza, where everyone crosses
 }
-local DEFAULT_CUPS = { Vector3.new(-89, 4.8, 33), Vector3.new(-89, 4.8, 59) } -- the two cafe tables
+local DEFAULT_CUPS = { Vector3.new(147, 4.8, -166), Vector3.new(147, 4.8, -140) } -- the two cafe tables
 
 -- Builds Workspace.GrowthSpots from the defaults. Run once in Edit to put the folder in the place.
 function WildPigeons.buildDefaultSpots(): Folder
