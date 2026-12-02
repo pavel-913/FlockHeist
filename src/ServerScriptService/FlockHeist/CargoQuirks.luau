@@ -143,16 +143,18 @@ function CargoQuirks.rotation(cargo): CFrame
 	return CFrame.identity
 end
 
--- What this cargo pays each carrier right now, before any order bonus.
-function CargoQuirks.payout(cargo): number
+-- What this cargo pays a carrier right now, before any order bonus. `penaltyScale` shrinks what the quirk
+-- took off (Hauler "Big wings": 0.5); nil = the whole penalty.
+function CargoQuirks.payout(cargo, penaltyScale: number?): number
 	local def, q = cargo.Def, cargo.Quirk
+	local pays = def.Value
 	if def.Quirk == "Slices" and q then
 		local tuning = Config.Quirks.Slices
-		return math.max(0, def.Value - (tuning.Count - q.Slices) * tuning.LossPerSlice)
+		pays = math.max(0, def.Value - (tuning.Count - q.Slices) * tuning.LossPerSlice)
 	elseif def.Quirk == "Quality" and q then
-		return math.floor(def.Value * q.Quality / 100 + 0.5)
+		pays = math.floor(def.Value * q.Quality / 100 + 0.5)
 	end
-	return def.Value
+	return def.Value - (def.Value - pays) * (penaltyScale or 1)
 end
 
 -- The quirk state the carrier's tag shows ("3/4 slices", "80%", "FIZZ!"), or nil.

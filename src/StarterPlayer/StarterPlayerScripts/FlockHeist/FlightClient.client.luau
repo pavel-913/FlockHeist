@@ -113,7 +113,7 @@ local function statLevel(stat: string): number
 end
 
 local function staminaMax(): number
-	return F.StaminaMax + (statLevel("Stamina") - 1) * Config.Stats.Stamina.PerLevel
+	return F.StaminaMax + (statLevel("Stamina") - 1) * Config.Stats.Stamina.PerLevel + (Config.skill(player, "Explorer1") or 0)
 end
 
 -- Espresso (WildPigeons growth mode): the server sets EspressoUntil when a cup is grabbed.
@@ -128,7 +128,7 @@ end
 
 local function speedBonus(): number
 	local espresso = if onEspresso() then Config.Growth.EspressoSpeed else 1
-	local leaves = if inLeaves() then F.LeafSpeed else 1
+	local leaves = if inLeaves() then Config.skill(player, "Explorer2") or F.LeafSpeed else 1
 	return (1 + (statLevel("Speed") - 1) * Config.Stats.Speed.PerLevel) * espresso * leaves
 end
 
@@ -191,7 +191,8 @@ local trackArrow = makeArrow("TrackArrow", UIStyle.Icons.Target, C.Red, false)
 local raidArrow = makeArrow("RaidArrow", UIStyle.Icons.Warning, C.Red, false)
 local nestArrow = makeArrow("NestArrow", "Nest", C.Green, false)
 local foodArrow = makeArrow("FoodArrow", "Pin", C.Yellow, true) -- yellow: a hint, never red
-local POINTERS = { trackArrow, raidArrow, nestArrow, foodArrow } -- priority order
+local noseArrow = makeArrow("NoseArrow", UIStyle.Icons.Star, C.Yellow, false) -- Explorer "Treasure nose"
+local POINTERS = { trackArrow, raidArrow, nestArrow, foodArrow, noseArrow } -- priority order
 
 -- Stamina ring beside the bird (Config.Hud.StaminaRing, offset to its side): 12 dots, hidden when full, red under 25%.
 local RING_DOTS = 12
@@ -793,6 +794,17 @@ ProximityPromptService.PromptShown:Connect(function(prompt)
 		holdStart = nil
 	end
 	shownPrompt = prompt
+	-- This bird's own hold time for it (the server's is everyone's base): its own trophy is instant, and the
+	-- Thief nodes shorten food ("Quick claws") and other birds' trophies ("Light touch").
+	local part = prompt.Parent
+	local weight = part and part:GetAttribute("Weight")
+	if weight then
+		local owner = part:GetAttribute("TrophyOwner")
+		local hold = Config.grabSeconds(weight, owner ~= nil)
+		prompt.HoldDuration = if owner == player.UserId then 0
+			elseif owner then math.max(0, hold - (Config.skill(player, "Thief4") or 0))
+			else hold * (Config.skill(player, "Thief1") or 1)
+	end
 end)
 ProximityPromptService.PromptHidden:Connect(function(prompt)
 	if prompt == shownPrompt then
@@ -1057,9 +1069,6 @@ local function grabPress()
 	local prompt = shownPrompt
 	if not prompt or blockedReason(prompt) or nestClosed(prompt) then
 		return
-	end
-	if prompt.Parent and prompt.Parent:GetAttribute("TrophyOwner") == player.UserId then
-		prompt.HoldDuration = 0 -- carrying your own trophy back is instant
 	end
 	prompt:InputHoldBegin()
 	if prompt.HoldDuration <= 0 then
@@ -1423,6 +1432,44 @@ local function updateFoodPointer()
 	end
 end
 
+-- Explorer nodes, every Progress.ExplorerTickSeconds: "Keen eye" draws rolled loot's sparkles bigger on this
+-- screen (as big from 1.5x as far), and "Treasure nose" points at the nearest Shiny-or-better item nobody holds.
+local lastExplorer = 0
+local function updateExplorer()
+	local now = os.clock()
+	if now - lastExplorer < Config.Progress.ExplorerTickSeconds then
+		return
+	end
+	lastExplorer = now
+	noseArrow.Target = nil
+	local root = bird.Root
+	local world = Workspace:FindFirstChild("FlockHeist")
+	local loot = world and world:FindFirstChild("Loot")
+	if not root or not loot then
+		return
+	end
+	local size = Config.Rarity.SparkleSize * (Config.skill(player, "Explorer3") or 1)
+	local nose = Config.skill(player, "Explorer5") ~= nil
+	local best, bestDistance = nil, math.huge
+	for _, part in loot:GetChildren() do
+		if part:IsA("BasePart") and part:GetAttribute("Roll") then
+			local sparkle = part:FindFirstChildWhichIsA("ParticleEmitter", true)
+			if sparkle and sparkle:GetAttribute("DrawnSize") ~= size then
+				sparkle:SetAttribute("DrawnSize", size)
+				sparkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, size), NumberSequenceKeypoint.new(1, 0) })
+			end
+			local distance = (part.Position - root.Position).Magnitude
+			if nose and distance < bestDistance and part.Transparency < 1 and not part:GetAttribute("TrophyOwner") and (part:GetAttribute("LiftNow") or 0) == 0 then
+				best, bestDistance = part, distance
+			end
+		end
+	end
+	if best then
+		noseArrow.Target = best.Position
+		noseArrow.Until = math.huge
+	end
+end
+
 -- Revenge mark: a red target icon over the bird who raided you (no text). Made on your own client, so only
 -- you see it; like every world label it does not show through walls.
 remotes:WaitForChild("RevengeMark").OnClientEvent:Connect(function(raider: Player, seconds: number)
@@ -1535,7 +1582,7 @@ end
 -- Look: is a menu up that needs the cursor? (Roblox's own menu, the Upgrades panel, the results screen)
 local upgradePanel: GuiObject? = nil
 local function menuOpen(): boolean
-	if GuiService.MenuIsOpen then
+	if GuiService.MenuIsOpen or player:GetAttribute("InMenu") then -- Roblox's menu, or ours between matches
 		return true
 	end
 	upgradePanel = upgradePanel or player.PlayerGui:FindFirstChild("UpgradePanel", true)
@@ -1657,6 +1704,7 @@ RunService.RenderStepped:Connect(function(dt)
 	updateTracking()
 	updateNestPointer()
 	updateFoodPointer()
+	updateExplorer()
 	local shown = false
 	for _, arrow in POINTERS do
 		if shown then

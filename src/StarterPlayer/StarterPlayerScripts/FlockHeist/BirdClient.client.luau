@@ -141,7 +141,7 @@ RunService.PreSimulation:Connect(function()
 		PigeonModel.pose(b.Joints, poseFor(humanoid, root, b, t, scale), scale)
 
 		local collar = character:FindFirstChild("Collar")
-		local color = nestColor(p)
+		local color = p:GetAttribute("Collar") or nestColor(p) -- a bought collar colour (Config.Cosmetics), else the nest's
 		if collar and collar.Color ~= color then
 			collar.Color = color
 		end

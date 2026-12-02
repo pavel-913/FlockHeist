@@ -22,6 +22,7 @@ local CargoService = require(here:WaitForChild("CargoService"))
 local MatchService = require(here:WaitForChild("MatchService"))
 local MatchTimeline = require(here:WaitForChild("MatchTimeline"))
 local PestControl = require(here:WaitForChild("PestControl"))
+local ProgressService = require(here:WaitForChild("ProgressService"))
 local RareService = require(here:WaitForChild("RareService"))
 local StatService = require(here:WaitForChild("StatService"))
 local WildPigeons = require(here:WaitForChild("WildPigeons"))
@@ -195,6 +196,20 @@ local ACTIONS = {
 		end
 		target:Kick("An admin removed you from this server.")
 		return target.Name .. " kicked"
+	end,
+
+	-- Progress (the admin's own profile)
+	GiveXp = function(admin)
+		return ProgressService.adminGive(admin, "XP", Admin.XpStep)
+	end,
+	GiveFeathers = function(admin)
+		return ProgressService.adminGive(admin, "Feathers", Admin.FeatherStep)
+	end,
+	ResetProfile = function(admin)
+		return ProgressService.adminReset(admin)
+	end,
+	UnlockNodes = function(admin)
+		return ProgressService.adminUnlockAll(admin)
 	end,
 
 	-- Bird size

@@ -1,8 +1,8 @@
 --!nonstrict
 -- MatchClient (match experiment): the match HUD, built with UIStyle.
 --
---   Centre        at match end: the results screen: the top three birds on a podium, your rewards (XP lines and
---                 an award), and a Next match button counting down. A cream panel that fits a phone screen.
+--   Centre        at match end: the results screen: the top three birds on a podium, your rewards (XP, Feathers,
+--                 a level-up, an award), and a Continue button that opens the menu (MenuClient).
 --   Top right     a round minimap (in the HUD root) that turns with the camera: faint outlines of the landmarks (tree,
 --                 bandstand, cafe, cart, the path loop), free nest spots, you, your nest, other nests in owner colours,
 --                 the crown, rare spawns, and a trophy you track (its local TrackUntil attribute, after the "stolen" banner).
@@ -99,9 +99,16 @@ podium.Parent = results
 
 local rewards = UIStyle.panel({ Name = "Rewards", Size = UDim2.fromOffset(200, 200), Parent = results })
 
-local nextButton = UIStyle.button({ Name = "NextMatch", Color = "Yellow", Text = "Next match", TextSize = T.Heading, Size = UDim2.fromOffset(MENU.NextButtonWidth, MENU.NextButtonHeight), Position = UDim2.fromScale(0.5, 1), AnchorPoint = Vector2.new(0.5, 1), Parent = results })
+local nextButton = UIStyle.button({ Name = "NextMatch", Color = "Yellow", Text = "Continue", TextSize = T.Heading, Size = UDim2.fromOffset(MENU.NextButtonWidth, MENU.NextButtonHeight), Position = UDim2.fromScale(0.5, 1), AnchorPoint = Vector2.new(0.5, 1), Parent = results })
 nextButton.Button.Activated:Connect(function()
-	results.Visible = false -- back to the park until the next match starts
+	results.Visible = false
+	remotes:WaitForChild("Menu"):FireServer("Open") -- the menu, until the next match (the server sets InMenu)
+end)
+-- The server opens the menu by itself after Config.Progress.ResultsSeconds.
+player:GetAttributeChangedSignal("InMenu"):Connect(function()
+	if player:GetAttribute("InMenu") then
+		results.Visible = false
+	end
 end)
 
 -- The group fits the screen inside the Results margins: `columns` podium columns of up to ColumnWidth, the rewards
@@ -339,27 +346,16 @@ local function showResults(list)
 	if not mine then
 		line("Join a match to earn XP", nil, nil, true)
 	else
-		line("Rewards", string.format("+%d XP", mine.Xp), nil, true)
-		local parts = mine.XpParts or {}
-		local placeXp = nil
-		for _, part in parts do
-			if part.Kind == "Place" then
-				placeXp = part.Xp
-			end
+		line("Rewards", string.format("%s of %d", ordinal(rank), #list), nil, true)
+		line("XP", string.format("+%d", mine.Xp), I.Star)
+		line("Feathers", string.format("+%d", mine.Feathers or 0), I.Bird)
+		if mine.LevelUp then
+			line(string.format("Level up! Bird Level %d", mine.LevelUp), nil, I.MedalGold)
 		end
-		line(string.format("%s of %d", ordinal(rank), #list), if placeXp then string.format("+%d", placeXp) else nil)
-		for _, part in parts do
-			if part.Kind ~= "Place" then
-				local text = if part.Kind == "Finish" then "Finished"
-					elseif part.Kind == "Banks" then string.format("%d %s", part.Count, if part.Count == 1 then "bank" else "banks")
-					elseif part.Kind == "Raids" then string.format("%d %s", part.Count, if part.Count == 1 then "raid" else "raids")
-					else part.Award or "Award"
-				line(text, string.format("+%d", part.Xp), if part.Kind == "Award" then AWARD_ICONS[part.Award] or I.Star else nil)
-			end
+		if mine.Award then
+			line(mine.Award, nil, AWARD_ICONS[mine.Award] or I.Star)
 		end
-		if #parts == 0 then
-			line("No XP: nothing banked")
-		elseif mine.Saved == false then
+		if mine.Saved == false then
 			line("Not saved this time")
 		end
 	end
@@ -408,10 +404,10 @@ results:GetPropertyChangedSignal("Visible"):Connect(function()
 	for _, name in { "FlockHeistHud", "FlockHeistTopbar" } do
 		local hud = player.PlayerGui:FindFirstChild(name)
 		if hud then
-			hud.Enabled = not results.Visible
+			hud.Enabled = not results.Visible and not player:GetAttribute("InMenu")
 		end
 	end
-	GuiService.TouchControlsEnabled = not results.Visible
+	GuiService.TouchControlsEnabled = not results.Visible and not player:GetAttribute("InMenu")
 end)
 
 remotes:WaitForChild("MatchResults").OnClientEvent:Connect(showResults)
@@ -420,7 +416,7 @@ remotes:WaitForChild("MatchResults").OnClientEvent:Connect(showResults)
 RunService.RenderStepped:Connect(function()
 	if results.Visible then
 		local left = (sharedFolder:GetAttribute("NextMatchAt") or Workspace:GetServerTimeNow()) - Workspace:GetServerTimeNow()
-		nextButton:setText("Next match " .. clockText(left))
+		nextButton:setText("Continue  " .. clockText(left))
 	end
 end)
 sharedFolder:GetAttributeChangedSignal("MatchState"):Connect(function()

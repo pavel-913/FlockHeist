@@ -3,9 +3,10 @@
 --
 -- Match mode: Crumbs, stat levels and trophies belong to the match, so they are no longer loaded or
 -- written. Their old saved values stay in the profile untouched (Crumbs, Stats, Trophies).
--- Saved and loaded: XP (Bird Level comes later), and GuideDone: whether the first-minute guide has been
--- shown (it is set at the end of the player's first match; the client reads the Guide attribute). Old profiles may still hold PeakNestValue from the
--- dropped Raid Rating; nothing reads it.
+-- Saved and loaded: the progress fields (XP, Level, Feathers, Skills, Species, Cosmetics, Records, Quests),
+-- which ProgressService reads and writes through DataService.data, and GuideDone: whether the first-minute
+-- guide has been shown (it is set at the end of the player's first match; the client reads the Guide
+-- attribute). Old profiles may still hold PeakNestValue from the dropped Raid Rating; nothing reads it.
 -- Not saved: nest spot, lock, shields and timers.
 --
 -- Leaving: the nest and its trophies leave the server with the player, then the session ends and saves.
@@ -27,16 +28,41 @@ local TEMPLATE = {
 	Stats = { Lift = 1, Speed = 1, Stamina = 1, Grip = 1 }, -- saved stat levels; kept but not applied in match mode
 	Trophies = {}, -- open-world trophies; kept but unused in match mode
 	Initialized = false,
-	XP = 0, -- from matches; Bird Level comes later
+	XP = 0, -- from matches (Config.Progress)
 	GuideDone = false, -- the first-minute guide shows until the end of the first match
+	Level = 1, -- Bird Level, from XP (Config.levelFor)
+	Feathers = 0,
+	Skills = {}, -- owned skill node ids
+	Species = { Owned = {}, Selected = Config.Species[1].Id }, -- Owned: bought ones; Price 0 needs no entry
+	Cosmetics = { Owned = {}, Selected = Config.Cosmetics[1].Id },
+	Records = { Matches = 0, Wins = 0, BestScore = 0 },
+	Quests = { Day = 0, Progress = {}, Paid = {} }, -- Day: the UTC day the progress belongs to
 }
+-- What "reset my profile" (admin panel) puts back to the template.
+local PROGRESS_KEYS = { "XP", "GuideDone", "Level", "Feathers", "Skills", "Species", "Cosmetics", "Records", "Quests" }
+
+local function deepCopy(value)
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for key, item in value do
+		copy[key] = deepCopy(item)
+	end
+	return copy
+end
 
 local store = nil
 local profiles: { [Player]: any } = {}
 
 local api = {
 	ReleaseNest = function(_player: Player) end,
+	OnLoaded = function(_player: Player) end, -- the profile is ready (ProgressService)
 }
+
+local function setGuide(player: Player, data)
+	player:SetAttribute("Guide", (Config.Guide.ForceShow or not data.GuideDone) or nil) -- GuideClient runs the guide while this is true
+end
 
 local function onPlayerAdded(player: Player)
 	local profile = if Config.Data.DebugForceLoadFail
@@ -68,19 +94,27 @@ local function onPlayerAdded(player: Player)
 
 	local data = profile.Data
 	data.Initialized = true
-	player:SetAttribute("XP", data.XP)
-	player:SetAttribute("Guide", (Config.Guide.ForceShow or not data.GuideDone) or nil) -- GuideClient runs the guide while this is true
+	setGuide(player, data)
 	player:SetAttribute("DataLoaded", true) -- for playtest checks and future loading screens
+	api.OnLoaded(player)
 end
 
--- Adds match XP to the profile. Returns false if the profile is not loaded (nothing is saved then).
-function DataService.addXp(player: Player, amount: number): boolean
+-- The player's saved table, or nil while the profile is not loaded. Changes to it are saved.
+function DataService.data(player: Player)
 	local profile = profiles[player]
-	if not profile then
+	return profile and profile.Data
+end
+
+-- Admin: the progress fields go back to a new player's. Returns false if the profile is not loaded.
+function DataService.resetProgress(player: Player): boolean
+	local data = DataService.data(player)
+	if not data then
 		return false
 	end
-	profile.Data.XP += amount
-	player:SetAttribute("XP", profile.Data.XP)
+	for _, key in PROGRESS_KEYS do
+		data[key] = deepCopy(TEMPLATE[key])
+	end
+	setGuide(player, data)
 	return true
 end
 

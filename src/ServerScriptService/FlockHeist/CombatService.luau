@@ -49,6 +49,9 @@ local api = {
 		return false
 	end,
 	OnPeckHit = function(_pecker: Player) end, -- for the Top Pecker award
+	MovePigeon = function(_from: Player, _to: Player): boolean -- Thief "Pickpocket"
+		return false
+	end,
 }
 
 local function getRoot(player: Player): BasePart?
@@ -95,7 +98,7 @@ local function reachOf(pecker: Player, root: BasePart): number
 	local tuning = Config.Combat
 	local nest = api.NestOf(pecker)
 	if nest and (root.Position - nest.Top).Magnitude <= tuning.DefenderRadius then
-		return tuning.DefenderRange
+		return tuning.DefenderRange + (Config.skill(pecker, "Guardian2") or 0)
 	end
 	return tuning.HitRange
 end
@@ -189,6 +192,11 @@ local function hit(pecker: Player, victim: Player, from: Vector3)
 		api.Notify(victim, string.format("%s pecked you!", pecker.DisplayName))
 		if grabbed then
 			api.Notify(pecker, string.format("Snatched the %s!", string.lower(loot)))
+			for _ = 1, Config.skill(pecker, "Thief5") or 0 do -- "Pickpocket": the snatch takes a pigeon too
+				if api.MovePigeon(victim, pecker) then
+					api.Notify(pecker, "Pickpocket! +1 pigeon", "Reward", "Bird")
+				end
+			end
 			api.Feed(string.format("%s snatched %s's %s!", pecker.DisplayName, victim.DisplayName, loot))
 		else
 			api.Notify(pecker, string.format("Knocked the %s loose!", string.lower(loot)))
@@ -237,8 +245,9 @@ function CombatService.peck(pecker: Player)
 	if (pecker:GetAttribute("DizzyUntil") or 0) > Workspace:GetServerTimeNow() then
 		return
 	end
-	readyAt[pecker] = now + tuning.CooldownSeconds
-	pecker:SetAttribute("PeckReadyAt", Workspace:GetServerTimeNow() + tuning.CooldownSeconds)
+	local cooldown = tuning.CooldownSeconds - (Config.skill(pecker, "Thief2") or 0)
+	readyAt[pecker] = now + cooldown
+	pecker:SetAttribute("PeckReadyAt", Workspace:GetServerTimeNow() + cooldown)
 	if api.DropShield(pecker) then
 		api.Notify(pecker, "Shield dropped.") -- attacking ends your own protection
 	end

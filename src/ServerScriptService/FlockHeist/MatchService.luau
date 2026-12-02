@@ -7,8 +7,10 @@
 --   Score     Crumbs earned this match, kept in leaderstats.Score. Any rise in Crumbs while a match
 --             runs adds to it; spending lowers Crumbs but never the score.
 --   Leader    the highest score is MatchLeader; clients draw the crown (LabelClient). Ties keep the current leader.
---   End       ranking, XP by placement and actions (saved by DataService), results sent to every client.
---             Awards (Config.Match.Awards): at most one per player, +AwardXp each.
+--   End       ranking, XP and Feathers by score and place (ProgressService.reward), results sent to every client.
+--             Awards (Config.Match.Awards): at most one per player, a title only.
+--   Break     the intermission ends early once everyone in the menu is Ready (ProgressService.allReady). A bird
+--             still in the menu at the start is not spawned (EnterMatch); it spawns when it presses Play.
 --   Late join a player who first joins mid-match gets CatchUpShare of the median score in Crumbs (once per match). Their nest
 --             already has the join shield (Config.Raid.JoinProtectSeconds). Tracked by UserId: leaving and
 --             rejoining the same match gives nothing extra.
@@ -40,7 +42,13 @@ local api = {
 	NestOf = function(_player: Player)
 		return nil
 	end,
-	AddXp = function(_player: Player, _amount: number): boolean
+	Reward = function(_player: Player, _rank: number, _score: number) -- ProgressService.reward
+		return { Xp = 0, Feathers = 0, Saved = false }
+	end,
+	EnterMatch = function(_player: Player): boolean -- false: still in the menu, do not spawn it yet
+		return true
+	end,
+	AllReady = function(): boolean
 		return false
 	end,
 	Notify = function(_player: Player, _text: string) end,
@@ -160,7 +168,9 @@ local function startMatch()
 		end
 		api.ResetStats(player)
 		joinedThisMatch[player.UserId] = true
-		task.spawn(player.LoadCharacter, player) -- CharacterAdded puts them on their nest
+		if api.EnterMatch(player) then -- after the reset: a skill may give a pigeon
+			task.spawn(player.LoadCharacter, player) -- CharacterAdded puts them on their nest
+		end
 	end
 	leader = nil
 	sharedFolder:SetAttribute("MatchLeader", nil)
@@ -222,43 +232,21 @@ local function endMatch()
 	running = false
 	api.OnMatchEnd()
 	printReport()
-	local xp = Config.Match.Xp
 	local results = {}
 	local ranked = ranking()
 	local awards = assignAwards(ranked)
 	for rank, player in ranked do
 		local score = scoreOf(player)
-		local done = actionsOf(player)
-		-- The XP, line by line for the results screen's rewards panel (the total is unchanged).
-		local parts = {}
-		if score > 0 then -- standing still earns nothing
-			if xp.Place[rank] then
-				table.insert(parts, { Kind = "Place", Count = rank, Xp = xp.Place[rank] })
-			end
-			table.insert(parts, { Kind = "Finish", Xp = xp.Finish })
-			if done.Banks > 0 then
-				table.insert(parts, { Kind = "Banks", Count = done.Banks, Xp = done.Banks * xp.PerBank })
-			end
-			if done.Raids > 0 then
-				table.insert(parts, { Kind = "Raids", Count = done.Raids, Xp = done.Raids * xp.PerRaid })
-			end
-		end
-		if awards[player] then
-			table.insert(parts, { Kind = "Award", Award = awards[player], Xp = Config.Match.AwardXp })
-		end
-		local earned = 0
-		for _, part in parts do
-			earned += part.Xp
-		end
-		local saved = earned > 0 and api.AddXp(player, earned)
+		local reward = api.Reward(player, rank, score)
 		table.insert(results, {
 			UserId = player.UserId,
 			Name = player.DisplayName,
 			Score = score,
-			Xp = earned,
-			XpParts = parts,
+			Xp = reward.Xp,
+			Feathers = reward.Feathers,
+			LevelUp = reward.LevelUp,
 			Award = awards[player],
-			Saved = saved,
+			Saved = reward.Saved,
 		})
 	end
 	leader = nil
@@ -482,7 +470,16 @@ function MatchService.init(options)
 			pausedLeft = nil
 			sharedFolder:SetAttribute("MatchPausedLeft", nil)
 			endMatch()
-			task.wait(Config.Match.IntermissionSeconds)
+			-- The intermission, cut to ReadyStartSeconds once everyone in the menu is Ready.
+			local nextAt = os.clock() + Config.Match.IntermissionSeconds
+			local hurry = Config.Progress.ReadyStartSeconds
+			while os.clock() < nextAt do
+				if nextAt - os.clock() > hurry and api.AllReady() then
+					nextAt = os.clock() + hurry
+					sharedFolder:SetAttribute("NextMatchAt", Workspace:GetServerTimeNow() + hurry)
+				end
+				task.wait(Config.Match.LeaderTickSeconds)
+			end
 		end
 	end)
 end

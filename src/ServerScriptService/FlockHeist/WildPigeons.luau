@@ -199,9 +199,10 @@ local function step()
 				if cup:GetAttribute("Ready") and (root.Position - cup.Position).Magnitude <= Growth.EspressoRadius then
 					setCup(cup, false)
 					cupReadyAt[cup] = now + Growth.EspressoRespawnSeconds
-					player:SetAttribute("EspressoUntil", Workspace:GetServerTimeNow() + Growth.EspressoSeconds)
+					local seconds = Growth.EspressoSeconds + (Config.skill(player, "Explorer4") or 0)
+					player:SetAttribute("EspressoUntil", Workspace:GetServerTimeNow() + seconds)
 					Sfx.play("Upgrade", root)
-					api.Notify(player, string.format("Espresso! Speed for %ds", Growth.EspressoSeconds), "Reward", "Speed")
+					api.Notify(player, string.format("Espresso! Speed for %ds", seconds), "Reward", "Speed")
 					api.OnEspresso(player)
 				end
 			end

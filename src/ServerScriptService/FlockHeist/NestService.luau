@@ -46,7 +46,7 @@ local api = {
 		return 0
 	end,
 	RemoveTrophies = function(_nest) end,
-	RaidAlert = function(_player: Player, _nestPosition: Vector3) end,
+	RaidAlert = function(_player: Player, _nestPosition: Vector3, _thief: Player?) end, -- thief: who lifted the trophy (nil for the Alarm)
 	MoveTrophies = function(_from, _to) end,
 	KnockLoose = function(_nest) end,
 	RevengeMark = function(_victim: Player, _raider: Player, _seconds: number) end,
@@ -167,6 +167,7 @@ local function createNest(spot, index: number, folder: Instance)
 		LockedUntil = 0, -- the owner's Lock button; moves with the owner
 		Slots = {}, -- [slot index] = true while a trophy sits there
 		LastAlert = -math.huge,
+		Landed = {}, -- [Player] = true while that other bird stands on this nest (Guardian "Alarm")
 		IncomeCarry = 0, -- fractional Crumbs not yet paid
 	}
 	table.insert(nests, nest)
@@ -390,12 +391,14 @@ function NestService.lock(player: Player)
 		api.Notify(player, string.format("Lock ready in %ds", math.ceil(wait)))
 		return
 	end
-	nest.LockedUntil = now + tuning.DurationSeconds
-	lockReadyAt[player] = nest.LockedUntil + tuning.RechargeSeconds
+	local duration = tuning.DurationSeconds + (Config.skill(player, "Guardian1") or 0)
+	local recharge = tuning.RechargeSeconds - (Config.skill(player, "Guardian3") or 0)
+	nest.LockedUntil = now + duration
+	lockReadyAt[player] = nest.LockedUntil + recharge
 	-- The HUD counts down in server time.
 	local serverNow = Workspace:GetServerTimeNow()
-	player:SetAttribute("LockedUntil", serverNow + tuning.DurationSeconds)
-	player:SetAttribute("LockReadyAt", serverNow + tuning.DurationSeconds + tuning.RechargeSeconds)
+	player:SetAttribute("LockedUntil", serverNow + duration)
+	player:SetAttribute("LockReadyAt", serverNow + duration + recharge)
 	api.KnockLoose(nest)
 	Sfx.play("Upgrade", nest.Part)
 	updateNest(nest, now)
@@ -409,7 +412,7 @@ function NestService.onRaidStarted(nest, thief: Player)
 		return
 	end
 	nest.LastAlert = now
-	api.RaidAlert(owner, nest.Top) -- the red "stolen" banner comes from the TrophyTaken remote (CargoService)
+	api.RaidAlert(owner, nest.Top, thief) -- the red "stolen" banner comes from the TrophyTaken remote (CargoService)
 end
 
 -- A trophy from this nest was banked in someone else's nest: shield it for a while.
@@ -423,7 +426,7 @@ function NestService.onRaided(nest, thieves: { Player }, value: number)
 	for _, thief in thieves do
 		if victim and thief ~= victim then
 			if hasRevenge(thief, victim, now) then
-				local bonus = math.floor(value * tuning.BonusMultiplier * api.BankMultiplier())
+				local bonus = math.floor(value * tuning.BonusMultiplier * api.BankMultiplier() * (Config.skill(thief, "Guardian4") or 1))
 				addCrumbs(thief, bonus)
 				api.Notify(thief, string.format("Revenge! +%d", bonus))
 			end
@@ -464,6 +467,36 @@ function NestService.init(options)
 	for _, player in Players:GetPlayers() do
 		assign(player)
 	end
+
+	-- Guardian "Alarm": the moment another bird stands on a nest whose owner has the node, the owner's raid
+	-- alert fires (pointer, red Lock, minimap flash), without waiting for a trophy to be lifted.
+	local sinceAlarm = 0
+	RunService.Heartbeat:Connect(function(dt)
+		sinceAlarm += dt
+		if sinceAlarm < Config.Progress.AlarmTickSeconds then
+			return
+		end
+		sinceAlarm = 0
+		for _, nest in nests do
+			local owner = nest.Owner
+			local landed = {}
+			if owner and Config.skill(owner, "Guardian5") then
+				for _, player in Players:GetPlayers() do
+					local character = player ~= owner and player.Character
+					local root = character and character:FindFirstChild("HumanoidRootPart")
+					local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+					-- Standing, not flying past: the client holds Physics while it flies.
+					if root and humanoid and humanoid:GetState() ~= Enum.HumanoidStateType.Physics and (root.Position - nest.Top).Magnitude <= Config.Raid.NestRadius then
+						landed[player] = true
+						if not nest.Landed[player] then
+							api.RaidAlert(owner, nest.Top)
+						end
+					end
+				end
+			end
+			nest.Landed = landed
+		end
+	end)
 
 	-- Income and signs.
 	local tuning = Config.Raid

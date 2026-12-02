@@ -194,8 +194,9 @@ end
 
 local function totalLift(cargo): number
 	local sum = 0
+	local shared = #cargo.Carriers > 1
 	for _, player in cargo.Carriers do
-		sum += getLift(player)
+		sum += getLift(player) + (if shared then Config.skill(player, "Hauler4") or 0 else 0) -- "Team lift"
 	end
 	return sum
 end
@@ -365,16 +366,20 @@ local function bank(cargo, nest)
 	local carriers = table.clone(cargo.Carriers)
 	-- Quirks can lower the payout (fallen slices, a squashed cake); an order can multiply it.
 	local multiplier = payoutMultiplier(def.Id, carriers)
-	local value = math.floor(CargoQuirks.payout(cargo) * multiplier * rarityMultiplier(cargo) * rollMultiplier(cargo) + 0.5) -- x1.5 can leave a half
+	local function valueFor(penaltyScale: number?): number
+		return math.floor(CargoQuirks.payout(cargo, penaltyScale) * multiplier * rarityMultiplier(cargo) * rollMultiplier(cargo) + 0.5) -- x1.5 can leave a half
+	end
+	local value = valueFor(nil) -- for the celebration and the match report; a "Big wings" carrier may get more
 	local bonus = if multiplier > 1 then string.format(" (x%d)", multiplier) else ""
 	for _, player in carriers do
 		local stats = player:FindFirstChild("leaderstats")
 		local crumbs = stats and stats:FindFirstChild("Crumbs")
+		local mine = valueFor(Config.skill(player, "Hauler5"))
 		if crumbs then
 			-- Full payout to every carrier. Never split: one more bird must never cost anyone.
-			crumbs.Value += value
+			crumbs.Value += mine
 		end
-		notify(player, string.format("+%d Crumbs%s", value, bonus))
+		notify(player, string.format("+%d Crumbs%s", mine, bonus))
 		removeCarrier(cargo, player)
 	end
 	-- After the personal "Banked" toasts, so a server-wide message is not overwritten by them.
@@ -554,10 +559,8 @@ function createCargo(entry, folder: Instance)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Grab / let go"
 	prompt.ObjectText = def.Name
-	-- A trophy has a fixed hold (its owner's client makes it instant); food's hold grows with Weight.
-	local tuning = Config.Cargo
-	local foodHold = math.min(def.Weight * tuning.GrabSecondsPerWeight, tuning.GrabMaxSeconds)
-	prompt.HoldDuration = if entry.Trophy then tuning.TrophyHoldSeconds elseif foodHold < tuning.GrabInstantBelow then 0 else foodHold
+	-- A trophy has a fixed hold; food's hold grows with Weight. Each client adjusts its own (FlightClient).
+	prompt.HoldDuration = Config.grabSeconds(def.Weight, entry.Trophy ~= nil)
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.MaxActivationDistance = Config.Cargo.GrabDistance + reach
 	prompt.RequiresLineOfSight = false
@@ -766,7 +769,9 @@ local function stepCargo(cargo, dt: number, now: number)
 		1
 	)
 	for _, player in cargo.Carriers do
-		player:SetAttribute("CarrySpeed", speed)
+		-- Hauler "Strong back": a slowed carrier is a little faster, never past full speed.
+		local boost = if speed < 1 then 1 + (Config.skill(player, "Hauler1") or 0) / 100 else 1
+		player:SetAttribute("CarrySpeed", math.min(1, speed * boost))
 	end
 	updateLabel(cargo)
 

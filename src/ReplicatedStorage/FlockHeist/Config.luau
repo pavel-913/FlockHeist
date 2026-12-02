@@ -625,19 +625,13 @@ Config.NestSpots = {
 -- Match mode (experiment): short server-wide matches. Score = Crumbs earned this match; spending never lowers it.
 Config.Match = {
 	LengthSeconds = 600, -- one match
-	IntermissionSeconds = 25, -- between matches, while the results screen shows (its Next match button counts down)
+	IntermissionSeconds = 35, -- between matches: the results screen (Progress.ResultsSeconds), then the menu
 	LeaderTickSeconds = 0.5, -- how often the leader and the crown are checked
 	LeaderboardSize = 5, -- rows on the HUD's live leaderboard
 	CatchUpShare = 0.5, -- a late joiner gets this share of the current median score in Crumbs (first join in a match only)
 	RepeatRaidSeconds = 90, -- one banked raid per raider per victim this often, unless it is revenge; cleared each match
-	Xp = {
-		Place = { 100, 70, 50 }, -- 1st, 2nd, 3rd
-		Finish = 20, -- everyone still there at the end
-		PerBank = 2, -- each fresh loot banked
-		PerRaid = 5, -- each trophy raided into your nest
-	},
-	-- End-of-match awards, in this order; each player gets at most one (ties go to the higher rank).
-	AwardXp = 10,
+	-- Match XP and Feathers: Config.Progress.
+	-- End-of-match awards, in this order; each player gets at most one (ties go to the higher rank). A title only.
 	Awards = {
 		{ Label = "Top Pecker", Stat = "PeckHits" }, -- most peck hits
 		{ Label = "Biggest Heist", Stat = "BiggestBank" }, -- heaviest single fresh-loot bank (Weight)
@@ -660,6 +654,130 @@ Config.Match = {
 		Color3.fromRGB(240, 120, 190),
 	},
 }
+
+-- Progress between matches (ProgressService, MenuClient). Saved: XP, Bird Level, Feathers, skill nodes,
+-- species, cosmetic, records and daily quests.
+Config.Progress = {
+	CrumbsPerXp = 10, -- match XP = floor(Crumbs earned / this) + PlaceXp[rank]
+	CrumbsPerFeather = 50, -- match Feathers = floor(Crumbs earned / this) + PlaceFeathers[rank]
+	PlaceXp = { 50, 30, 20 }, -- 1st, 2nd, 3rd; only with a score above 0
+	PlaceFeathers = { 10, 6, 4 },
+	LevelXp = { 0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200, 4000, 4900, 5900, 7000, 8200, 9500, 11000, 12700, 14600, 16700 }, -- total XP to be at each Bird Level
+	PointLevels = 15, -- every level-up, up to this level, gives one skill point
+	NodeCost = 1, -- skill points per node
+	ResultsSeconds = 8, -- the results screen shows this long, then the menu opens (Continue opens it sooner)
+	ReadyStartSeconds = 3, -- once everyone in the menu is Ready, the match starts this soon
+	AlarmTickSeconds = 0.2, -- Guardian "Alarm": how often nests are checked for a landed raider
+	ExplorerTickSeconds = 0.5, -- Explorer sparkles and "Treasure nose": how often the client looks over the loot
+	XpBarHeight = 16, -- menu: the XP bar and quest bars
+	MenuWidth = 720, -- menu panel, in menu points, at most (it shrinks to the screen)
+	MenuHeight = 400,
+	MenuMargin = 12,
+	TabHeight = 40,
+	NodeHeight = 52, -- one skill node button
+}
+
+function Config.levelFor(xp: number): number
+	local level = 1
+	for index, need in Config.Progress.LevelXp do
+		if xp >= need then
+			level = index
+		end
+	end
+	return level
+end
+
+-- Skill points a bird of this level has earned in all (spent or not).
+function Config.skillPoints(level: number): number
+	return math.min(level, Config.Progress.PointLevels) - 1
+end
+
+-- The skill tree: branches in panel order, each a line of nodes; a node needs the one before it.
+-- Text is shown with Value put in (%g); keep it near 20 characters, it is one line on a node button. The server applies the nodes a bird owns when its match starts
+-- (the Skills player attribute); code reads a node with Config.skill(player, id).
+Config.Skills = {
+	{ Id = "Thief", Name = "Thief", Nodes = {
+		{ Id = "Thief1", Name = "Quick claws", Text = "Grab hold time x%g", Value = 0.9, Icon = "Grip" },
+		{ Id = "Thief2", Name = "Sharp beak", Text = "Peck cooldown -%g s", Value = 0.5, Icon = "Clock" },
+		{ Id = "Thief3", Name = "Soft feet", Text = "Raid alert %g s late", Value = 0.5, Icon = "Warning" },
+		{ Id = "Thief4", Name = "Light touch", Text = "Trophy hold -%g s", Value = 0.1, Icon = "Trophy" },
+		{ Id = "Thief5", Name = "Pickpocket", Text = "Snatch takes %g pigeon", Value = 1, Icon = "Target" },
+	} },
+	{ Id = "Guardian", Name = "Guardian", Nodes = {
+		{ Id = "Guardian1", Name = "Long lock", Text = "Lock +%g s", Value = 5, Icon = "Lock" },
+		{ Id = "Guardian2", Name = "Home beak", Text = "Nest peck reach +%g", Value = 1, Icon = "House" },
+		{ Id = "Guardian3", Name = "Quick lock", Text = "Lock recharge -%g s", Value = 10, Icon = "Clock" },
+		{ Id = "Guardian4", Name = "Grudge", Text = "Revenge bonus x%g", Value = 1.25, Icon = "Coin" },
+		{ Id = "Guardian5", Name = "Alarm", Text = "See raiders land", Value = 1, Icon = "Shield" },
+	} },
+	{ Id = "Hauler", Name = "Hauler", Nodes = {
+		{ Id = "Hauler1", Name = "Strong back", Text = "Slow carry speed +%g%%", Value = 5, Icon = "Speed" },
+		{ Id = "Hauler2", Name = "Old friend", Text = "Start with %g pigeon", Value = 1, Icon = "Bird" },
+		{ Id = "Hauler3", Name = "Tight flock", Text = "Scatter loses %g fewer", Value = 1, Icon = "Flock" },
+		{ Id = "Hauler4", Name = "Team lift", Text = "+%g Lift sharing cargo", Value = 1, Icon = "Upgrade" },
+		{ Id = "Hauler5", Name = "Big wings", Text = "Quirk penalties x%g", Value = 0.5, Icon = "Check" },
+	} },
+	{ Id = "Explorer", Name = "Explorer", Nodes = {
+		{ Id = "Explorer1", Name = "Deep breath", Text = "Max stamina +%g", Value = 8, Icon = "Stamina" },
+		{ Id = "Explorer2", Name = "Leaf dancer", Text = "Leaf speed %g", Value = 0.7, Icon = "Speed" },
+		{ Id = "Explorer3", Name = "Keen eye", Text = "Sparkle range x%g", Value = 1.5, Icon = "Star" },
+		{ Id = "Explorer4", Name = "Coffee lover", Text = "Espresso +%g s", Value = 5, Icon = "Clock" },
+		{ Id = "Explorer5", Name = "Treasure nose", Text = "Points to shiny loot", Value = 1, Icon = "Pin" },
+	} },
+}
+
+-- Every node by Id, with Prev (the node it needs).
+Config.SkillNodes = {}
+for _, branch in Config.Skills do
+	for index, node in branch.Nodes do
+		node.Prev = if index > 1 then branch.Nodes[index - 1].Id else nil
+		Config.SkillNodes[node.Id] = node
+	end
+end
+
+-- The Value of a node this bird has active this match, or nil. Works on the server and the client.
+function Config.skill(player: Player, id: string): number?
+	local active = player:GetAttribute("Skills")
+	return if active and string.find(active, id, 1, true) then Config.SkillNodes[id].Value else nil
+end
+
+-- Species (placeholders: no abilities yet) and the one cosmetic slot (collar colours). Price in Feathers;
+-- Price 0 is owned from the start. The first entry of each is the default choice.
+Config.Species = {
+	{ Id = "Pigeon", Name = "Pigeon", Price = 0 },
+	{ Id = "Sparrow", Name = "Sparrow", Price = 40 },
+	{ Id = "Crow", Name = "Crow", Price = 120 },
+	{ Id = "Parrot", Name = "Parrot", Price = 300 },
+}
+Config.Cosmetics = {
+	{ Id = "Nest", Name = "Nest colour", Price = 0 }, -- no Color: the collar keeps the owner's nest colour
+	{ Id = "Red", Name = "Red collar", Price = 15, Color = Color3.fromRGB(220, 60, 60) },
+	{ Id = "Sky", Name = "Sky collar", Price = 15, Color = Color3.fromRGB(90, 170, 250) },
+	{ Id = "Gold", Name = "Gold collar", Price = 30, Color = Color3.fromRGB(245, 190, 50) },
+}
+
+-- Daily quests (placeholders). Stat is counted by ProgressService: Banks, Raids, Matches. Text takes Goal (%d).
+-- The reward is paid when the goal is reached. Progress resets each UTC day.
+Config.Quests = {
+	{ Id = "Bank", Text = "Bank %d items", Stat = "Banks", Goal = 5, Feathers = 5 },
+	{ Id = "Raid", Text = "Raid %d nests", Stat = "Raids", Goal = 2, Feathers = 8 },
+	{ Id = "Matches", Text = "Finish %d matches", Stat = "Matches", Goal = 2, Feathers = 6 },
+}
+
+Config.Shop = {
+	RobuxPlaceholder = "Coming soon", -- the one disabled button in the Robux section. Never sells a gameplay stat
+}
+
+-- Grab hold time for a prompt: trophies have a fixed hold, food's grows with Weight. The server sets it on
+-- every cargo; the client lowers its own (Thief nodes; its own trophy is instant).
+function Config.grabSeconds(weight: number, trophy: boolean): number
+	local tuning = Config.Cargo
+	if trophy then
+		return tuning.TrophyHoldSeconds
+	end
+	local hold = math.min(weight * tuning.GrabSecondsPerWeight, tuning.GrabMaxSeconds)
+	return if hold < tuning.GrabInstantBelow then 0 else hold
+end
 
 -- Combat (match experiment): the peck, bird against bird. R or the Peck button, anywhere.
 Config.Combat = {
@@ -996,6 +1114,8 @@ Config.Admin = {
 	MatchLengths = { 2, 5, 10, 15 }, -- minutes, the Match tab's length buttons (applies to the current match too)
 	BirdScales = { 0.75, 1, 1.5 }, -- every bird's character scale (the bird test)
 	PigeonStep = 1, -- pigeons per Give or Remove press
+	XpStep = 250, -- XP per Give XP press
+	FeatherStep = 100, -- Feathers per Give Feathers press
 	TeleportHeight = 25, -- studs above the nest top or the quarter's ground
 	ConfirmSeconds = 3, -- End match, Reset and Kick need a second press within this time
 	InfoRefreshSeconds = 0.5, -- the Info tab's FPS, ping and player count

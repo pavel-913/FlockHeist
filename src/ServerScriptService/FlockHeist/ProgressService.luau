@@ -1,0 +1,358 @@
+--!nonstrict
+-- ProgressService (match experiment): what a bird keeps between matches, and the between-matches menu's server side.
+--
+--   Rewards   at match end (MatchService): XP and Feathers from the score and the place (Config.Progress), Bird
+--             Level from total XP, records, and the "Finish matches" quest.
+--   Skills    owned node ids are saved; the nodes a bird plays with are fixed when its match starts, as the
+--             Skills player attribute ("Thief1,Thief2"). Every effect reads it through Config.skill(player, id).
+--   Choices   the selected species (Species attribute; placeholders, no abilities) and collar (Collar attribute,
+--             a Color3 or nil for the nest colour; BirdClient draws it) apply at the same moment.
+--   Quests    Config.Quests, counted here (addQuest), paid in Feathers at the goal, reset each UTC day.
+--   Menu      InMenu and Ready player attributes. The menu opens after the results (Continue, or by itself after
+--             ResultsSeconds) and for a returning player who joins in the intermission; never in a first-ever
+--             match. A bird in the menu has no character. At match start Ready birds spawn; the rest stay in the
+--             menu and spawn when they press Play (no catch-up Crumbs: they were here at the start).
+--   Remotes   Menu (client -> server: action, id), Progress (server -> client: the saved progress to draw).
+--
+-- The saved table is DataService's (DataService.data); everything here writes into it, so it is saved.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
+local Config = require(sharedFolder:WaitForChild("Config"))
+
+local here = script.Parent
+local DataService = require(here:WaitForChild("DataService"))
+local MatchService = require(here:WaitForChild("MatchService"))
+local StatService = require(here:WaitForChild("StatService"))
+
+local P = Config.Progress
+
+local ProgressService = {}
+
+local notify = function(_player: Player, _text: string, _kind: string?, _icon: string?) end
+local progressRemote: RemoteEvent
+local menuOpensAt = 0 -- os.clock() when this intermission's results give way to the menu for everyone
+
+local function find(list, id: any)
+	for _, item in list do
+		if item.Id == id then
+			return item
+		end
+	end
+	return nil
+end
+
+local function owns(owned: { string }, item): boolean
+	return item.Price == 0 or table.find(owned, item.Id) ~= nil
+end
+
+-- Today's quest table: a new UTC day starts every quest again.
+local function questsOf(data)
+	local day = os.time() // 86400
+	if data.Quests.Day ~= day then
+		data.Quests = { Day = day, Progress = {}, Paid = {} }
+	end
+	return data.Quests
+end
+
+local function push(player: Player, data)
+	questsOf(data)
+	player:SetAttribute("XP", data.XP)
+	player:SetAttribute("Level", data.Level)
+	progressRemote:FireClient(player, {
+		XP = data.XP,
+		Level = data.Level,
+		Feathers = data.Feathers,
+		Skills = data.Skills,
+		Species = data.Species,
+		Cosmetics = data.Cosmetics,
+		Records = data.Records,
+		Quests = data.Quests,
+	})
+end
+
+-- Returns the new Bird Level if this XP reached one.
+local function addXp(player: Player, data, amount: number): number?
+	data.XP += amount
+	local level = Config.levelFor(data.XP)
+	local up = level > data.Level
+	data.Level = level
+	if up then
+		notify(player, string.format("Level up! Bird Level %d", level), "Reward", "Star")
+	end
+	return if up then level else nil
+end
+
+-- The saved choices become this match's: skills, species, collar. `starting`: the bird enters a running match
+-- now, so "start with a pigeon" is given.
+local function apply(player: Player, data, starting: boolean)
+	player:SetAttribute("Skills", table.concat(data.Skills, ","))
+	player:SetAttribute("Species", data.Species.Selected)
+	local cosmetic = find(Config.Cosmetics, data.Cosmetics.Selected)
+	player:SetAttribute("Collar", cosmetic and cosmetic.Color)
+	if starting then
+		StatService.addPigeons(player, Config.skill(player, "Hauler2") or 0)
+	end
+end
+
+local function setMenu(player: Player, open: boolean)
+	player:SetAttribute("InMenu", open or nil)
+	player:SetAttribute("Ready", nil)
+	if open and player.Character then
+		player.Character:Destroy() -- no bird while in the menu; it spawns on Ready or Play
+		player.Character = nil
+	end
+end
+
+-- Opens the menu for a bird that may have it now: not during a match, never before its first match has ended.
+local function openMenu(player: Player)
+	local data = DataService.data(player)
+	if data and data.GuideDone and not MatchService.isRunning() and not player:GetAttribute("InMenu") then
+		setMenu(player, true)
+		push(player, data)
+	end
+end
+
+-- Menu actions --------------------------------------------------------------
+-- Each: (player, data, id). `id` comes from the client: checked. Only while the player is in the menu.
+
+local function buy(data, list, owned: { string }, id: any): boolean
+	local item = find(list, id)
+	if not item or owns(owned, item) or data.Feathers < item.Price then
+		return false
+	end
+	data.Feathers -= item.Price
+	table.insert(owned, item.Id)
+	return true
+end
+
+local function choose(list, slot, id: any)
+	local item = find(list, id)
+	if item and owns(slot.Owned, item) then
+		slot.Selected = item.Id
+	end
+end
+
+local ACTIONS = {
+	Ready = function(player)
+		player:SetAttribute("Ready", not player:GetAttribute("Ready") or nil)
+	end,
+	Play = function(player, data) -- still in the menu after the match started
+		if MatchService.isRunning() then
+			setMenu(player, false)
+			apply(player, data, true)
+			task.spawn(player.LoadCharacter, player) -- MatchService puts it on its nest
+		end
+	end,
+	BuyNode = function(_, data, id)
+		local node = type(id) == "string" and Config.SkillNodes[id]
+		if not node or table.find(data.Skills, id) or (node.Prev and not table.find(data.Skills, node.Prev)) then
+			return
+		end
+		if Config.skillPoints(data.Level) - #data.Skills * P.NodeCost >= P.NodeCost then
+			table.insert(data.Skills, id)
+		end
+	end,
+	ResetSkills = function(_, data)
+		data.Skills = {}
+	end,
+	BuySpecies = function(_, data, id)
+		buy(data, Config.Species, data.Species.Owned, id)
+	end,
+	SelectSpecies = function(_, data, id)
+		choose(Config.Species, data.Species, id)
+	end,
+	BuyCosmetic = function(_, data, id)
+		buy(data, Config.Cosmetics, data.Cosmetics.Owned, id)
+	end,
+	SelectCosmetic = function(_, data, id)
+		choose(Config.Cosmetics, data.Cosmetics, id)
+	end,
+}
+
+local function onMenu(player: Player, action: any, id: any)
+	local data = DataService.data(player)
+	if not data then
+		return
+	elseif action == "State" then -- the client started after the first push
+		push(player, data)
+	elseif action == "Open" then -- Continue on the results screen
+		openMenu(player)
+	elseif player:GetAttribute("InMenu") and type(action) == "string" and ACTIONS[action] then
+		ACTIONS[action](player, data, id)
+		push(player, data)
+	end
+end
+
+-- Public API ---------------------------------------------------------------
+
+-- DataService loaded this player's profile.
+function ProgressService.onLoaded(player: Player)
+	local data = DataService.data(player)
+	if not data then
+		return
+	end
+	data.Level = Config.levelFor(data.XP) -- profiles from before levels, or a retuned LevelXp table
+	apply(player, data, MatchService.isRunning())
+	push(player, data)
+	openMenu(player) -- a returning player joining in the intermission
+end
+
+-- Match start, for each player. Returns true if the bird spawns now; false if it stays in the menu (not Ready).
+function ProgressService.onMatchStart(player: Player): boolean
+	if player:GetAttribute("InMenu") and not player:GetAttribute("Ready") then
+		return false
+	end
+	setMenu(player, false)
+	local data = DataService.data(player)
+	if data then
+		apply(player, data, true)
+	end
+	return true
+end
+
+-- The match ended (after the rewards): the menu opens for everyone still on the results after ResultsSeconds.
+function ProgressService.onMatchEnd()
+	menuOpensAt = os.clock() + P.ResultsSeconds
+	task.delay(P.ResultsSeconds, function()
+		for _, player in Players:GetPlayers() do
+			openMenu(player)
+		end
+	end)
+end
+
+-- Is everyone in the menu Ready? Never before the results have given way to the menu.
+function ProgressService.allReady(): boolean
+	if os.clock() < menuOpensAt then
+		return false
+	end
+	local any = false
+	for _, player in Players:GetPlayers() do
+		if player:GetAttribute("InMenu") then
+			if not player:GetAttribute("Ready") then
+				return false
+			end
+			any = true
+		end
+	end
+	return any
+end
+
+-- Match end: XP and Feathers for this place and score, records and the matches quest.
+-- Returns { Xp, Feathers, LevelUp (the new level, if any), Saved } for the results screen.
+function ProgressService.reward(player: Player, rank: number, score: number)
+	local placed = score > 0 -- standing still earns no place bonus
+	local xp = score // P.CrumbsPerXp + (if placed then P.PlaceXp[rank] or 0 else 0)
+	local feathers = score // P.CrumbsPerFeather + (if placed then P.PlaceFeathers[rank] or 0 else 0)
+	local data = DataService.data(player)
+	if not data then
+		return { Xp = xp, Feathers = feathers, Saved = false }
+	end
+	data.Feathers += feathers
+	local levelUp = addXp(player, data, xp)
+	local records = data.Records
+	records.Matches += 1
+	records.Wins += if rank == 1 and placed then 1 else 0
+	records.BestScore = math.max(records.BestScore, score)
+	ProgressService.addQuest(player, "Matches", 1) -- pushes
+	return { Xp = xp, Feathers = feathers, LevelUp = levelUp, Saved = true }
+end
+
+-- `amount` more of a quest stat (Config.Quests' Stat). Reaching a goal pays its Feathers once.
+function ProgressService.addQuest(player: Player, stat: string, amount: number)
+	local data = DataService.data(player)
+	if not data then
+		return
+	end
+	local quests = questsOf(data)
+	for _, quest in Config.Quests do
+		if quest.Stat == stat and not quests.Paid[quest.Id] then
+			local done = math.min(quest.Goal, (quests.Progress[quest.Id] or 0) + amount)
+			quests.Progress[quest.Id] = done
+			if done >= quest.Goal then
+				quests.Paid[quest.Id] = true
+				data.Feathers += quest.Feathers
+				notify(player, string.format("Quest done! +%d Feathers", quest.Feathers), "Reward", "Feather")
+			end
+		end
+	end
+	push(player, data)
+end
+
+-- Admin panel. Each returns the text for the admin.
+function ProgressService.adminGive(player: Player, kind: string, amount: number): string
+	local data = DataService.data(player)
+	if not data then
+		return "Profile not loaded"
+	end
+	if kind == "XP" then
+		addXp(player, data, amount)
+	else
+		data.Feathers += amount
+	end
+	push(player, data)
+	return string.format("+%d %s (level %d, %d XP, %d Feathers)", amount, kind, data.Level, data.XP, data.Feathers)
+end
+
+function ProgressService.adminReset(player: Player): string
+	if not DataService.resetProgress(player) then
+		return "Profile not loaded"
+	end
+	push(player, DataService.data(player))
+	return "Profile reset (this match keeps its skills; the first-match guide is back)"
+end
+
+function ProgressService.adminUnlockAll(player: Player): string
+	local data = DataService.data(player)
+	if not data then
+		return "Profile not loaded"
+	end
+	data.Skills = {}
+	for _, branch in Config.Skills do
+		for _, node in branch.Nodes do
+			table.insert(data.Skills, node.Id)
+		end
+	end
+	push(player, data)
+	return "All nodes owned (they apply from the next match)"
+end
+
+function ProgressService.init(options)
+	notify = options.Notify or notify
+	local remotes = sharedFolder:WaitForChild("Remotes")
+	progressRemote = Instance.new("RemoteEvent")
+	progressRemote.Name = "Progress" -- server -> client: the saved progress (XP, Level, Feathers, Skills, ...)
+	progressRemote.Parent = remotes
+	local menuRemote = Instance.new("RemoteEvent")
+	menuRemote.Name = "Menu" -- client -> server: (action, id); see ACTIONS, plus "State" and "Open"
+	menuRemote.OnServerEvent:Connect(onMenu)
+	menuRemote.Parent = remotes
+
+	-- A character that spawns for a bird in the menu (joining in the intermission) goes again.
+	local function track(player: Player)
+		player.CharacterAdded:Connect(function(character)
+			if player:GetAttribute("InMenu") then
+				task.defer(function()
+					if player:GetAttribute("InMenu") and player.Character == character then
+						character:Destroy()
+						player.Character = nil
+					end
+				end)
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(track)
+	for _, player in Players:GetPlayers() do
+		track(player)
+	end
+end
+
+-- Self-check: every node's Prev exists, and the level maths.
+for id, node in Config.SkillNodes do
+	assert(node.Prev == nil or Config.SkillNodes[node.Prev], "Skill node " .. id .. " needs a missing node")
+end
+assert(Config.levelFor(0) == 1 and Config.levelFor(P.LevelXp[2]) == 2 and Config.skillPoints(1) == 0, "level self-check")
+
+return ProgressService

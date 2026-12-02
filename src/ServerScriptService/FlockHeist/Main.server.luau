@@ -33,6 +33,7 @@ local LeafService = require(script.Parent:WaitForChild("LeafService"))
 local AdminService = require(script.Parent:WaitForChild("AdminService"))
 local BirdService = require(script.Parent:WaitForChild("BirdService"))
 local LootSpawner = require(script.Parent:WaitForChild("LootSpawner"))
+local ProgressService = require(script.Parent:WaitForChild("ProgressService"))
 
 BirdService.init() -- first: players spawn as pigeons
 
@@ -194,6 +195,11 @@ CargoService.init({
 			announce(string.format("%s banked a %s %s!", carriers[1].DisplayName, string.upper(roll), string.lower(def.Name)), "Reward", "Star")
 		end
 		MatchService.onBanked(carriers, def.Weight, value)
+		if MatchService.isRunning() then
+			for _, player in carriers do
+				ProgressService.addQuest(player, "Banks", 1)
+			end
+		end
 		CombatService.onBanked(carriers, value) -- after the payout, so a roll started now pays from the next bank
 	end,
 	OnRobbed = function(guardId: string, player: Player)
@@ -208,10 +214,15 @@ CargoService.init({
 	GripHolds = StatService.gripHolds,
 	CanTakeTrophy = RaidFairness.check,
 	OnTrophyTaken = function(owner: Player, part: BasePart, thief: Player, itemName: string)
-		trophyTakenRemote:FireClient(owner, part, Config.Raid.RecoverySeconds, thief, itemName)
+		-- Thief "Soft feet": the owner hears of it a little later (the raid alert too, below).
+		task.delay(Config.skill(thief, "Thief3") or 0, function()
+			if owner.Parent and part.Parent then
+				trophyTakenRemote:FireClient(owner, part, Config.Raid.RecoverySeconds, thief, itemName)
+			end
+		end)
 	end,
 	Jolt = function(player: Player, push: Vector3)
-		joltRemote:FireClient(player, push)
+		joltRemote:FireClient(player, push * (Config.skill(player, "Hauler5") or 1)) -- "Big wings": a weaker fizz jet
 	end,
 })
 
@@ -234,13 +245,22 @@ NestService.init({
 	end,
 	OnRaided = function(victim: Player, thieves: { Player }, value: number): number
 		MatchService.onRaided(victim, thieves)
+		if MatchService.isRunning() then
+			for _, thief in thieves do
+				ProgressService.addQuest(thief, "Raids", 1)
+			end
+		end
 		-- Leader bounty, before the crown can move. Golden Hour doubles it (Crumbs for banking a stolen trophy).
 		CombatService.onRaided(victim, thieves, value * MatchService.bankMultiplier())
 		feed(string.format("%s raided %s's nest!", thieves[1].DisplayName, victim.DisplayName))
 		return RaidFairness.onRaided(victim, thieves, value)
 	end,
-	RaidAlert = function(player: Player, nestPosition: Vector3)
-		raidAlertRemote:FireClient(player, nestPosition)
+	RaidAlert = function(player: Player, nestPosition: Vector3, thief: Player?)
+		task.delay(thief and Config.skill(thief, "Thief3") or 0, function()
+			if player.Parent then
+				raidAlertRemote:FireClient(player, nestPosition)
+			end
+		end)
 	end,
 })
 
@@ -257,6 +277,7 @@ CombatService.init({
 	end,
 	DropShield = NestService.dropJoinShield,
 	OnPeckHit = MatchService.onPeckHit,
+	MovePigeon = StatService.movePigeon, -- Thief "Pickpocket"
 })
 
 peckRemote.OnServerEvent:Connect(function(player)
@@ -273,8 +294,13 @@ RareService.init({
 	NotifyAll = notifyAll,
 })
 
+ProgressService.init({
+	Notify = notify,
+})
+
 DataService.init({
 	ReleaseNest = NestService.release,
+	OnLoaded = ProgressService.onLoaded,
 })
 
 RaidFairness.init({
@@ -374,12 +400,15 @@ MatchService.init({
 		for _, player in Players:GetPlayers() do
 			DataService.finishGuide(player) -- the first-minute guide shows in a player's first match only
 		end
+		ProgressService.onMatchEnd() -- the menu opens after the results
 	end,
 	ResetStats = function(player: Player)
 		StatService.setLevels(player, {})
 	end,
 	NestOf = NestService.nestOf,
-	AddXp = DataService.addXp,
+	Reward = ProgressService.reward,
+	EnterMatch = ProgressService.onMatchStart,
+	AllReady = ProgressService.allReady,
 	Notify = notify,
 	NotifyAll = notifyAll,
 	Feed = feed,

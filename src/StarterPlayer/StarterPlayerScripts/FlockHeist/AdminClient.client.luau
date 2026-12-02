@@ -316,6 +316,17 @@ do
 	end)
 end
 
+-- Progress (your own profile)
+do
+	local page = newPage("Progress")
+	header(page, "My profile")
+	local gives = grid(page, 2)
+	sendButton(gives, "+" .. Admin.XpStep .. " XP", "GiveXp")
+	sendButton(gives, "+" .. Admin.FeatherStep .. " Feathers", "GiveFeathers")
+	sendButton(gives, "Unlock all nodes", "UnlockNodes")
+	sendButton(gives, "Reset my profile", "ResetProfile", nil, true, true)
+end
+
 -- Bird size
 do
 	local page = newPage("Bird size")

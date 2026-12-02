@@ -52,6 +52,7 @@ end
 function StatService.scatterPigeons(player: Player): number
 	local recruited = levelOf(player, "Lift") - 1
 	local count = math.min(recruited, math.max(1, math.round(recruited * Config.Growth.ScatterFraction)))
+	count = math.min(count, math.max(1, count - (Config.skill(player, "Hauler3") or 0))) -- "Tight flock": fewer, at least 1
 	if count > 0 then
 		setLevel(player, "Lift", recruited + 1 - count)
 	end
@@ -67,6 +68,15 @@ function StatService.addPigeons(player: Player, count: number): number
 		setLevel(player, "Lift", level + added)
 	end
 	return added
+end
+
+-- Thief "Pickpocket": one recruited pigeon moves from one bird to another. False if `from` has none or `to` is full.
+function StatService.movePigeon(from: Player, to: Player): boolean
+	if levelOf(from, "Lift") <= 1 or StatService.addPigeons(to, 1) == 0 then
+		return false
+	end
+	setLevel(from, "Lift", levelOf(from, "Lift") - 1)
+	return true
 end
 
 -- Admin: up to `count` pigeons leave (-1 Lift level each, never below level 1; nothing scatters).
