@@ -660,10 +660,10 @@ Config.Combat = {
 	StreakBanks = 3,
 	StreakWindowSeconds = 60,
 	RollBonus = 0.1, -- "On a roll": +10% Crumbs on every bank (rounded), until pecked or swatted
-	ShutdownBonus = 50, -- Crumbs for pecking a bird that is on a roll (counts toward score)
+	ShutdownBonus = 30, -- Crumbs for pecking a bird that is on a roll (counts toward score); 0.6x with the value-by-weight loot
 
 	-- Leader bounty: the crown holder is worth more.
-	LeaderPeckBounty = 25, -- Crumbs for landing a peck on the crown holder
+	LeaderPeckBounty = 15, -- Crumbs for landing a peck on the crown holder; 0.6x with the value-by-weight loot
 	LeaderRaidBonus = 0.25, -- banking a trophy stolen from the crown holder's nest pays this share of its Value on top
 	BountyPairCooldown = 90, -- shutdown and leader bounties pay once per pecker-victim pair this often; the peck still works
 }
