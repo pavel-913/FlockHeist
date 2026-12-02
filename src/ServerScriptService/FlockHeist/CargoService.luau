@@ -382,7 +382,10 @@ local function tryGrab(cargo, player: Player)
 		-- Snatched out of a snacker's hand.
 		cargo.InHand = false
 		cargo.RegrowAt = os.clock() + Config.Snacker.RegrowSeconds
-		onRobbed(cargo.Guard, player)
+		if cargo.ShockedBy ~= player then
+			onRobbed(cargo.Guard, player) -- an instant grab: no hold went first
+		end
+		cargo.ShockedBy = nil
 	end
 	if wasHeld and lift < cargo.Def.Weight then
 		-- Too heavy to fly off with: it is knocked loose and falls.
@@ -442,7 +445,10 @@ function createCargo(entry, folder: Instance)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Grab / let go"
 	prompt.ObjectText = def.Name
-	prompt.HoldDuration = if entry.Trophy then Config.Cargo.TrophyHoldSeconds else 0 -- food is instant; a trophy needs a hold (its owner's client makes it instant)
+	-- A trophy has a fixed hold (its owner's client makes it instant); food's hold grows with Weight.
+	local tuning = Config.Cargo
+	local foodHold = math.min(def.Weight * tuning.GrabSecondsPerWeight, tuning.GrabMaxSeconds)
+	prompt.HoldDuration = if entry.Trophy then tuning.TrophyHoldSeconds elseif foodHold < tuning.GrabInstantBelow then 0 else foodHold
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.MaxActivationDistance = Config.Cargo.GrabDistance + reach
 	prompt.RequiresLineOfSight = false
@@ -468,6 +474,8 @@ function createCargo(entry, folder: Instance)
 		RopePoint = ropePoint,
 		Prompt = prompt,
 		Carriers = {},
+		Holders = {}, -- birds holding the grab key on it right now (food with a hold time)
+		ShockedBy = nil, -- the bird whose hold already shocked the snacker
 		Ropes = {},
 		Lifted = false,
 		DroppedAt = nil,
@@ -476,6 +484,23 @@ function createCargo(entry, folder: Instance)
 
 	prompt.Triggered:Connect(function(player)
 		tryGrab(cargo, player)
+	end)
+	-- A bird holding a grab already counts as a thief to the guard: he is startled when the hold starts.
+	prompt.PromptButtonHoldBegan:Connect(function(player)
+		if cargo.State ~= "Active" or carrying[player] or table.find(cargo.Holders, player) then
+			return
+		end
+		table.insert(cargo.Holders, player)
+		if cargo.InHand and cargo.Guard then
+			cargo.ShockedBy = player -- a snacker reacts now, not again when the snack is taken
+			onRobbed(cargo.Guard, player)
+		end
+	end)
+	prompt.PromptButtonHoldEnded:Connect(function(player)
+		local index = table.find(cargo.Holders, player)
+		if index then
+			table.remove(cargo.Holders, index)
+		end
 	end)
 
 	CargoQuirks.reset(cargo)
@@ -643,13 +668,18 @@ function CargoService.isCarrying(player: Player): boolean
 	return carrying[player] ~= nil
 end
 
--- Everyone currently holding loot guarded by the human with this id.
+-- Everyone currently holding loot guarded by the human with this id, or holding the grab key on it.
 function CargoService.getGuardedCarriers(guardId: string): { Player }
 	local result = {}
 	for _, cargo in cargos do
 		if cargo.Guard == guardId and cargo.State == "Active" then
 			for _, player in cargo.Carriers do
 				table.insert(result, player)
+			end
+			for _, player in cargo.Holders do
+				if not table.find(result, player) then
+					table.insert(result, player)
+				end
 			end
 		end
 	end

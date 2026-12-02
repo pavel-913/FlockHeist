@@ -7,6 +7,12 @@ updated: 2026-12-02
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-02: Food takes a hold by Weight; the guard reacts when the hold starts
+
+**Decision:** Grabbing food is a hold of Weight x 0.08 s (at most 1 s, instant under 0.15 s, so fries stay instant). A bird holding the grab on guarded food counts as a thief from the first moment: an idle guard is startled then, and a snacker is shocked then, not again when the food comes away. Leaving reach cancels the hold.
+**Why:** Pavel's call. Heavy loot should feel heavy, and the startle should buy time during the grab, not after it.
+**Trade-off:** A bird that starts a hold and gives up still sets the human off. Snackers shout "Robbed" before the snack is gone.
+
 ## 2026-12-02: Pigeon Park layout v2
 
 **Decision:** Nests on the edge (eight landmarks at 300 out), food and rares in the middle, a 760-stud lawn and the altitude cap at 120. The clock tower replaces the fountain statue as a nest; rares spawn only on the plaza blankets.

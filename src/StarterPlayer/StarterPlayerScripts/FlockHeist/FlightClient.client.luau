@@ -64,6 +64,9 @@ local bird = {
 	MouseLocked = false,
 	CursorFree = false, -- Look, PC: the player unlocked the camera with FlyLook.CursorKey
 	StunUntil = 0, -- flew into a wall: stunned and falling until this os.clock()
+	SplatUntil = 0, -- hit the ground while stunned: lying flat until this os.clock() (Config.Flight.SplatSeconds)
+	Feathers = nil :: ParticleEmitter?, -- the splat's feather puff
+	Stars = nil :: ParticleEmitter?, -- the splat's dizzy stars
 }
 
 local baseFov = Workspace.CurrentCamera and Workspace.CurrentCamera.FieldOfView or 70
@@ -91,8 +94,8 @@ local function refreshRayFilter()
 end
 
 local function isDizzy(): boolean
-	-- The server's swat dizziness, or this client's own stun from flying into a wall (Config.Impact).
-	return (player:GetAttribute("DizzyUntil") or 0) > Workspace:GetServerTimeNow() or os.clock() < (bird.StunUntil or 0)
+	-- The server's swat dizziness, or this client's own stun from flying into a wall (Config.Impact) and its splat.
+	return (player:GetAttribute("DizzyUntil") or 0) > Workspace:GetServerTimeNow() or os.clock() < math.max(bird.StunUntil, bird.SplatUntil)
 end
 
 local function carrySpeed(): number
@@ -222,6 +225,10 @@ local function startFlying()
 		return
 	end
 	bird.Flying = true
+	bird.SplatUntil = 0 -- a swat can throw a splatted bird back into the air
+	if bird.Stars then
+		bird.Stars.Enabled = false
+	end
 	local current = root.AssemblyLinearVelocity
 	bird.Velocity = Vector3.new(current.X, 0, current.Z)
 	humanoid.PlatformStand = true
@@ -315,11 +322,36 @@ local function checkImpact(root: BasePart, dt: number)
 	end
 end
 
+-- Crash landing: still stunned from a wall when the ground comes. The bird drops flat on its belly (the
+-- aligner holds it there, PlatformStand keeps the Humanoid out of it) with a feather puff and dizzy stars;
+-- step() hops it up after Config.Flight.SplatSeconds.
+local function splat(root: BasePart)
+	bird.Flying = false
+	bird.Velocity = Vector3.zero
+	bird.StunUntil = 0
+	bird.SpinUntil = 0
+	bird.SplatUntil = os.clock() + F.SplatSeconds
+	if bird.Mover then
+		bird.Mover.Enabled = false -- plain gravity puts it on the ground
+	end
+	if bird.Aligner then
+		bird.Aligner.CFrame = CFrame.lookAt(Vector3.zero, bird.Facing) * CFrame.Angles(-math.pi / 2, 0, 0) -- nose down: flat
+		bird.Aligner.Enabled = true
+	end
+	root.AssemblyAngularVelocity = Vector3.zero
+	if bird.Feathers and bird.Stars then
+		bird.Feathers:Emit(F.SplatFeathers)
+		bird.Stars.Enabled = true
+	end
+end
+
 -- Land when sinking onto something solid.
 local function tryLanding(root: BasePart, vertical: number)
 	if vertical <= 0 and os.clock() - bird.LastFlap > 0.25 then
 		local hit = Workspace:Raycast(root.Position, Vector3.new(0, -F.LandCheckDistance, 0), rayParams)
-		if hit then
+		if hit and os.clock() < bird.StunUntil then
+			splat(root)
+		elseif hit then
 			stopFlying()
 		end
 	end
@@ -436,6 +468,21 @@ local function step(dt: number)
 	local root, humanoid = bird.Root, bird.Humanoid
 	if not root or not humanoid or humanoid.Health <= 0 then
 		return
+	end
+
+	if bird.SplatUntil > 0 and not bird.Flying then
+		if os.clock() < bird.SplatUntil then
+			if humanoid:GetState() ~= Enum.HumanoidStateType.Physics then
+				humanoid:ChangeState(Enum.HumanoidStateType.Physics) -- stays down: no walking off
+			end
+		else
+			bird.SplatUntil = 0
+			if bird.Stars then
+				bird.Stars.Enabled = false
+			end
+			stopFlying() -- stands it up and hands control back
+			root.AssemblyLinearVelocity = Vector3.new(0, F.SplatHopSpeed, 0)
+		end
 	end
 
 	if not bird.Flying then
@@ -573,6 +620,38 @@ local function onCharacter(character: Model)
 	wind.Parent = attachment
 	bird.Wind = wind
 	bird.SpinUntil = 0
+	bird.SplatUntil = 0
+
+	-- Crash landing (splat): a puff of feathers, and dizzy stars over the head while it lies flat.
+	local feathers = Instance.new("ParticleEmitter")
+	feathers.Name = "SplatFeathers"
+	feathers.Rate = 0 -- only the puff, via Emit
+	feathers.Lifetime = NumberRange.new(0.6, 1.2)
+	feathers.Speed = NumberRange.new(4, 9)
+	feathers.SpreadAngle = Vector2.new(180, 180)
+	feathers.Drag = 3
+	feathers.Acceleration = Vector3.new(0, -4, 0) -- drift down slowly, like WildPigeons' feather burst
+	feathers.RotSpeed = NumberRange.new(-200, 200)
+	feathers.Size = NumberSequence.new(0.35, 0.2)
+	feathers.Color = ColorSequence.new(Color3.fromRGB(235, 235, 240), Color3.fromRGB(140, 145, 155))
+	feathers.Parent = attachment
+	bird.Feathers = feathers
+	local starPoint = Instance.new("Attachment")
+	starPoint.Name = "SplatStars"
+	starPoint.Position = Vector3.new(0, F.SplatStarHeight, 0)
+	starPoint.Parent = root
+	local stars = Instance.new("ParticleEmitter")
+	stars.Texture = UIStyle.Icons.Star
+	stars.Rate = F.SplatStarRate
+	stars.Lifetime = NumberRange.new(0.5, 0.7)
+	stars.Speed = NumberRange.new(1.5, 2.5)
+	stars.SpreadAngle = Vector2.new(180, 20) -- out sideways in a ring round the head
+	stars.RotSpeed = NumberRange.new(-180, 180)
+	stars.Size = NumberSequence.new(0.5, 0.2)
+	stars.LightEmission = 0.4
+	stars.Enabled = false
+	stars.Parent = starPoint
+	bird.Stars = stars
 
 	refreshRayFilter()
 
@@ -649,7 +728,8 @@ end, false, Enum.KeyCode.R, Enum.KeyCode.ButtonR1)
 -- Grab and drop ------------------------------------------------------------
 -- The server's ProximityPrompts still decide what is in reach. Their own UI and keys are switched off
 -- here (Custom style, no key code); the Grab button and E press whichever prompt is showing.
--- Food is instant. Someone else's trophy has the server's TrophyHoldSeconds hold; your own is instant.
+-- Hold times are the server's: food by Weight (Config.Cargo.GrabSecondsPerWeight, fries instant), someone
+-- else's trophy TrophyHoldSeconds, your own trophy instant. Leaving reach, or another target taking over, ends a hold.
 
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local shownPrompt: ProximityPrompt? = nil
@@ -676,10 +756,17 @@ Workspace.DescendantAdded:Connect(function(descendant)
 	end
 end)
 ProximityPromptService.PromptShown:Connect(function(prompt)
+	if holdStart and shownPrompt and shownPrompt ~= prompt then
+		shownPrompt:InputHoldEnd()
+		holdStart = nil
+	end
 	shownPrompt = prompt
 end)
 ProximityPromptService.PromptHidden:Connect(function(prompt)
 	if prompt == shownPrompt then
+		if holdStart then
+			prompt:InputHoldEnd() -- out of reach: the hold is cancelled
+		end
 		shownPrompt = nil
 		holdStart = nil
 	end
@@ -743,11 +830,11 @@ end
 -- The interact tag: the one text tag on screen (Config.Labels), on the thing in reach, drawn on your client
 -- only. LabelClient shows no nest or bird tag while it is up.
 --   a rival's trophy (spec 4.1 to 4.3)   its icon, name and income; the lock time or the "raided recently"
---                                         time instead when it can't be taken; a bar filling while you hold
+--                                         time instead when it can't be taken; on touch, a bar filling while you hold
 --   food too heavy                        a Lift icon and the Lift still missing, in red
 --   cargo you carry with a quirk          its state: "3/4 slices", "80%", "shaking...", "FIZZ!"
---   PC                                    the key, "E", by whatever is in reach (on touch, the Grab button)
--- Food you can lift gets a faint highlight instead of a tag.
+-- Separately, the one item E or Grab would pick gets a Highlight (grey outline when it can't be lifted or
+-- taken), and on PC a small "E" key chip sits just above it; its ring fills while a hold runs.
 local tag, tagGroup, tagScale = UIStyle.worldLabel("InteractTag", Vector2.new(220, 44), false)
 tag.Parent = player:WaitForChild("PlayerGui")
 local tagRow = Instance.new("Frame")
@@ -774,36 +861,6 @@ tagLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 tagLayout.SortOrder = Enum.SortOrder.LayoutOrder
 tagLayout.Padding = UDim.new(0, 4)
 tagLayout.Parent = tagRow
--- PC: the key as a small white key cap.
-local tagKey = Instance.new("Frame")
-tagKey.Name = "Key"
-tagKey.Size = UDim2.fromOffset(L.TagText + 6, L.TagText + 6)
-tagKey.BackgroundColor3 = C.White
-tagKey.LayoutOrder = 1
-tagKey.Parent = tagRow
-local keyCorner = Instance.new("UICorner")
-keyCorner.CornerRadius = UDim.new(0, 5)
-keyCorner.Parent = tagKey
-local keyRim = Instance.new("UIStroke")
-keyRim.Color = C.Charcoal
-keyRim.Thickness = 2
-keyRim.Parent = tagKey
-UIStyle.label({ Name = "Letter", Text = "E", TextSize = L.TagText - 2, Color = C.Charcoal, Parent = tagKey }).ZIndex = 3 -- above the cap (2) and its tail (0)
--- A small tail at its lower right, pointing at the thing in reach (the mockup's speech bubble).
-local keyTail = Instance.new("Frame")
-keyTail.Name = "Tail"
-keyTail.Size = UDim2.fromOffset(7, 7)
-keyTail.Position = UDim2.new(1, -3, 1, -1)
-keyTail.AnchorPoint = Vector2.new(0.5, 0.5)
-keyTail.Rotation = 45
-keyTail.BackgroundColor3 = C.White
-keyTail.ZIndex = 0
-keyTail.Parent = tagKey
-local tailRim = Instance.new("UIStroke")
-tailRim.Color = C.Charcoal
-tailRim.Thickness = 2
-tailRim.Parent = keyTail
-tagKey.ZIndex = 2
 local tagIcon = UIStyle.icon({ Name = "Icon", Size = UDim2.fromOffset(L.TagIcon, L.TagIcon), LayoutOrder = 2, Parent = tagRow })
 local tagText = UIStyle.hudText({ Name = "Text", TextSize = L.TagText, Size = UDim2.fromOffset(0, 22), LayoutOrder = 3, Parent = tagRow })
 tagText.AutomaticSize = Enum.AutomaticSize.X
@@ -829,13 +886,26 @@ for _, frame in { tagBar, tagFill } do
 	roundCorner.Parent = frame
 end
 
--- Food you can lift, in reach: a faint highlight (local, so only you see it; a Highlight under the camera does not draw).
+-- PC: the "E" key chip just above the grab target. Fixed pixel size, always on top; the dot ring around it
+-- fills while a hold runs (the Grab button's ring does the same on touch).
+local KEY = L.KeyChip
+local keyGui = Instance.new("BillboardGui")
+keyGui.Name = "GrabKey"
+keyGui.Size = UDim2.fromOffset(KEY + 12, KEY + 12) -- room for the ring
+keyGui.SizeOffset = Vector2.new(0, 0.5) -- its bottom, not its centre, sits on the point
+keyGui.AlwaysOnTop = true
+keyGui.LightInfluence = 0
+keyGui.ResetOnSpawn = false
+keyGui.Enabled = false
+keyGui.Parent = player.PlayerGui
+local keyChip = UIStyle.chip({ Name = "Chip", Size = UDim2.fromOffset(KEY, KEY), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = keyGui })
+UIStyle.hudText({ Name = "Letter", Text = "E", TextSize = H.SmallText + 3, Size = UDim2.fromScale(1, 1), Parent = keyChip })
+local setKeyRing = UIStyle.dotRing(keyChip, H.RingDots, KEY / 2 + 3, 4)
+
+-- The grab target's highlight (local, so only you see it; a Highlight under the camera does not draw).
 local reachGlow = Instance.new("Highlight")
 reachGlow.Name = "ReachGlow"
 reachGlow.FillColor = C.White
-reachGlow.OutlineColor = C.White
-reachGlow.FillTransparency = L.HighlightFill
-reachGlow.OutlineTransparency = L.HighlightOutline
 reachGlow.DepthMode = Enum.HighlightDepthMode.Occluded
 reachGlow.Enabled = false
 reachGlow.Parent = player.PlayerGui
@@ -865,6 +935,7 @@ local function updateInteractTag(closed: string?, closedIcon: string?)
 	if results and results.Visible then
 		tag.Enabled = false
 		reachGlow.Enabled = false
+		keyGui.Enabled = false
 		return
 	end
 	local prompt = shownPrompt
@@ -888,28 +959,34 @@ local function updateInteractTag(closed: string?, closedIcon: string?)
 		mode = if missing > 0 then "Heavy" elseif weight and not part:GetAttribute("TrophyOwner") then "Food" else "Key"
 	end
 
-	reachGlow.Adornee = if mode == "Food" then target else nil
-	reachGlow.Enabled = mode == "Food"
+	-- The one thing E or Grab would act on (nothing while you carry: then E drops).
+	local pick = if not carrying and part and part:IsA("BasePart") then part else nil
+	local blocked = if pick then blockedReason(prompt) else nil
+	local item = pick and pick:GetAttribute("Weight") ~= nil and pick or nil -- cargo, not a "Move nest here" spot
+	local grey = mode == "Heavy" or closed ~= nil or blocked ~= nil
+	reachGlow.Adornee = item
+	reachGlow.Enabled = item ~= nil
+	reachGlow.OutlineColor = if grey then C.Grey else C.White
+	reachGlow.OutlineTransparency = L.HighlightOutline
+	reachGlow.FillTransparency = if grey then 1 else L.HighlightFill
+	keyGui.Adornee = pick
+	keyGui.Enabled = pick ~= nil and not touch and closed == nil and blocked == nil
+	if pick then
+		keyGui.StudsOffsetWorldSpace = Vector3.new(0, pick.Size.Y / 2 + L.KeyChipLift, 0)
+		setKeyRing(if holdStart then (os.clock() - holdStart) / math.max(prompt.HoldDuration, 0.01) else 0, C.Yellow)
+	end
 
 	local camera = Workspace.CurrentCamera
-	local show = mode == "Trophy" or mode == "Heavy" or mode == "Quirk" or (mode ~= nil and not touch)
+	local show = mode == "Trophy" or mode == "Heavy" or mode == "Quirk"
 	if not show or not target or not camera then
 		tag.Enabled = false
 		return
 	end
 	tag.Adornee = target
-	if mode == "Food" or mode == "Key" then
-		-- Only the key shows: it sits beside the thing in reach (left of it on screen), not above it.
-		local half = math.max(target.Size.X, target.Size.Z) / 2
-		tag.StudsOffset = Vector3.new(-(half + L.KeyBeside.X), target.Size.Y / 2 + L.KeyBeside.Y, 0)
-	else
-		tag.StudsOffset = Vector3.new(0, target.Size.Y / 2 + L.TagHeight, 0)
-	end
+	tag.StudsOffset = Vector3.new(0, target.Size.Y / 2 + L.TagHeight, 0)
 	tag.Enabled = true
 	UIStyle.worldFit(tagGroup, tagScale, ((if bird.Root then bird.Root.Position else camera.CFrame.Position) - target.Position).Magnitude, L.InteractDistance, L.TagText)
 
-	local blocked = if mode == "Trophy" then blockedReason(prompt) else nil
-	tagKey.Visible = not touch and closed == nil and blocked == nil and carried == nil
 	tagBar.Visible = false
 	tagRow.BackgroundTransparency = if mode == "Heavy" then 1 - S_CHIP else 1 -- too heavy: on a dark chip
 	tagText.TextColor3 = C.White
@@ -927,7 +1004,7 @@ local function updateInteractTag(closed: string?, closedIcon: string?)
 			local name = prompt.ObjectText
 			tagIcon.Image = UIStyle.FoodIcons[name] or UIStyle.Icons.Trophy
 			tagText.Text = string.format('%s  <font color="#4FAE8E">+%.1f/s</font>', name, target:GetAttribute("Income") or 0)
-			tagBar.Visible = true
+			tagBar.Visible = touch -- PC: the key chip's ring shows the hold
 			local fraction = if holdStart then math.clamp((os.clock() - holdStart) / math.max(prompt.HoldDuration, 0.01), 0, 1) else 0
 			tagFill.Size = UDim2.fromScale(fraction, 1)
 			tagFill.Visible = fraction > 0

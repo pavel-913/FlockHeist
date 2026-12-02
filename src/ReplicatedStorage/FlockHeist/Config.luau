@@ -23,6 +23,12 @@ Config.Flight = {
 	LandCheckDistance = 3.4, -- ground distance below the root that counts as landing
 	MaxAltitude = 120, -- layout v2: keeps flight near the cover (was 260)
 	LeafSpeed = 0.6, -- flight speed (cruise and top) while the bird is in leaves (InLeaves, Config.Leaves)
+	-- Crash landing: a bird still falling from a wall crash (Config.Impact) that reaches the ground splats.
+	SplatSeconds = 1.0, -- lies flat this long: no moving, no flapping
+	SplatHopSpeed = 14, -- then hops up with this upward speed (studs/s)
+	SplatFeathers = 10, -- feathers in the puff when it hits the ground
+	SplatStarRate = 10, -- dizzy stars per second over its head while it lies there
+	SplatStarHeight = 1.5, -- studs above the root
 	-- "Look": fly where the camera looks (Config.FlyLook). "Classic": hold-to-flap, Ctrl dives (the table above).
 	-- In Studio, Config.FlyLook.SwapKey swaps the two mid-session.
 	Scheme = "Look",
@@ -149,7 +155,11 @@ Config.Growth = {
 
 Config.Cargo = {
 	GrabDistance = 12, -- how close you must be to grab
-	TrophyHoldSeconds = 0.6, -- grabbing someone else's trophy takes a hold this long (food is instant)
+	TrophyHoldSeconds = 0.6, -- grabbing someone else's trophy takes a hold this long
+	-- Food: hold time = Weight x GrabSecondsPerWeight, at most GrabMaxSeconds; under GrabInstantBelow it is instant.
+	GrabSecondsPerWeight = 0.08,
+	GrabMaxSeconds = 1.0,
+	GrabInstantBelow = 0.15, -- fries and bread (Weight 1) stay instant
 	HoldLeash = 16, -- holding cargo you cannot lift yet: let go beyond this distance
 	DropLeash = 34, -- carrying: fly further than this from the cargo and you lose your grip
 	HangOffset = 5, -- how far below the flock the cargo hangs
@@ -443,7 +453,8 @@ Config.Labels = {
 	TagText = 18, -- the one text tag, at full size; it hides once it would render under Hud.MinTextPx
 	TagIcon = 18,
 	TagHeight = 7, -- studs above the thing a tag is on: clear of your own bird standing beside it
-	KeyBeside = Vector3.new(1.2, 0.8, 0), -- PC: the "E" key cap sits this far left of and above the thing in reach (camera space), like the mockup
+	KeyChip = 28, -- PC: the "E" key chip over the grab target, fixed pixels, always on top; a ring fills while holding
+	KeyChipLift = 0.4, -- studs between the target's top and the chip's bottom
 	NameHeight = 2, -- a bird's name, studs above its head
 	Crown = 24, -- the leader's crown, at most this many pixels; it shrinks with distance like a marker
 	CrownHeight = 1.4, -- studs above the leader's head centre
@@ -459,8 +470,8 @@ Config.Labels = {
 	ThreatDistance = 160,
 	ThreatPulseSeconds = 0.4,
 	ThreatHeight = 3, -- studs above the human's head
-	HighlightFill = 0.85, -- liftable food in grab range: a faint fill (transparency)
-	HighlightOutline = 0.3,
+	HighlightFill = 0.85, -- the grab target (what E would pick): white outline, faint white fill (transparency)
+	HighlightOutline = 0.3, -- too heavy, or a trophy you can't take yet: grey outline, no fill
 }
 
 -- Player attribute holding when `raider` may next raid the player with this UserId (server time).
