@@ -288,6 +288,9 @@ local function checkImpact(root: BasePart, dt: number)
 	local axis = hit.Normal:Cross(Vector3.yAxis)
 	root.AssemblyAngularVelocity = (if axis.Magnitude > 0.1 then axis.Unit else Vector3.xAxis) * I.SpinSpeed -- tumble backwards off the wall
 	Sfx.play("Dizzy", root)
+	if player:GetAttribute("Carrying") then
+		remotes:WaitForChild("Drop"):FireServer() -- the bump knocks the loot loose (Grip does not apply, as for a peck)
+	end
 end
 
 -- Land when sinking onto something solid.

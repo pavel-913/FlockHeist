@@ -81,7 +81,7 @@ Config.FlyLook = {
 	CursorKey = Enum.KeyCode.LeftAlt, -- PC: toggles the camera (walking and flying) between locked (mouse aims) and free (cursor moves, right-drag turns)
 }
 
--- Flying into a wall, a window or a tree (both schemes): the bird is stunned, bounces off and tumbles down.
+-- Flying into a wall, a window or a tree (both schemes): the bird is stunned, drops its loot, bounces off and tumbles down.
 -- Floors and roofs (surfaces facing up) never count: flying onto them is a landing.
 Config.Impact = {
 	MinSpeed = 30, -- studs/s straight into the surface needed to be stunned (a glide or a gentle bump is safe)
