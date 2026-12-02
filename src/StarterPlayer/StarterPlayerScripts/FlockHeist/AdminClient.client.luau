@@ -1,0 +1,438 @@
+--!nonstrict
+-- AdminClient: the admin panel for running playtests (AdminService is the server side and checks every action).
+-- Only admins get the FlockHeistAdmin ScreenGui (the Admin Panel v3 look); for everyone else this script just waits.
+-- F2 on PC, the hammer button top right on phone. Its pages are rebuilt here from v3's own parts (tab,
+-- header, green and red button, key/value row), so the look stays v3's. Numbers: Config.Admin.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+local gui = player:WaitForChild("PlayerGui"):WaitForChild("FlockHeistAdmin", math.huge) -- admins only (AdminService)
+
+local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
+local Config = require(sharedFolder:WaitForChild("Config"))
+local UIStyle = require(sharedFolder:WaitForChild("UIStyle"))
+local remote = sharedFolder:WaitForChild("Remotes"):WaitForChild("Admin")
+
+local Admin = Config.Admin
+local CANOPY_COLOR, COLLIDER_COLOR = Color3.fromRGB(90, 220, 110), Color3.fromRGB(240, 70, 70)
+
+local frame = gui:WaitForChild("AdminFrame")
+local body = frame.Body
+local tabs = body.Sidebar.Tabs
+local pages = body.Pages
+
+-- v3's parts, kept as templates before its own pages go.
+local T = {
+	Tab = tabs.Players:Clone(),
+	Header = pages.Players.Target.TargetHeader:Clone(),
+	Green = pages.Players.Actions.Grid.Heal:Clone(),
+	Red = pages.Players.Actions.Grid.Kill:Clone(),
+	Row = pages.Server.Stats.Card.Players:Clone(),
+}
+for _, tab in tabs:GetChildren() do
+	if tab:IsA("GuiButton") then
+		tab:Destroy()
+	end
+end
+pages:ClearAllChildren()
+body.Sidebar.RankBadge.Text = "ADMIN"
+frame.BackgroundTransparency = 0.1 -- v3's 0.45 lets the results screen show through
+body.Size = UDim2.fromScale(body.Size.X.Scale, 0.71)
+
+-- The last action's result, under the pages.
+local status = T.Header:Clone()
+status.Name = "Status"
+status.Text = "F2 opens and closes this panel"
+status.TextColor3 = Color3.new(1, 1, 1)
+status.Position = UDim2.fromScale(0.025, 0.925)
+status.Size = UDim2.fromScale(0.95, 0.05)
+status.Parent = frame
+
+-- Building blocks ------------------------------------------------------------------
+
+local order = 0
+local function add(item: GuiObject, parent: Instance): GuiObject
+	order += 1
+	item.LayoutOrder = order
+	item.Parent = parent
+	return item
+end
+
+local function list(parent: GuiObject, padding: number)
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, padding)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = parent
+end
+
+local function header(parent: Instance, text: string): TextLabel
+	local label = T.Header:Clone()
+	label.Text = string.upper(text)
+	label.Size = UDim2.new(1, -8, 0, 20)
+	return add(label, parent)
+end
+
+local function row(parent: Instance, key: string): TextLabel
+	local item = T.Row:Clone()
+	item.Name = key
+	item.Key.Text = key
+	item.Value.Text = "-"
+	item.Size = UDim2.new(1, -8, 0, 22)
+	add(item, parent)
+	return item.Value
+end
+
+local function grid(parent: Instance, columns: number?): Frame
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.new(1, -8, 0, 0)
+	holder.AutomaticSize = Enum.AutomaticSize.Y
+	local layout = Instance.new("UIGridLayout")
+	local n = columns or 3
+	layout.CellSize = UDim2.new(1 / n - 0.02, 0, 0, 32)
+	layout.CellPadding = UDim2.new(0.02, 0, 0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = holder
+	return add(holder, parent)
+end
+
+-- Sends one action; the server's answer shows in the status line. Returns the answer (nil if none came).
+local function send(action: string, arg: any?)
+	local ok, result = pcall(remote.InvokeServer, remote, action, arg)
+	status.Text = if ok then tostring(result) else "No answer from the server"
+	return if ok then result else nil
+end
+
+-- A v3 button (green, or red for the risky ones). With `confirm`, the first press only arms it.
+local function button(parent: Instance, text: string, onPress: () -> (), red: boolean?, confirm: boolean?): GuiButton
+	local item = (if red then T.Red else T.Green):Clone()
+	item.Name = text
+	item.TextLabel.Text = text
+	local armedAt = nil
+	item.Activated:Connect(function()
+		if confirm and not (armedAt and os.clock() - armedAt < Admin.ConfirmSeconds) then
+			armedAt = os.clock()
+			item.TextLabel.Text = "Sure?"
+			task.delay(Admin.ConfirmSeconds, function()
+				item.TextLabel.Text = text
+			end)
+			return
+		end
+		armedAt = nil
+		item.TextLabel.Text = text
+		task.spawn(onPress)
+	end)
+	return add(item, parent)
+end
+
+local function sendButton(parent: Instance, text: string, action: string, arg: any?, red: boolean?, confirm: boolean?)
+	return button(parent, text, function()
+		send(action, arg)
+	end, red, confirm)
+end
+
+-- Tabs and pages -------------------------------------------------------------------
+
+local pageList = {}
+local onOpen = {} -- [page name] = refresh when it opens
+local current = nil
+
+local function show(name: string)
+	current = name
+	for pageName, page in pageList do
+		page.Visible = pageName == name
+		tabs[pageName].Highlight.Visible = pageName == name
+	end
+	if onOpen[name] then
+		task.spawn(onOpen[name])
+	end
+end
+
+local function newPage(name: string): ScrollingFrame
+	local page = Instance.new("ScrollingFrame")
+	page.Name = name
+	page.Size = UDim2.fromScale(1, 1)
+	page.BackgroundTransparency = 1
+	page.BorderSizePixel = 0
+	page.ScrollBarThickness = 4
+	page.CanvasSize = UDim2.new()
+	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	page.Visible = false
+	list(page, 6)
+	page.Parent = pages
+	pageList[name] = page
+	local tab = T.Tab:Clone()
+	tab.Name = name
+	tab.TextLabel.Text = name
+	add(tab, tabs)
+	tab.Activated:Connect(function()
+		show(name)
+	end)
+	return page
+end
+
+local state = { Jumps = {}, Nests = {}, NextGrowth = "?", LengthMinutes = 0 }
+local function refreshState() -- not an action: the status line keeps the last result
+	local ok, result = pcall(remote.InvokeServer, remote, "State")
+	state = if ok and type(result) == "table" then result else state
+end
+refreshState()
+
+-- Match
+do
+	local page = newPage("Match")
+	header(page, "Match")
+	local controls = grid(page)
+	sendButton(controls, "End match", "EndMatch", nil, true, true)
+	sendButton(controls, "Pause timer", "Pause", true, true)
+	sendButton(controls, "Resume timer", "Pause", false)
+	header(page, "Jump to an event (/event)")
+	local jumps = grid(page)
+	for _, entry in state.Jumps do
+		sendButton(jumps, entry[1], "Jump", entry[1])
+	end
+	local lengthHeader = header(page, "Match length")
+	local lengths = grid(page, 4)
+	for _, minutes in Admin.MatchLengths do
+		button(lengths, minutes .. " min", function()
+			send("MatchLength", minutes)
+			refreshState()
+			lengthHeader.Text = string.format("MATCH LENGTH (NOW %g MIN)", state.LengthMinutes)
+		end)
+	end
+	onOpen.Match = function()
+		lengthHeader.Text = string.format("MATCH LENGTH (NOW %g MIN)", state.LengthMinutes)
+	end
+end
+
+-- Growth
+do
+	local page = newPage("Growth")
+	header(page, "Growth mode")
+	local now = row(page, "This match")
+	local nextMatch = row(page, "Next match")
+	local modes = grid(page, 2)
+	for _, mode in { "Shop", "WildPigeons" } do
+		button(modes, mode, function()
+			send("Growth", mode)
+			nextMatch.Text = mode
+		end)
+	end
+	onOpen.Growth = function()
+		refreshState()
+		now.Text = tostring(sharedFolder:GetAttribute("GrowthMode"))
+		nextMatch.Text = state.NextGrowth
+	end
+end
+
+-- World
+do
+	local page = newPage("World")
+	header(page, "Start now")
+	local events = grid(page)
+	sendButton(events, "Rare", "SpawnRare")
+	sendButton(events, "Hawk", "WorldEvent", "Hawk")
+	sendButton(events, "Bread Lady", "WorldEvent", "BreadLady")
+	sendButton(events, "Rainstorm", "WorldEvent", "Rainstorm")
+	sendButton(events, "Pest Control", "PestControl")
+	sendButton(events, "Golden Hour", "GoldenHour")
+	header(page, "Canopy boxes and colliders (your screen only)")
+	local boxes = grid(page, 2)
+	for _, on in { true, false } do
+		button(boxes, if on then "Show" else "Hide", function()
+			send("ShowBoxes", on)
+			local map = Workspace:FindFirstChild("Map")
+			for _, part in (if map then map:GetDescendants() else {}) do
+				if part:IsA("BasePart") and (part.Name == "Canopy" or part.Name == "Collider") then
+					part.Transparency = if on then 0.6 else 1
+					part.Color = if part.Name == "Canopy" then CANOPY_COLOR else COLLIDER_COLOR
+				end
+			end
+		end)
+	end
+end
+
+-- Players
+do
+	local page = newPage("Players")
+	header(page, "Players")
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.new(1, 0, 0, 0)
+	holder.AutomaticSize = Enum.AutomaticSize.Y
+	list(holder, 4)
+	add(holder, page)
+	header(page, "Teleport me to a nest")
+	local nests = grid(page)
+	for index, name in state.Nests do
+		sendButton(nests, name, "TeleportToNest", index)
+	end
+	header(page, "Teleport me to a quarter")
+	local quarters = grid(page)
+	for index, quarter in Admin.Quarters do
+		sendButton(quarters, quarter.Name, "TeleportToQuarter", index)
+	end
+
+	local infoOf = {} -- [Player] = value label
+	local function rebuild(gone: Player?)
+		holder:ClearAllChildren()
+		list(holder, 4)
+		table.clear(infoOf)
+		for _, other in Players:GetPlayers() do
+			if other == gone then
+				continue
+			end
+			infoOf[other] = row(holder, other.DisplayName .. " @" .. other.Name)
+			local actions = grid(holder, 5)
+			sendButton(actions, "Go to", "TeleportToPlayer", other.UserId)
+			sendButton(actions, "+" .. Admin.PigeonStep .. " pigeon", "GivePigeons", other.UserId)
+			sendButton(actions, "-" .. Admin.PigeonStep .. " pigeon", "RemovePigeons", other.UserId, true)
+			sendButton(actions, "Reset", "ResetPlayer", other.UserId, true, true)
+			sendButton(actions, "Kick", "Kick", other.UserId, true, true)
+		end
+	end
+	Players.PlayerAdded:Connect(function()
+		rebuild()
+	end)
+	Players.PlayerRemoving:Connect(rebuild)
+	rebuild()
+
+	-- Live numbers while the page shows.
+	task.spawn(function()
+		while true do
+			if current == "Players" and frame.Visible then
+				for other, label in infoOf do
+					local score = other:FindFirstChild("leaderstats") and other.leaderstats:FindFirstChild("Score")
+					label.Text = string.format("%d pigeons, score %d", (other:GetAttribute("LiftLevel") or 1) - 1, if score then score.Value else 0)
+				end
+			end
+			task.wait(Admin.InfoRefreshSeconds)
+		end
+	end)
+end
+
+-- Bird size
+do
+	local page = newPage("Bird size")
+	header(page, "Every bird's size (bird test)")
+	local now = row(page, "Now")
+	local sizes = grid(page)
+	for _, scale in Admin.BirdScales do
+		button(sizes, scale .. "x", function()
+			send("BirdScale", scale)
+			now.Text = scale .. "x"
+		end)
+	end
+	onOpen["Bird size"] = function()
+		now.Text = (sharedFolder:GetAttribute("BirdScale") or 1) .. "x"
+	end
+end
+
+-- Info
+do
+	local page = newPage("Info")
+	header(page, "This server")
+	local fps = row(page, "FPS")
+	local ping = row(page, "Ping")
+	local count = row(page, "Players")
+	local reportHeader = header(page, "Last match report")
+	local box = Instance.new("ScrollingFrame")
+	box.BackgroundTransparency = 1
+	box.BorderSizePixel = 0
+	box.Size = UDim2.new(1, -8, 0, 170)
+	box.ScrollingDirection = Enum.ScrollingDirection.XY
+	box.ScrollBarThickness = 4
+	box.CanvasSize = UDim2.new()
+	box.AutomaticCanvasSize = Enum.AutomaticSize.XY
+	add(box, page)
+
+	local sheet = nil -- one row per player, as wide as its columns; the box scrolls sideways
+	local function cell(text: any, color: Color3)
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Font = UIStyle.Font
+		label.TextScaled = true
+		label.TextColor3 = color
+		label.Text = tostring(text)
+		label.LayoutOrder = #sheet:GetChildren() -- reading order
+		label.Parent = sheet
+	end
+	onOpen.Info = function()
+		refreshState()
+		box:ClearAllChildren()
+		local report = state.Report
+		if not report then
+			reportHeader.Text = "LAST MATCH REPORT (NONE YET)"
+			return
+		end
+		reportHeader.Text = "LAST MATCH REPORT (" .. string.upper(report.Growth) .. ")"
+		sheet = Instance.new("Frame")
+		sheet.BackgroundTransparency = 1
+		sheet.Size = UDim2.fromOffset(#report.Columns * 72, 0)
+		sheet.AutomaticSize = Enum.AutomaticSize.Y
+		sheet.Parent = box
+		local layout = Instance.new("UIGridLayout")
+		layout.CellSize = UDim2.fromOffset(70, 20)
+		layout.CellPadding = UDim2.fromOffset(2, 2)
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.Parent = sheet
+		for _, column in report.Columns do
+			cell(column, UIStyle.Colors.Yellow or Color3.fromRGB(255, 221, 0))
+		end
+		for _, line in report.Rows do
+			for _, value in line do
+				cell(value, Color3.new(1, 1, 1))
+			end
+		end
+	end
+
+	local frames = 0
+	RunService.Heartbeat:Connect(function()
+		frames += 1
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(Admin.InfoRefreshSeconds)
+			if current == "Info" and frame.Visible then
+				fps.Text = tostring(math.round(frames / Admin.InfoRefreshSeconds))
+				ping.Text = math.round(player:GetNetworkPing() * 1000) .. " ms"
+				count.Text = #Players:GetPlayers() .. " / " .. Players.MaxPlayers
+			end
+			frames = 0
+		end
+	end)
+end
+
+-- Open and close ----------------------------------------------------------------------
+
+local function toggle()
+	frame.Visible = not frame.Visible
+	if frame.Visible then
+		show(current or "Match")
+	end
+end
+
+frame.Header.CloseButton.Activated:Connect(function()
+	frame.Visible = false
+end)
+UserInputService.InputBegan:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.F2 then
+		toggle()
+	end
+end)
+if UIStyle.isTouch() then
+	local gear = UIStyle.roundButton({
+		Name = "AdminButton",
+		Size = 36,
+		Icon = frame.Header.Icon.Image, -- v3's hammer
+		Position = UDim2.new(1, -8, 0, 8),
+		AnchorPoint = Vector2.new(1, 0),
+		Parent = gui,
+	})
+	gear.Button.Activated:Connect(toggle)
+end

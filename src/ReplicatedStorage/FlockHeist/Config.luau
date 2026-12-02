@@ -126,7 +126,7 @@ end
 --   "Shop"         Crumbs buy stat levels in the Upgrades panel (Config.Stats).
 --   "WildPigeons"  no shop: fly near a wild pigeon group to recruit (+1 Lift each), grab espresso for speed.
 --                  Crumbs are only the score; Stamina and Grip stay at level 1.
--- Studio: "/growth shop|wild" in chat switches from the next match. Spots: Workspace.GrowthSpots (WildPigeons).
+-- Admins: "/growth shop|wild" in chat (or the admin panel) switches from the next match. Spots: Workspace.GrowthSpots (WildPigeons).
 Config.Growth = {
 	Mode = "Shop",
 	TickSeconds = 0.2, -- how often the server checks birds against perches and cups
@@ -617,7 +617,7 @@ Config.Combat = {
 
 -- The match arc (match experiment): events at fixed match times, run by MatchTimeline.
 -- Times are seconds from the match start. Nothing runs in the intermission.
--- In a Studio playtest, type "/event <name>" in chat to jump the match clock to an event (MatchTimeline).
+-- Admins type "/event <name>" in chat (or use the admin panel) to jump the match clock to an event (AdminService).
 Config.Timeline = {
 	-- The schedule: retune a time here and nothing else. Event names are MatchTimeline's.
 	Schedule = {
@@ -822,6 +822,31 @@ function Config.getLoot(id: string)
 		end
 	end
 	error("Unknown loot id: " .. tostring(id))
+end
+
+-- Admin panel (AdminService, AdminClient): for running playtests in live servers. F2 on PC, the gear top
+-- right on phone. Only these UserIds get the panel and the /event and /growth chat commands; the server
+-- checks every action. In Studio everyone is an admin, so test players can use it too.
+Config.Admin = {
+	UserIds = { 1006087597 }, -- Pavel
+	MatchLengths = { 2, 5, 10, 15 }, -- minutes, the Match tab's length buttons (applies to the current match too)
+	BirdScales = { 0.75, 1, 1.5 }, -- every bird's character scale (the bird test)
+	PigeonStep = 1, -- pigeons per Give or Remove press
+	TeleportHeight = 25, -- studs above the nest top or the quarter's ground
+	ConfirmSeconds = 3, -- End match, Reset and Kick need a second press within this time
+	InfoRefreshSeconds = 0.5, -- the Info tab's FPS, ping and player count
+	-- Teleport targets besides the nests (X, Z on the park, see Pigeon Park Map).
+	Quarters = {
+		{ Name = "Plaza", X = 0, Z = 0 },
+		{ Name = "NW Grove", X = -150, Z = -150 },
+		{ Name = "NE Cafe", X = 150, Z = -150 },
+		{ Name = "SE Bandstand", X = 150, Z = 150 },
+		{ Name = "SW Pond", X = -150, Z = 150 },
+	},
+}
+
+function Config.isAdmin(userId: number): boolean
+	return table.find(Config.Admin.UserIds, userId) ~= nil or game:GetService("RunService"):IsStudio()
 end
 
 return Config

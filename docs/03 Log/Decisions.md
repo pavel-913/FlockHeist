@@ -7,6 +7,12 @@ updated: 2026-12-02
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-02: Admin panel uses the Admin Panel v3 look, not its code
+
+**Decision:** The playtest admin panel reuses Admin Panel v3's GUI (saved as `ServerStorage.FlockHeistAdminGui`) with our own AdminService and AdminClient. The v3 asset's own scripts are not installed; the asset sits unused in `ServerStorage.Admin Panel v3`. Admins are `Config.Admin.UserIds`, plus anyone in Studio.
+**Why:** v3's service is 1,400 lines of generic admin tools (economy, polls, bans, cross-server, kill and fling) that do not touch our systems. Our actions call the services directly in about 300 lines, and the server checks each one. Its whitelist also held someone else's UserId as Owner.
+**Trade-off:** The GUI lives in the place, not in `src/`, so changing its look is a Studio edit. Studio playtests give every test player the panel.
+
 ## 2026-12-02: Food takes a hold by Weight; the guard reacts when the hold starts
 
 **Decision:** Grabbing food is a hold of Weight x 0.08 s (at most 1 s, instant under 0.15 s, so fries stay instant). A bird holding the grab on guarded food counts as a thief from the first moment: an idle guard is startled then, and a snacker is shocked then, not again when the food comes away. Leaving reach cancels the hold.

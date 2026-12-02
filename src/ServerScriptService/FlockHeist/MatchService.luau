@@ -174,19 +174,28 @@ end
 -- One line per player in the server output (F9 on a live server), for playtests.
 -- Active share = banking / (banking + income). Other Crumbs (pecks, raid bonuses, insurance, catch-up) are
 -- in the score but in neither.
+-- The same numbers are kept as a table for the admin panel's Info tab (lastReport).
+local REPORT_COLUMNS = { "#", "Name", "Score", "Banking", "Income", "Active %", "Pigeons +", "Pigeons -", "Scatter grabs", "Espresso", "Raids", "Raided", "Upgrades s" }
+local lastReport = nil -- { Growth, Columns, Rows } from the last match that ended
 local function printReport()
 	local now = os.clock()
+	local growth = tostring(sharedFolder:GetAttribute("GrowthMode"))
+	local rows = {}
 	for rank, player in ranking() do
 		local done = actionsOf(player)
 		local upgrades = done.UpgradesSeconds + (if done.UpgradesOpenAt then now - done.UpgradesOpenAt else 0)
 		local earned = done.Active + done.Passive
+		local row = {
+			rank, player.Name, scoreOf(player), done.Active, done.Passive, if earned > 0 then math.round(done.Active / earned * 100) else 0,
+			done.PigeonsGained, done.PigeonsLost, done.ScatterGrabs, done.Espresso, done.Raids, done.Raided, math.round(upgrades),
+		}
+		table.insert(rows, row)
 		print(string.format(
 			"[FlockHeist] Report #%d %s (%d): growth %s, score %d, banking %d, income %d, active %d%%, pigeons +%d -%d, scatter grabs %d, espresso %d, raids %d, raided %d, upgrades open %ds",
-			rank, player.Name, player.UserId, tostring(sharedFolder:GetAttribute("GrowthMode")), scoreOf(player), done.Active, done.Passive,
-			if earned > 0 then math.round(done.Active / earned * 100) else 0,
-			done.PigeonsGained, done.PigeonsLost, done.ScatterGrabs, done.Espresso, done.Raids, done.Raided, math.round(upgrades)
+			rank, player.Name, player.UserId, growth, table.unpack(row, 3)
 		))
 	end
+	lastReport = { Growth = growth, Columns = REPORT_COLUMNS, Rows = rows }
 end
 
 -- Config.Match.Awards in order: each goes to the best player without an award yet (ties: higher rank).
@@ -407,10 +416,45 @@ function MatchService.endNow()
 end
 
 -- Debug jump (MatchTimeline): the match ends `seconds` sooner, on the server and on every timer.
+-- Negative seconds end it later (a longer match length).
 local matchEndsAt = 0
+local pausedLeft: number? = nil -- seconds left when an admin paused the timer; MatchPausedLeft for the HUD
 function MatchService.skipClock(seconds: number)
 	matchEndsAt -= seconds
 	sharedFolder:SetAttribute("MatchEndsAt", (sharedFolder:GetAttribute("MatchEndsAt") or 0) - seconds)
+	if pausedLeft then
+		pausedLeft = math.max(0, pausedLeft - seconds)
+		sharedFolder:SetAttribute("MatchPausedLeft", pausedLeft)
+	end
+end
+
+-- Admin: stop or restart the match clock. The match cannot end while paused (End match still works).
+-- Returns false if no match runs.
+function MatchService.setPaused(on: boolean): boolean
+	if not running then
+		return false
+	elseif on and not pausedLeft then
+		pausedLeft = math.max(0, matchEndsAt - os.clock())
+	elseif not on and pausedLeft then
+		matchEndsAt = os.clock() + pausedLeft
+		sharedFolder:SetAttribute("MatchEndsAt", Workspace:GetServerTimeNow() + pausedLeft)
+		pausedLeft = nil
+	end
+	sharedFolder:SetAttribute("MatchPausedLeft", pausedLeft)
+	return true
+end
+
+-- Admin: the match length from now on, the running match included (it ends `seconds` after it started).
+function MatchService.setLength(seconds: number)
+	local change = seconds - Config.Match.LengthSeconds
+	Config.Match.LengthSeconds = seconds -- the server's copy only; MatchTimeline's countdown reads it too
+	if running then
+		MatchService.skipClock(-change)
+	end
+end
+
+function MatchService.lastReport()
+	return lastReport
 end
 
 function MatchService.init(options)
@@ -430,11 +474,13 @@ function MatchService.init(options)
 		while true do
 			startMatch()
 			matchEndsAt = os.clock() + Config.Match.LengthSeconds
-			while os.clock() < matchEndsAt and not forceEnd do
+			while (pausedLeft or os.clock() < matchEndsAt) and not forceEnd do
 				updateLeader()
 				task.wait(Config.Match.LeaderTickSeconds)
 			end
 			forceEnd = false
+			pausedLeft = nil
+			sharedFolder:SetAttribute("MatchPausedLeft", nil)
 			endMatch()
 			task.wait(Config.Match.IntermissionSeconds)
 		end

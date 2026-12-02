@@ -12,7 +12,7 @@
 -- Between the first rare and Golden Hour a mid-match rare comes every 75 to 105 s, kept MidRareEventGap
 -- from the world event and Pest Control.
 --
--- Debug (Studio only): "/event <name>" in chat jumps the match clock to that event, skipping the ones
+-- Debug (admins, AdminService): "/event <name>" in chat or the admin panel jumps the match clock to that event, skipping the ones
 -- before it (CalmOver still runs). Names: calm, rare, world, hawk, bread, rain, pest, golden, countdown.
 -- An event that already ran is run again now, without moving the clock.
 --
@@ -21,9 +21,7 @@
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
-local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
 
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
@@ -35,6 +33,7 @@ local runId = 0 -- bumps on every start and stop; Golden Hour's rare loop runs o
 local scheduleId = 0 -- bumps whenever the waiting timers are replaced (start, stop, a debug jump)
 local running = false
 local startedAt = 0
+local pausedAt: number? = nil -- os.clock() when an admin paused the timer
 local plan = {} -- this match's events: { Event, At, Fired }
 local forcedWorldEvent: string? = nil -- the debug command's pick for the next world event
 local golden = nil -- { Tint, ClockTime, Music } while Golden Hour runs
@@ -107,7 +106,7 @@ local api = {
 
 -- Seconds since this match started.
 function MatchTimeline.elapsed(): number
-	return os.clock() - startedAt
+	return (pausedAt or os.clock()) - startedAt
 end
 
 -- Golden Hour, until the match ends: Crumbs x CrumbMultiplier, every lock and post-raid shield off (the
@@ -214,6 +213,7 @@ function MatchTimeline.start()
 	runId += 1
 	running = true
 	startedAt = os.clock()
+	pausedAt = nil
 	plan = {}
 	for _, entry in Config.Timeline.Schedule do
 		assert(RUN[entry.Event], "Config.Timeline.Schedule: unknown event " .. tostring(entry.Event))
@@ -228,10 +228,25 @@ function MatchTimeline.start()
 	schedule()
 end
 
+-- Admin pause: waiting events stop counting until resumed. Events already running carry on.
+function MatchTimeline.setPaused(on: boolean)
+	if not running then
+		return
+	elseif on and not pausedAt then
+		pausedAt = os.clock()
+		scheduleId += 1
+	elseif not on and pausedAt then
+		startedAt += os.clock() - pausedAt
+		pausedAt = nil
+		schedule()
+	end
+end
+
 function MatchTimeline.stop()
 	runId += 1
 	scheduleId += 1
 	running = false
+	pausedAt = nil
 	forcedWorldEvent = nil
 	sharedFolder:SetAttribute("CalmOver", nil)
 	api.StopAll()
@@ -242,6 +257,8 @@ end
 function MatchTimeline.jumpTo(name: string, worldEvent: string?): string
 	if not running then
 		return "No match running"
+	elseif pausedAt then
+		return "Resume the timer first"
 	end
 	forcedWorldEvent = worldEvent
 	local target = nil
@@ -273,50 +290,22 @@ function MatchTimeline.jumpTo(name: string, worldEvent: string?): string
 	return string.format("Jumped %.0f s to %s", math.max(skip, 0), name)
 end
 
-local COMMANDS = {
-	calm = { "CalmOver" },
-	rare = { "Rare" },
-	world = { "WorldEvent" },
-	hawk = { "WorldEvent", "Hawk" },
-	bread = { "WorldEvent", "BreadLady" },
-	rain = { "WorldEvent", "Rainstorm" },
-	pest = { "PestControl" },
-	golden = { "GoldenHour" },
-	countdown = { "Countdown" },
+-- The debug jumps (admin panel and "/event <name>"), in match order: name, event, world event.
+MatchTimeline.Jumps = {
+	{ "calm", "CalmOver" },
+	{ "rare", "Rare" },
+	{ "world", "WorldEvent" },
+	{ "hawk", "WorldEvent", "Hawk" },
+	{ "bread", "WorldEvent", "BreadLady" },
+	{ "rain", "WorldEvent", "Rainstorm" },
+	{ "pest", "PestControl" },
+	{ "golden", "GoldenHour" },
+	{ "countdown", "Countdown" },
 }
-
--- Studio only: "/event <name>" in chat.
-local function addDebugCommand(notify: (Player, string) -> ())
-	local folder = TextChatService:FindFirstChild("TextChatCommands") or Instance.new("Folder")
-	folder.Name = "TextChatCommands"
-	folder.Parent = TextChatService
-	local command = Instance.new("TextChatCommand")
-	command.Name = "FlockHeistEvent"
-	command.PrimaryAlias = "/event"
-	command.Parent = folder
-	command.Triggered:Connect(function(source: TextSource, message: string)
-		local word = string.lower(string.match(message, "^%S+%s+(%a+)") or "")
-		local pick = COMMANDS[word]
-		local names = {}
-		for key in COMMANDS do
-			table.insert(names, key)
-		end
-		table.sort(names)
-		local result = if pick then MatchTimeline.jumpTo(pick[1], pick[2]) else "Use /event " .. table.concat(names, "|")
-		print("[FlockHeist] /event " .. word .. ": " .. result)
-		local player = game:GetService("Players"):GetPlayerByUserId(source.UserId)
-		if player then
-			notify(player, result)
-		end
-	end)
-end
 
 function MatchTimeline.init(options)
 	for key in api do
 		api[key] = options[key] or api[key]
-	end
-	if RunService:IsStudio() then
-		addDebugCommand(options.Notify)
 	end
 end
 

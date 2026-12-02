@@ -954,7 +954,7 @@ local function update()
 	local state = sharedFolder:GetAttribute("MatchState")
 	timerLabel.TextColor3 = if state == "Intermission" then C.Yellow else C.White -- yellow: time to the next match
 	if state == "Running" then
-		timerLabel.Text = clock((sharedFolder:GetAttribute("MatchEndsAt") or now) - now)
+		timerLabel.Text = clock(sharedFolder:GetAttribute("MatchPausedLeft") or (sharedFolder:GetAttribute("MatchEndsAt") or now) - now) -- paused by an admin: frozen
 	elseif state == "Intermission" then
 		timerLabel.Text = clock((sharedFolder:GetAttribute("NextMatchAt") or now) - now)
 	else

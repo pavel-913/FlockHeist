@@ -69,6 +69,17 @@ function StatService.addPigeons(player: Player, count: number): number
 	return added
 end
 
+-- Admin: up to `count` pigeons leave (-1 Lift level each, never below level 1; nothing scatters).
+-- Returns how many left.
+function StatService.removePigeons(player: Player, count: number): number
+	local level = levelOf(player, "Lift")
+	local removed = math.clamp(count, 0, level - 1)
+	if removed > 0 then
+		setLevel(player, "Lift", level - removed)
+	end
+	return removed
+end
+
 -- True if this player's Grip holds on through a swat.
 function StatService.gripHolds(player: Player): boolean
 	return math.random() < (levelOf(player, "Grip") - 1) * Stats.Grip.PerLevel

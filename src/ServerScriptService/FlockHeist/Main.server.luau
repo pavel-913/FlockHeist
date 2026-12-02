@@ -30,6 +30,7 @@ local WorldEvents = require(script.Parent:WaitForChild("WorldEvents"))
 local PestControl = require(script.Parent:WaitForChild("PestControl"))
 local WildPigeons = require(script.Parent:WaitForChild("WildPigeons"))
 local LeafService = require(script.Parent:WaitForChild("LeafService"))
+local AdminService = require(script.Parent:WaitForChild("AdminService"))
 
 -- Remotes ------------------------------------------------------------------
 
@@ -336,7 +337,6 @@ MatchTimeline.init({
 		countdownRemote:FireAllClients(Workspace:GetServerTimeNow() + seconds)
 	end,
 	SkipClock = MatchService.skipClock,
-	Notify = notify,
 	StopAll = function()
 		WorldEvents.stop()
 		PestControl.stop()
@@ -381,6 +381,11 @@ end)
 upgradesPanelRemote.OnServerEvent:Connect(function(player, open)
 	MatchService.setUpgradesOpen(player, open)
 end)
+
+AdminService.init({
+	Layout = layout,
+	Notify = notify,
+})
 
 LeafService.init() -- InLeaves on every bird, before the seagull and the hawk read it
 

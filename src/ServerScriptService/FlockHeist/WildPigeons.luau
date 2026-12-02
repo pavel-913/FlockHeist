@@ -1,8 +1,8 @@
 --!nonstrict
 -- WildPigeons (match experiment): the second way to grow during a match, to compare with the Upgrades shop.
 --
---   Mode      Config.Growth.Mode, "Shop" or "WildPigeons". Studio: "/growth shop|wild" in chat switches it from the
---             next match. The mode in play is the GrowthMode attribute on ReplicatedStorage.FlockHeist; clients hide
+--   Mode      Config.Growth.Mode, "Shop" or "WildPigeons". setNextMode (admin panel, /growth) switches it from
+--             the next match. The mode in play is the GrowthMode attribute on ReplicatedStorage.FlockHeist; clients hide
 --             the shop by it and StatService refuses purchases in WildPigeons.
 --   Perches   parts in Workspace.GrowthSpots.Perches, saved in the place so they can be moved in Studio. Each holds
 --             its wild pigeons as the Wild attribute (PigeonClient draws them). Flying within RecruitRadius takes
@@ -22,7 +22,6 @@ local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TextChatService = game:GetService("TextChatService")
 local Workspace = game:GetService("Workspace")
 
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
@@ -30,7 +29,6 @@ local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
 
 local Growth = Config.Growth
-local MODES = { shop = "Shop", wild = "WildPigeons" }
 
 local WildPigeons = {}
 
@@ -290,27 +288,14 @@ function WildPigeons.onMatchStart()
 	end
 end
 
--- Studio only: "/growth shop|wild" in chat, from the next match.
-local function addDebugCommand()
-	local folder = TextChatService:FindFirstChild("TextChatCommands") or Instance.new("Folder")
-	folder.Name = "TextChatCommands"
-	folder.Parent = TextChatService
-	local command = Instance.new("TextChatCommand")
-	command.Name = "FlockHeistGrowth"
-	command.PrimaryAlias = "/growth"
-	command.Parent = folder
-	command.Triggered:Connect(function(source: TextSource, message: string)
-		local mode = MODES[string.lower(string.match(message, "^%S+%s+(%a+)") or "")]
-		if mode then
-			pending = mode
-		end
-		local result = if mode then mode .. " from the next match" else "Use /growth shop|wild (now " .. tostring(sharedFolder:GetAttribute("GrowthMode")) .. ")"
-		print("[FlockHeist] /growth: " .. result)
-		local player = Players:GetPlayerByUserId(source.UserId)
-		if player then
-			api.Notify(player, result)
-		end
-	end)
+-- Admin panel and /growth: "Shop" or "WildPigeons" from the next match.
+function WildPigeons.setNextMode(mode: string)
+	assert(mode == "Shop" or mode == "WildPigeons", "growth mode must be Shop or WildPigeons")
+	pending = mode
+end
+
+function WildPigeons.nextMode(): string
+	return pending
 end
 
 function WildPigeons.init(options)
@@ -353,9 +338,6 @@ function WildPigeons.init(options)
 			step()
 		end
 	end)
-	if RunService:IsStudio() then
-		addDebugCommand()
-	end
 end
 
 return WildPigeons
