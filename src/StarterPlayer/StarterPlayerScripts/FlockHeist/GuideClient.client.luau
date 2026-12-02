@@ -165,7 +165,7 @@ RunService.RenderStepped:Connect(function()
 		end
 	elseif step == 2 then
 		if hint(2) then
-			target = controls and controls:FindFirstChild("Grab")
+			target = controls and controls:FindFirstChild("Grab", true) -- inside the action cluster
 		end
 		if carrying then
 			step, scoreAtGrab = 3, stat("Score")

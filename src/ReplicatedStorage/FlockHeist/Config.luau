@@ -352,27 +352,33 @@ Config.Hud = {
 	MouseBaseHeight = 720, -- mouse and keyboard: scale = viewport height / this, clamped below
 	MouseMinScale = 0.9,
 	MouseMaxScale = 1.4,
-	Margin = 8, -- from the screen edges (below Roblox's top bar)
-	StripPadding = 8, -- inside the top bar strip (between Roblox's own buttons), from its ends
+	-- Polish pass tokens (2 December): one margin, spacing 4/8/12/16/24, text 12/14/18/24.
+	Margin = 12, -- from the screen edges (below Roblox's top bar); the score chip sits this far right of Roblox's buttons
 	StickGap = 12, -- phone: Upgrades and Lock start this far right of the move stick's visible ring (on the bottom edge)
-	KeyWidth = 12, -- PC: the key beside Upgrades (U) and Lock (L)
-	KeyTransparency = 0.3, -- PC key hints, Upgrades/Lock keys and the key list: translucent
-	KeyListIcon = 18, -- PC key list, bottom right: one line per action, icon and key
-	KeyListRow = 20,
-	Gap = 6, -- between neighbours
-	Stroke = 3, -- charcoal outline on all HUD text (px); menu text has none
+	Gap = 8, -- between neighbours
+	Stroke = 3, -- charcoal outline on HUD text over the world (feed, top 5, button labels); chip text has none
 	MinTextPx = 13, -- no HUD or world text renders smaller than this: HUD text grows to it at small scales,
 	-- and a world label that would shrink below it hides instead
-	CoinIcon = 16, -- the Crumb icon between rank and score
-	RankGap = 8, -- gap between the yellow rank and the Crumb icon
 	HeavyHintTimes = 3, -- "Too heavy: need N Lift" shows this many times; after that the tag on the item is enough
+	-- Info chips (score, timer, Order Up, toast): charcoal at ChipOpacity, fully rounded, no outline, white text.
+	ChipHeight = 28,
+	ChipOpacity = 0.4,
+	DangerOpacity = 0.9, -- a danger toast's red chip (red is only for danger)
+	ChipPadding = 12, -- inside a chip, from its ends
+	ChipIcon = 16, -- the Crumb, clock and food icons in chips
+	DividerHeight = 14, -- the thin lines between the score chip's parts
 	ScoreText = 18, -- rank and score
-	SmallText = 13, -- income, Crumbs, feed, key prompts: nothing smaller
-	ToastText = 15,
-	TimerText = 15,
-	RoundButton = 32, -- Upgrades and Lock, visible size
+	TimerText = 18,
+	ToastText = 18,
+	SmallText = 14, -- income, Order Up, feed, top 5
+	LabelText = 12, -- badges, keycaps and the first-match button labels
+	IconStroke = 2, -- every HUD line icon's stroke
+	RoundButton = 44, -- Upgrades and Lock
 	HitArea = 44, -- every touch target is at least this big, even when the visible button is smaller
-	RoundOpacity = 0.45, -- dark fill of a round button at rest
+	RoundOpacity = 0.4, -- charcoal fill of every round HUD button at rest
+	Badge = 18, -- spendable Crumbs on the Upgrades button's top-right corner
+	Keycap = 18, -- PC: the key on a button's bottom-right corner (U, L, Space, Q, R, E)
+	AdminButton = 32, -- the admin gear, under the minimap
 	RingDots = 24, -- the Lock button's draining/filling ring (dense enough to read as one ring)
 	RingDot = 3,
 	PulseScale = 1.25, -- Upgrades' one pulse when something becomes affordable
@@ -381,26 +387,29 @@ Config.Hud = {
 	Top5Seconds = 4, -- the top 5 closes itself after this long
 	Top5Row = 18,
 	ToastSeconds = 2.5,
-	ToastIcon = 20,
-	Minimap = 88, -- round
+	ToastMinWidth = 160, -- the toast chip narrows to keep clear of the minimap and panels, never below this
+	MinimapTouch = 112, -- round
+	MinimapMouse = 128,
 	MinimapOpacity = 0.75,
-	MinimapOutline = 1, -- thin white rim (px)
-	OrderIcon = 20,
-	FeedRow = 17,
+	MinimapOutline = 2, -- white rim
+	FeedRow = 18,
 	FeedWidth = 240,
-	-- Touch buttons, bottom right. Grab above Flap, Dive left of Flap, Squawk above Dive, Peck left of Dive.
-	-- Look scheme (Flight.Scheme): no Dive button; Squawk takes its spot beside Flap.
-	Flap = 68,
-	Dive = 48,
-	Grab = 48,
-	Squawk = 44,
-	Peck = 44, -- not in the quiet-HUD brief; sized like Squawk
-	ActionOpacity = 0.25, -- white fill at rest
-	ActionPressedOpacity = 0.6,
-	ActionCooldownOpacity = 0.08, -- Peck and Squawk while cooling down (the icon dims too)
-	GrabOpacity = 0.85, -- the yellow Grab/Drop
-	ActionOutline = 1.5, -- thin white rim (px)
-	ActionIconShare = 0.55, -- icon size as a share of the button
+	-- Action buttons, bottom right, the same cluster on phone and PC: Flap in the corner, Squawk then Peck to its left
+	-- in a row (Dive left of Peck in the Classic scheme), Grab/Drop centred above Flap.
+	Flap = 72,
+	Dive = 52,
+	Grab = 52,
+	Squawk = 52,
+	Peck = 52,
+	ActionMouseScale = 0.8, -- PC: the cluster is drawn at this size, with a keycap on each button
+	ActionLabelLift = 16, -- first match: the cluster rises this much so the labels under it sit on the margin
+	ActionOpacity = 0.4, -- charcoal fill at rest (Config.Hud.RoundOpacity)
+	ActionPressedOpacity = 0.65,
+	ActionCooldownOpacity = 0.2, -- Peck and Squawk while cooling down (the icon dims too)
+	GrabOpacity = 0.9, -- the yellow Grab/Drop
+	ActionOutline = 1.5, -- thin white rim
+	FlapOutline = 3, -- Flap, the one emphasised button: a thicker rim
+	ActionIconShare = 0.5, -- icon size as a share of the button
 	Pointer = 30, -- own-nest, raid, tracking and food pointer icon
 	PointerEdge = 34, -- pointers sit this far in from the screen edge
 	StaminaRing = 24, -- the stamina ring beside the bird (pixels); hidden when full, red under 25%
@@ -410,12 +419,15 @@ Config.Hud = {
 
 -- Menus (chunky look: cream panels, 3 px outline, lipped buttons). Sizes in menu points (UIStyle.scaleFor).
 Config.Menu = {
-	UpgradeWidthShare = 0.4, -- the Upgrades panel is this share of the screen wide, sliding in from the left
+	UpgradeWidthShare = 0.4, -- touch: the Upgrades panel is this share of the screen wide, sliding in from the left
+	UpgradeWidthMouse = 480, -- PC: this many menu points wide
+	UpgradeMaxHeightShare = 0.7, -- the panel is as tall as its content, at most this share of the screen
+	RowCorner = 8, -- upgrade rows and reward lines
 	StickClearance = 8, -- phone: the panel ends this far above the move stick's ring
 	-- Phone: the rows become a two-column grid of tiles, all visible at once (no scrolling).
 	TileColumns = 2,
 	TileHeight = 60,
-	TileGap = 6,
+	TileGap = 8,
 	TileIcon = 30,
 	LevelBadge = 18, -- the level, as a small number on the tile's icon
 	SlimHeader = 30, -- the header shrinks to this one slim line if the tiles would not fit under the full one
@@ -426,30 +438,36 @@ Config.Menu = {
 	RowColor = Color3.fromHex("F3E3C5"), -- each row's box, a shade darker than the cream panel
 	RowIcon = 32,
 	PriceWidth = 120,
-	-- Results screen: podium of the top three (their bird models), rewards on the right, one Next match button.
-	ResultsWidth = 760, -- at most; smaller screens get less
-	ResultsHeight = 400,
-	PodiumShare = 0.6, -- the podium's share of the width; the rewards panel takes the rest
+	-- Results screen: one centred group. The podium (one column per player, at most three; their bird models),
+	-- rewards on the right (top level with the tallest block), one Next match button centred below both.
+	ResultsMarginTouch = 12, -- from the screen edges
+	ResultsMarginMouse = 48,
+	ResultsHeight = 400, -- at most; smaller screens get less
+	ResultsGap = 16, -- podium to rewards, and both to the Next match button
+	ColumnWidth = 160, -- one podium column, at most
+	RewardsWidth = 280, -- at most
+	RewardsShare = 0.4, -- and at most this share of the space inside the margins (small screens)
 	BirdHeight = 140, -- each podium bird's viewport, at most (45% of the podium height on small screens)
 	BirdFieldOfView = 30,
 	PlateHeight = 40, -- the name plate under each podium block
+	PlateGap = 4, -- block to plate
 	CrownIcon = 26, -- on first place
 	NextButtonWidth = 300,
 	NextButtonHeight = 54,
 	RewardRow = 30,
-	RewardGap = 6,
+	RewardGap = 8,
 	YourPlateGap = 12, -- below third: your plate sits this far right of the Next match button
 }
 
 -- Every HUD icon by name. Swap the art by changing one line: a value is an image ("rbxassetid://...") or, until
 -- the art exists, a text glyph ("glyph:" then the characters). Glyphs are placeholders.
 Config.Icons = {
-	Flap = "glyph:\u{25B2}", -- placeholder: single up arrow
-	Dive = "glyph:\u{25BC}", -- placeholder: single down arrow
-	Squawk = "glyph:\u{25C0})", -- placeholder: speaker with sound waves
-	Cursor = "glyph:\u{25CE}", -- placeholder: a target ring, the free/locked camera key
-	Peck = "glyph:\u{25B6}", -- placeholder: the peck dashes forward (a star or curved arrow glyph does not render)
-	Grab = "glyph:\u{261F}", -- placeholder: a white hand pointing down at the food (white text, charcoal outline; the ✋ emoji was yellow on yellow)
+	-- "line:" values are UIStyle's drawn line icons (UIStyle.LineIcons): white, one stroke weight.
+	Flap = "line:Up", -- a single straight up arrow
+	Dive = "line:Down",
+	Squawk = "line:Squawk", -- speaker with sound waves
+	Peck = "line:Beak",
+	Grab = "line:Grab", -- an arrow down into a tray (white on the yellow button)
 	Drop = "glyph:\u{1F354}", -- placeholder: generic food, for food with no entry in Foods
 	Upgrades = "rbxassetid://75947395652701", -- Zxgly Icons v3, General/Upgrades: double chevron up
 	Lock = "rbxassetid://112484290706454", -- Ui Pack v6: padlock

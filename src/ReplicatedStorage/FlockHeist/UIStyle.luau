@@ -97,16 +97,20 @@ for name, value in ConfigIcons.Foods do
 	end
 end
 
--- A Config.Icons name (or a raw value) as (image, glyph): exactly one of the two is set, or neither.
-function UIStyle.resolveIcon(value: string?): (string?, string?)
+-- A Config.Icons name (or a raw value) as (image, glyph, line): at most one of the three is set. `line` names one
+-- of UIStyle.LineIcons ("line:Up" in Config.Icons).
+function UIStyle.resolveIcon(value: string?): (string?, string?, string?)
 	local v = if value then ConfigIcons[value] or value else nil
 	if type(v) ~= "string" or v == "" then
-		return nil, nil
+		return nil, nil, nil
 	end
 	if string.sub(v, 1, 6) == "glyph:" then
-		return nil, string.sub(v, 7)
+		return nil, string.sub(v, 7), nil
 	end
-	return v, nil
+	if string.sub(v, 1, 5) == "line:" then
+		return nil, nil, string.sub(v, 6)
+	end
+	return v, nil, nil
 end
 
 -- A food's icon (image, glyph): its own entry in Config.Icons.Foods, else the generic Drop icon.
@@ -118,11 +122,13 @@ end
 -- The icon for each stat in the Upgrades panel.
 UIStyle.StatIcons = { Lift = UIStyle.Icons.Bird, Speed = UIStyle.Icons.Speed, Stamina = UIStyle.Icons.Stamina, Grip = UIStyle.Icons.Grip }
 
+-- Text comes in four sizes only: 12, 14, 18, 24.
 UIStyle.TextSize = {
-	Number = 24, -- outlined numbers, 20 to 28: score, rank, timer, podium only
-	Heading = 22,
-	Label = 15, -- labels and toasts
-	Body = 13, -- nothing smaller on a phone
+	Number = 24, -- podium numbers
+	Heading = 24,
+	Label = 18, -- labels and toasts
+	Body = 14,
+	Small = 12, -- badges, keycaps, levels
 }
 
 UIStyle.Size = {
@@ -134,7 +140,7 @@ UIStyle.Size = {
 	Lip = 5, -- how far the lip shows under a button face
 	ChipOpacity = 0.74,
 	MinTouch = 44, -- smallest touch target
-	Margin = 8, -- from the screen edges (inside Roblox's top bar inset)
+	Margin = 12, -- from the screen edges (inside Roblox's top bar inset)
 	Gap = 8, -- between neighbours
 	Row = 48, -- score chip, Upgrades and Lock height
 	Action = 60, -- Dive, Squawk, Peck, Grab, Drop
@@ -199,9 +205,10 @@ function UIStyle.icon(props): ImageLabel
 	return image
 end
 
--- An icon that is either an image or a glyph (Config.Icons). props: Icon, Color (glyph colour), plus
--- placement. Returns the holder frame and set(icon) to change it.
-function UIStyle.iconView(props): (Frame, (string?) -> ())
+-- An icon that is an image, a glyph or a line icon (Config.Icons). props: Icon, Color (glyph colour), plus
+-- placement. Returns the holder frame, set(icon) to change it, setTransparency(t) to dim it and setColor(c) for a
+-- line icon's colour.
+function UIStyle.iconView(props): (Frame, (string?) -> (), (number) -> (), (Color3) -> ())
 	local holder = Instance.new("Frame")
 	holder.BackgroundTransparency = 1
 	holder.Interactable = false
@@ -215,15 +222,41 @@ function UIStyle.iconView(props): (Frame, (string?) -> ())
 	outline.Thickness = 2
 	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	outline.Parent = glyph
+	local line, lineName, transparency, lineColor = nil, nil, 0, UIStyle.Colors.White
 	local function set(icon: string?)
-		local img, text = UIStyle.resolveIcon(icon)
+		local img, text, drawn = UIStyle.resolveIcon(icon)
 		image.Image = img or ""
 		image.Visible = img ~= nil
 		glyph.Text = text or ""
 		glyph.Visible = text ~= nil
+		if drawn ~= lineName then
+			if line then
+				line.Frame:Destroy()
+				line = nil
+			end
+			lineName = drawn
+			if drawn then
+				line = UIStyle.lineIcon(drawn, { Size = UDim2.fromScale(1, 1), Parent = holder, Color = lineColor })
+				line.setTransparency(transparency)
+			end
+		end
+	end
+	local function setTransparency(t: number)
+		transparency = t
+		image.ImageTransparency = t
+		glyph.TextTransparency = t
+		if line then
+			line.setTransparency(t)
+		end
+	end
+	local function setColor(color: Color3)
+		lineColor = color
+		if line then
+			line.setColor(color)
+		end
 	end
 	set(props.Icon)
-	return holder, set
+	return holder, set, setTransparency, setColor
 end
 
 -- A lipped button. props: Color ("Yellow", "Cream", "Red", "Green", "Grey"), Text, TextSize, Sub (a
@@ -266,12 +299,15 @@ function UIStyle.button(props)
 	local faceHeight = (if props.Size then props.Size.Y.Offset else 48) - size.Lip
 	local iconPx = math.floor(faceHeight * 0.66)
 	-- props.IconRight puts it on the right instead (a price: the number, then the coin).
-	local icon = UIStyle.icon({ Name = "Icon", Image = props.Icon, Size = UDim2.fromOffset(iconPx, iconPx), Position = if props.IconRight then UDim2.new(1, -6, 0.5, 0) else UDim2.new(0, 6, 0.5, 0), AnchorPoint = Vector2.new(if props.IconRight then 1 else 0, 0.5), Parent = face, Visible = props.Icon ~= nil })
+	-- Icon "Crumb" is the drawn golden crumb (UIStyle.crumb); anything else is an image.
+	local iconPlace = { Size = UDim2.fromOffset(iconPx, iconPx), Position = if props.IconRight then UDim2.new(1, -8, 0.5, 0) else UDim2.new(0, 8, 0.5, 0), AnchorPoint = Vector2.new(if props.IconRight then 1 else 0, 0.5), Parent = face }
+	local icon = UIStyle.icon({ Name = "Icon", Size = iconPlace.Size, Position = iconPlace.Position, AnchorPoint = iconPlace.AnchorPoint, Parent = face, Visible = false })
+	local crumbIcon = UIStyle.crumb({ Name = "Crumb", Size = iconPlace.Size, Position = iconPlace.Position, AnchorPoint = iconPlace.AnchorPoint, Parent = face, Visible = false })
 
 	local object = { Button = button, Face = face, Lip = lip, Label = text, SubLabel = sub, Icon = icon, Color = nil }
 
 	local function layout()
-		local left = if icon.Visible then iconPx + 8 else 0
+		local left = if icon.Visible or crumbIcon.Visible then iconPx + 8 else 0
 		if props.IconRight then
 			text.Size = UDim2.new(1, -left, 1, 0)
 			text.Position = UDim2.fromOffset(0, 0)
@@ -297,8 +333,10 @@ function UIStyle.button(props)
 	end
 
 	function object:setIcon(image: string?)
-		icon.Image = image or ""
-		icon.Visible = image ~= nil
+		local crumb = image == "Crumb"
+		icon.Image = if crumb then "" else image or ""
+		icon.Visible = image ~= nil and not crumb
+		crumbIcon.Visible = crumb
 		layout()
 	end
 
@@ -341,6 +379,7 @@ function UIStyle.button(props)
 
 	object:setColor(props.Color or "Cream")
 	object:setText(props.Text, props.Sub)
+	object:setIcon(props.Icon)
 	return object
 end
 
@@ -575,9 +614,236 @@ function UIStyle.worldLabel(name: string, size: Vector2, alwaysOnTop: boolean): 
 	return gui, group, scale
 end
 
--- A round HUD button: a circle (`Size` points, dark at Config.Hud.RoundOpacity, no lip, no outline) inside
--- a transparent hit area at least Config.Hud.HitArea square. props: Size, Icon, Name, Position,
--- AnchorPoint, Parent. Returns { Button (the hit area), Face (the circle), Icon }.
+-- Line icons ------------------------------------------------------------------------------------------
+-- Thin white line icons drawn from Frames (no uploaded images), in 0..1 coordinates of a square holder, so
+-- one drawing fits any size. Shapes: { "L", x1, y1, x2, y2, ... } a polyline with round caps;
+-- { "C", cx, cy, r, clip? } a circle outline, clip = { x0, y0, x1, y1 } keeps only that box of it (arcs);
+-- { "D", cx, cy } a dot. Every stroke is Config.Hud.IconStroke points.
+local function rect(x0, y0, x1, y1)
+	return { "L", x0, y0, x1, y0, x1, y1, x0, y1, x0, y0 }
+end
+UIStyle.LineIcons = {
+	Up = { { "L", 0.5, 0.82, 0.5, 0.2 }, { "L", 0.24, 0.46, 0.5, 0.2, 0.76, 0.46 } },
+	Down = { { "L", 0.5, 0.18, 0.5, 0.8 }, { "L", 0.24, 0.54, 0.5, 0.8, 0.76, 0.54 } },
+	Chevrons = { { "L", 0.22, 0.5, 0.5, 0.24, 0.78, 0.5 }, { "L", 0.22, 0.78, 0.5, 0.52, 0.78, 0.78 } },
+	Lock = {
+		rect(0.22, 0.46, 0.78, 0.84),
+		{ "C", 0.5, 0.42, 0.18, { 0, 0, 1, 0.42 } },
+		{ "L", 0.32, 0.42, 0.32, 0.46 },
+		{ "L", 0.68, 0.42, 0.68, 0.46 },
+		{ "D", 0.5, 0.64 },
+	},
+	Beak = {
+		{ "L", 0.2, 0.3, 0.62, 0.36, 0.86, 0.56 },
+		{ "L", 0.2, 0.74, 0.7, 0.64, 0.86, 0.56 },
+		{ "L", 0.2, 0.3, 0.2, 0.74 },
+		{ "L", 0.2, 0.54, 0.66, 0.55 },
+		{ "D", 0.4, 0.42 },
+	},
+	Squawk = {
+		rect(0.12, 0.38, 0.28, 0.62),
+		{ "L", 0.28, 0.38, 0.48, 0.22, 0.48, 0.78, 0.28, 0.62 },
+		{ "C", 0.48, 0.5, 0.16, { 0.56, 0, 1, 1 } },
+		{ "C", 0.48, 0.5, 0.3, { 0.56, 0, 1, 1 } },
+	},
+	Clock = { { "C", 0.5, 0.5, 0.38 }, { "L", 0.5, 0.28, 0.5, 0.5, 0.66, 0.6 } },
+	Gear = { { "C", 0.5, 0.5, 0.24 }, { "C", 0.5, 0.5, 0.08 } },
+	Grab = { { "L", 0.5, 0.14, 0.5, 0.56 }, { "L", 0.33, 0.4, 0.5, 0.56, 0.67, 0.4 }, { "L", 0.2, 0.62, 0.2, 0.82, 0.8, 0.82, 0.8, 0.62 } },
+}
+for tooth = 0, 7 do
+	local a = tooth * math.pi / 4
+	table.insert(UIStyle.LineIcons.Gear, { "L", 0.5 + math.cos(a) * 0.24, 0.5 + math.sin(a) * 0.24, 0.5 + math.cos(a) * 0.38, 0.5 + math.sin(a) * 0.38 })
+end
+
+-- Draws UIStyle.LineIcons[name] in a transparent square Frame. props: Color (white), plus placement.
+-- Returns { Frame, setTransparency(t), setColor(color) }.
+function UIStyle.lineIcon(name: string, props)
+	local shapes = UIStyle.LineIcons[name]
+	assert(shapes, "UIStyle.lineIcon: no line icon " .. tostring(name))
+	local w = Hud.IconStroke
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.Interactable = false
+	place(holder, { Name = props.Name or "Line" .. name, Size = props.Size, Position = props.Position, AnchorPoint = props.AnchorPoint, Parent = props.Parent, Visible = props.Visible, LayoutOrder = props.LayoutOrder })
+	local fills, strokes = {}, {}
+	local function bar(parent: Instance, x1, y1, x2, y2)
+		local dx, dy = x2 - x1, y2 - y1
+		local f = Instance.new("Frame")
+		f.BorderSizePixel = 0
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Position = UDim2.fromScale((x1 + x2) / 2, (y1 + y2) / 2)
+		f.Size = UDim2.new(math.sqrt(dx * dx + dy * dy), w, 0, w) -- the extra w makes the round caps meet at joins
+		f.Rotation = math.deg(math.atan2(dy, dx))
+		f.Interactable = false
+		corner(f, w)
+		f.Parent = parent
+		table.insert(fills, f)
+	end
+	for _, shape in shapes do
+		if shape[1] == "L" then
+			for i = 2, #shape - 3, 2 do
+				bar(holder, shape[i], shape[i + 1], shape[i + 2], shape[i + 3])
+			end
+		elseif shape[1] == "D" then
+			local d = Instance.new("Frame")
+			d.BorderSizePixel = 0
+			d.AnchorPoint = Vector2.new(0.5, 0.5)
+			d.Position = UDim2.fromScale(shape[2], shape[3])
+			d.Size = UDim2.fromOffset(w * 1.6, w * 1.6)
+			d.Interactable = false
+			corner(d, w * 2)
+			d.Parent = holder
+			table.insert(fills, d)
+		else -- "C": a circle whose stroke centre lies on radius r; inside a clip box when it is an arc
+			local cx, cy, r, clip = shape[2], shape[3], shape[4], shape[5]
+			local parent, bx, by, bw, bh = holder, 0, 0, 1, 1
+			if clip then
+				bx, by, bw, bh = clip[1], clip[2], clip[3] - clip[1], clip[4] - clip[2]
+				parent = Instance.new("Frame")
+				parent.Name = "Clip"
+				parent.BackgroundTransparency = 1
+				parent.ClipsDescendants = true
+				parent.Interactable = false
+				parent.Position = UDim2.fromScale(bx, by)
+				parent.Size = UDim2.fromScale(bw, bh)
+				parent.Parent = holder
+			end
+			local c = Instance.new("Frame")
+			c.BackgroundTransparency = 1
+			c.AnchorPoint = Vector2.new(0.5, 0.5)
+			c.Position = UDim2.fromScale((cx - bx) / bw, (cy - by) / bh)
+			c.Size = UDim2.new(2 * r / bw, -w, 2 * r / bh, -w) -- UIStroke draws outside the edge: shrink by w so it centres on r
+			c.Interactable = false
+			local round = Instance.new("UICorner")
+			round.CornerRadius = UDim.new(0.5, 0)
+			round.Parent = c
+			local s = Instance.new("UIStroke")
+			s.Thickness = w
+			s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+			s.Parent = c
+			c.Parent = parent
+			table.insert(strokes, s)
+		end
+	end
+	local object = { Frame = holder }
+	function object.setTransparency(t: number)
+		for _, f in fills do
+			f.BackgroundTransparency = t
+		end
+		for _, s in strokes do
+			s.Transparency = t
+		end
+	end
+	function object.setColor(color: Color3)
+		for _, f in fills do
+			f.BackgroundColor3 = color
+		end
+		for _, s in strokes do
+			s.Color = color
+		end
+	end
+	object.setColor(props.Color or UIStyle.Colors.White)
+	return object
+end
+
+-- The golden crumb (the Crumbs currency icon), drawn: a yellow chunk with an amber edge, a small second chunk and
+-- a cream highlight. props: placement. Returns the square holder Frame.
+function UIStyle.crumb(props): Frame
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.Interactable = false
+	place(holder, { Name = props.Name or "Crumb", Size = props.Size, Position = props.Position, AnchorPoint = props.AnchorPoint, Parent = props.Parent, Visible = props.Visible, LayoutOrder = props.LayoutOrder })
+	local function chunk(name, color, x, y, sx, sy, rotation, edge)
+		local f = Instance.new("Frame")
+		f.Name = name
+		f.BackgroundColor3 = color
+		f.BorderSizePixel = 0
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Position = UDim2.fromScale(x, y)
+		f.Size = UDim2.fromScale(sx, sy)
+		f.Rotation = rotation
+		f.Interactable = false
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.35, 0)
+		round.Parent = f
+		if edge then
+			local s = Instance.new("UIStroke")
+			s.Color = UIStyle.Colors.Amber
+			s.Thickness = 1.5
+			s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+			s.Parent = f
+		end
+		f.Parent = holder
+	end
+	chunk("Chunk", UIStyle.Colors.Yellow, 0.44, 0.46, 0.66, 0.52, 18, true)
+	chunk("Bit", UIStyle.Colors.Yellow, 0.8, 0.78, 0.24, 0.2, -20, true)
+	chunk("Shine", UIStyle.Colors.Cream, 0.36, 0.36, 0.2, 0.1, 18, false)
+	return holder
+end
+
+-- An info chip (score, timer, Order Up, toast): charcoal at Config.Hud.ChipOpacity, fully rounded, no outline.
+-- props: ClassName ("Frame" or "TextButton"), plus placement. Returns the chip.
+function UIStyle.infoChip(props): GuiObject
+	local chip = Instance.new(props.ClassName or "Frame")
+	if chip:IsA("TextButton") then
+		chip.Text = ""
+		chip.AutoButtonColor = false
+		chip.Selectable = false
+	end
+	chip.BackgroundColor3 = UIStyle.Colors.Charcoal
+	chip.BackgroundTransparency = 1 - Hud.ChipOpacity
+	chip.BorderSizePixel = 0
+	place(chip, props)
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = chip
+	return chip
+end
+
+-- White HUD text on a chip: no outline, size kept above Hud.MinTextPx by attachHudScale.
+function UIStyle.chipText(props): TextLabel
+	local label = UIStyle.label(props)
+	label.TextColor3 = props.Color or UIStyle.Colors.White
+	label:SetAttribute("BaseTextSize", label.TextSize)
+	label.Interactable = false
+	return label
+end
+
+-- A small pill on a round button's face, centred on the face's edge at 45 degrees (top right, or bottom
+-- right with bottom = true). Its width grows with its text. Returns the pill and its label.
+local EDGE = 0.5 + 0.5 * math.sqrt(0.5) -- where a 45-degree line from the centre meets the circle
+function UIStyle.pill(text: string, face: GuiObject, height: number, bottom: boolean?): (Frame, TextLabel)
+	local pill = Instance.new("Frame")
+	pill.Name = if bottom then "Keycap" else "Badge"
+	pill.BackgroundColor3 = UIStyle.Colors.White
+	pill.BorderSizePixel = 0
+	pill.AnchorPoint = Vector2.new(0.5, 0.5)
+	pill.Position = UDim2.fromScale(EDGE, if bottom then EDGE else 1 - EDGE)
+	pill.Size = UDim2.fromOffset(height, height) -- the minimum: AutomaticSize grows it to fit the text
+	pill.AutomaticSize = Enum.AutomaticSize.X
+	pill.Interactable = false
+	pill.ZIndex = 3
+	corner(pill, 8)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 4)
+	pad.PaddingRight = UDim.new(0, 4)
+	pad.Parent = pill
+	local label = UIStyle.chipText({ Name = "Text", Text = text, TextSize = UIStyle.TextSize.Small, Color = UIStyle.Colors.Charcoal, Size = UDim2.fromScale(0, 1), Parent = pill })
+	label.AutomaticSize = Enum.AutomaticSize.X
+	label.ZIndex = 3
+	pill.Parent = face
+	return pill, label
+end
+
+-- The minimap's size for this screen.
+function UIStyle.minimapSize(): number
+	return if UIStyle.isTouch() then Hud.MinimapTouch else Hud.MinimapMouse
+end
+
+-- A round HUD button: a circle (`Size` points, charcoal at Config.Hud.RoundOpacity, a thin white rim) inside a
+-- transparent hit area at least Config.Hud.HitArea square. props: Size, Line (a line icon name) or Icon (an
+-- image), Rim (rim thickness, default Hud.ActionOutline), Name, Position, AnchorPoint, Parent.
+-- Returns { Button (the hit area), Face (the circle), Rim (its UIStroke), Line (line icon object) or Icon (ImageLabel) }.
 function UIStyle.roundButton(props)
 	local hit = math.max(props.Size, Hud.HitArea)
 	local button = Instance.new("TextButton")
@@ -585,7 +851,7 @@ function UIStyle.roundButton(props)
 	button.AutoButtonColor = false
 	button.BackgroundTransparency = 1
 	button.Selectable = false
-	place(button, { Name = props.Name, Size = UDim2.fromOffset(hit, hit), Position = props.Position, AnchorPoint = props.AnchorPoint, Parent = props.Parent })
+	place(button, { Name = props.Name, Size = UDim2.fromOffset(hit, hit), Position = props.Position, AnchorPoint = props.AnchorPoint, Parent = props.Parent, LayoutOrder = props.LayoutOrder })
 	local face = Instance.new("Frame")
 	face.Name = "Face"
 	face.Size = UDim2.fromOffset(props.Size, props.Size)
@@ -597,8 +863,21 @@ function UIStyle.roundButton(props)
 	face.Interactable = false
 	face.Parent = button
 	corner(face, props.Size)
-	local icon = UIStyle.icon({ Name = "Icon", Image = props.Icon, Size = UDim2.fromScale(0.62, 0.62), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = face })
-	return { Button = button, Face = face, Icon = icon }
+	local rim = Instance.new("UIStroke")
+	rim.Color = UIStyle.Colors.White
+	rim.Thickness = props.Rim or Hud.ActionOutline
+	rim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	rim.Parent = face
+	local object = { Button = button, Face = face, Rim = rim }
+	local share = Hud.ActionIconShare
+	local iconPlace = { Name = "Icon", Size = UDim2.fromScale(share, share), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = face }
+	if props.Line then
+		object.Line = UIStyle.lineIcon(props.Line, iconPlace)
+	elseif props.Icon then
+		iconPlace.Image = props.Icon
+		object.Icon = UIStyle.icon(iconPlace)
+	end
+	return object
 end
 
 return UIStyle

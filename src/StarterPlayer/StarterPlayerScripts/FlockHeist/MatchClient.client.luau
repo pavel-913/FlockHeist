@@ -59,13 +59,15 @@ local function commas(n: number): string
 end
 
 -- Results ------------------------------------------------------------------
--- One cream panel (Config.Menu): the top three on a podium numbered 1, 2, 3, each shown as their own bird
--- (a copy of their character in a ViewportFrame), first place wearing the crown, a name plate under each with
--- the Crumb icon and score (yours yellow). On the right, your rewards: one line per reward that exists in the
--- build today (XP, line by line, and an award). One yellow button, "Next match 0:20", counting down.
+-- One centred group (Config.Menu), Results margins from the screen edges. Left: the podium, one column per player
+-- (at most three: 2nd, 1st, 3rd), each bird (a copy of their character in a ViewportFrame) standing on its numbered
+-- block, first place wearing the crown, and a name plate under each block with the crumb and score (yours yellow).
+-- Right: your rewards, their top level with the tallest block: one line per reward that exists in the build today
+-- (XP, line by line, and an award). One yellow button, "Next match 0:20", centred ResultsGap below both.
 
 local MENU = Config.Menu
-local PODIUM_SLOTS = { 2, 1, 3 } -- left to right: 2nd, 1st, 3rd
+-- Left to right, by how many players there are: only as many places as players.
+local PODIUM_SLOTS = { { 1 }, { 2, 1 }, { 2, 1, 3 } }
 local PODIUM_HEIGHTS = { 1, 0.72, 0.52 } -- by place, as a share of the tallest block
 local AWARD_ICONS = { ["Top Pecker"] = I.MedalGold, ["Biggest Heist"] = I.Trophy, ["Master Thief"] = I.Star, ["Biggest Flock"] = I.Flock }
 local ORDINALS = { "1st", "2nd", "3rd" }
@@ -83,7 +85,7 @@ end
 local results = Instance.new("Frame")
 results.Name = "Results"
 results.BackgroundTransparency = 1
-results.Size = UDim2.fromOffset(MENU.ResultsWidth, MENU.ResultsHeight)
+results.Size = UDim2.fromOffset(MENU.ColumnWidth, MENU.ResultsHeight)
 results.Position = UDim2.fromScale(0.5, 0.5)
 results.AnchorPoint = Vector2.new(0.5, 0.5)
 results.Visible = false
@@ -102,24 +104,29 @@ nextButton.Button.Activated:Connect(function()
 	results.Visible = false -- back to the park until the next match starts
 end)
 
--- The panel fits the screen: up to ResultsWidth x ResultsHeight menu points, less on a small phone.
-local function fitPanel()
+-- The group fits the screen inside the Results margins: `columns` podium columns of up to ColumnWidth, the rewards
+-- up to RewardsWidth, at most ResultsHeight tall. Returns the bird height (the tallest block's top in the podium).
+local function fitPanel(columns: number): number
 	local camera = Workspace.CurrentCamera
 	local viewport = if camera then camera.ViewportSize else Vector2.new(844, 390)
 	local scale = UIStyle.scaleFor(viewport)
 	local area = (viewport - Vector2.new(0, GuiService:GetGuiInset().Y)) / scale
-	local width = math.min(MENU.ResultsWidth, area.X - 2 * S.Margin)
-	local height = math.min(MENU.ResultsHeight, area.Y - 2 * S.Margin)
+	local margin = if UIStyle.isTouch() then MENU.ResultsMarginTouch else MENU.ResultsMarginMouse
+	local availWidth, availHeight = area.X - 2 * margin, area.Y - 2 * margin
+	local height = math.min(MENU.ResultsHeight, availHeight)
+	local rewardsWidth = math.min(MENU.RewardsWidth, math.floor(availWidth * MENU.RewardsShare))
+	local columnWidth = math.min(MENU.ColumnWidth, math.floor((availWidth - MENU.ResultsGap - rewardsWidth) / columns))
+	local podiumWidth = columns * columnWidth
+	local width = podiumWidth + MENU.ResultsGap + rewardsWidth
 	results.Size = UDim2.fromOffset(width, height)
-	-- Podium large on the left, rewards panel on the right (centred on the podium), one button centred below.
-	local podiumWidth = math.floor(width * MENU.PodiumShare)
-	local podiumHeight = height - MENU.NextButtonHeight - 10
+	local podiumHeight = height - MENU.ResultsGap - MENU.NextButtonHeight
 	podium.Position = UDim2.fromOffset(0, 0)
 	podium.Size = UDim2.fromOffset(podiumWidth, podiumHeight)
-	local rewardsHeight = podiumHeight -- showResults trims it to its lines
-	rewards.Position = UDim2.fromOffset(podiumWidth + 12, (podiumHeight - rewardsHeight) / 2)
-	rewards.Size = UDim2.fromOffset(width - podiumWidth - 12, rewardsHeight)
+	local birdHeight = math.min(MENU.BirdHeight, math.floor(podiumHeight * 0.45))
+	rewards.Position = UDim2.fromOffset(podiumWidth + MENU.ResultsGap, birdHeight) -- showResults sets its height
+	rewards.Size = UDim2.fromOffset(rewardsWidth, podiumHeight - birdHeight)
 	nextButton.Button.Size = UDim2.fromOffset(math.min(MENU.NextButtonWidth, width), MENU.NextButtonHeight)
+	return birdHeight
 end
 
 -- A player's bird for the podium: a copy of their character, posed upright, facing the camera.
@@ -212,18 +219,19 @@ local function showResults(list)
 	if oldPlate then
 		oldPlate:Destroy()
 	end
-	fitPanel()
+	local slots = PODIUM_SLOTS[math.clamp(#list, 1, 3)]
+	local birdHeight = fitPanel(#slots)
 	local area = podium.Size
-	local columnWidth = area.X.Offset / 3
-	local birdHeight = math.min(MENU.BirdHeight, math.floor(area.Y.Offset * 0.45))
-	local blockMax = area.Y.Offset - birdHeight
-	for column, place in PODIUM_SLOTS do
+	local columnWidth = area.X.Offset / #slots
+	-- Each column: the bird, its block (to the plate), the name plate under the block.
+	local blockFoot = area.Y.Offset - MENU.PlateHeight - MENU.PlateGap
+	local blockMax = blockFoot - birdHeight
+	for column, place in slots do
 		local entry = list[place]
 		local x = (column - 1) * columnWidth
-		-- A cream block to the bottom of the podium area, its number in gold, silver or bronze; the name plate
-		-- sits on the block's foot (the mockup).
-		local blockHeight = math.max(MENU.PlateHeight + 30, math.floor(blockMax * PODIUM_HEIGHTS[place]))
-		local blockTop = area.Y.Offset - blockHeight
+		-- A cream block standing on the plate row, its number neutral (yellow is only for your plate).
+		local blockHeight = math.max(T.Number + 8, math.floor(blockMax * PODIUM_HEIGHTS[place]))
+		local blockTop = blockFoot - blockHeight
 		local block = Instance.new("Frame")
 		block.Name = "Place" .. place
 		block.Size = UDim2.fromOffset(columnWidth - 8, blockHeight)
@@ -232,7 +240,7 @@ local function showResults(list)
 		block.Parent = podium
 		corner(block, UDim.new(0, S.ButtonCorner))
 		outline(block)
-		UIStyle.label({ Name = "Number", Text = tostring(place), TextSize = T.Number + 8, Color = C.Charcoal, Size = UDim2.new(1, 0, 1, -(MENU.PlateHeight + 6)), Parent = block }) -- neutral: yellow is only for your plate
+		UIStyle.label({ Name = "Number", Text = tostring(place), TextSize = T.Number, Color = C.Charcoal, Parent = block })
 		if entry then
 			local you = entry.UserId == player.UserId
 			-- The bird stands on its block; first place wears the crown.
@@ -244,13 +252,13 @@ local function showResults(list)
 			if place == 1 then
 				UIStyle.icon({ Name = "Crown", Image = I.Crown, Size = UDim2.fromOffset(MENU.CrownIcon, MENU.CrownIcon), Position = UDim2.fromOffset(x + columnWidth / 2, blockTop - birdHeight + 2), AnchorPoint = Vector2.new(0.5, 0.5), Parent = podium })
 			end
-			-- The name plate: name, then the Crumb icon and score. Yours is yellow.
+			-- The name plate under the block: name, then the crumb and score. Yours is yellow.
 			local plate = Instance.new("Frame")
 			plate.Name = "Plate" .. place
-			plate.Size = UDim2.new(1, -12, 0, MENU.PlateHeight)
-			plate.Position = UDim2.new(0, 6, 1, -(MENU.PlateHeight + 6))
+			plate.Size = UDim2.fromOffset(columnWidth - 8, MENU.PlateHeight)
+			plate.Position = UDim2.fromOffset(x + 4, area.Y.Offset - MENU.PlateHeight)
 			plate.BackgroundColor3 = if you then C.Yellow else C.Cream
-			plate.Parent = block
+			plate.Parent = podium
 			corner(plate, UDim.new(0, 8))
 			local rim = Instance.new("UIStroke")
 			rim.Color = C.Charcoal
@@ -270,7 +278,7 @@ local function showResults(list)
 			layout.Padding = UDim.new(0, 4)
 			layout.SortOrder = Enum.SortOrder.LayoutOrder
 			layout.Parent = scoreRow
-			UIStyle.icon({ Image = I.Coin, Size = UDim2.fromOffset(16, 16), LayoutOrder = 1, Parent = scoreRow })
+			UIStyle.crumb({ Size = UDim2.fromOffset(16, 16), LayoutOrder = 1, Parent = scoreRow })
 			local score = UIStyle.label({ Text = commas(entry.Score), TextSize = T.Label, Size = UDim2.fromOffset(0, 18), LayoutOrder = 2, Parent = scoreRow })
 			score.AutomaticSize = Enum.AutomaticSize.X
 		end
@@ -306,7 +314,7 @@ local function showResults(list)
 		row.BackgroundColor3 = MENU.RowColor
 		row.BackgroundTransparency = if header then 1 else 0
 		if not header then
-			corner(row, UDim.new(0, 10))
+			corner(row, UDim.new(0, MENU.RowCorner))
 			local rim = Instance.new("UIStroke")
 			rim.Color = C.Charcoal
 			rim.Thickness = 2
@@ -355,10 +363,10 @@ local function showResults(list)
 			line("Not saved this time")
 		end
 	end
-	-- Only as tall as its lines, centred beside the podium.
+	-- Only as tall as its lines, its top level with the tallest block (higher only if it would reach the button).
 	local contentHeight = lineCount * MENU.RewardRow + (lineCount - 1) * MENU.RewardGap + 16
 	rewards.Size = UDim2.fromOffset(rewards.Size.X.Offset, contentHeight)
-	rewards.Position = UDim2.fromOffset(rewards.Position.X.Offset, math.max(0, (podium.Size.Y.Offset - contentHeight) / 2))
+	rewards.Position = UDim2.fromOffset(rewards.Position.X.Offset, math.max(0, math.min(birdHeight, podium.Size.Y.Offset - contentHeight)))
 
 	-- Not in the top three: your own yellow plate beside the podium: rank, "You", Crumb, score. It sits in the bottom row
 	-- right of the Next match button (the rewards column has no room for it on a phone).
@@ -388,14 +396,14 @@ local function showResults(list)
 		layout.Padding = UDim.new(0, 4)
 		layout.SortOrder = Enum.SortOrder.LayoutOrder
 		layout.Parent = scoreRow
-		UIStyle.icon({ Image = I.Coin, Size = UDim2.fromOffset(16, 16), LayoutOrder = 1, Parent = scoreRow })
+		UIStyle.crumb({ Size = UDim2.fromOffset(16, 16), LayoutOrder = 1, Parent = scoreRow })
 		local score = UIStyle.label({ Text = commas(mine.Score), TextSize = T.Label, Size = UDim2.fromOffset(0, 18), LayoutOrder = 2, Parent = scoreRow })
 		score.AutomaticSize = Enum.AutomaticSize.X
 	end
 	results.Visible = true
 end
 
--- The results screen owns the screen: the HUD (and the top bar strip) hide while it shows.
+-- The results screen owns the screen: the HUD (and the top bar strip) and Roblox's touch controls hide while it shows.
 results:GetPropertyChangedSignal("Visible"):Connect(function()
 	for _, name in { "FlockHeistHud", "FlockHeistTopbar" } do
 		local hud = player.PlayerGui:FindFirstChild(name)
@@ -403,6 +411,7 @@ results:GetPropertyChangedSignal("Visible"):Connect(function()
 			hud.Enabled = not results.Visible
 		end
 	end
+	GuiService.TouchControlsEnabled = not results.Visible
 end)
 
 remotes:WaitForChild("MatchResults").OnClientEvent:Connect(showResults)
@@ -422,12 +431,12 @@ end)
 
 -- Minimap ------------------------------------------------------------------
 
--- Round, Config.Hud.Minimap points, in the HUD root (HudClient's ScreenGui and its one UIScale).
+-- Round, UIStyle.minimapSize() points, in the HUD root (HudClient's ScreenGui and its one UIScale).
 local H = Config.Hud
 local map = Instance.new("CanvasGroup") -- a CanvasGroup clips its children to the round corner
 map.Name = "Minimap"
-map.Size = UDim2.fromOffset(H.Minimap, H.Minimap)
-map.Position = UDim2.new(1, -H.Margin, 0, H.Margin) -- top right; HudClient puts the timer under it
+map.Size = UDim2.fromOffset(UIStyle.minimapSize(), UIStyle.minimapSize())
+map.Position = UDim2.new(1, -H.Margin, 0, H.Margin) -- top right; AdminClient puts the admin gear under it
 map.AnchorPoint = Vector2.new(1, 0)
 map.BackgroundColor3 = Color3.fromRGB(60, 110, 60)
 map.BackgroundTransparency = 1 - H.MinimapOpacity
@@ -506,7 +515,9 @@ local function updateMap()
 	end
 	forward = forward.Unit
 	local right = Vector3.new(-forward.Z, 0, forward.X)
-	local radius = H.Minimap / 2
+	local size = UIStyle.minimapSize() -- follows the device (touch or mouse)
+	map.Size = UDim2.fromOffset(size, size)
+	local radius = size / 2
 	local scale = radius / tuning.MinimapRange
 	local center = root.Position
 

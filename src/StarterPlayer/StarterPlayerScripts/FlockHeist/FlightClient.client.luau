@@ -1061,61 +1061,54 @@ ContextActionService:BindAction("FlockGrab", function(_name, inputState)
 	return Enum.ContextActionResult.Pass
 end, false, Enum.KeyCode.E, Enum.KeyCode.ButtonX)
 
--- Touch buttons (bottom right, touch screens only; PC uses keys) ---------------
--- Round, white at Config.Hud.ActionOpacity, thin white outline, white icon, no label; pressed is more
--- opaque. Flap is the largest, in the corner; Dive to its left, Squawk above Dive, Peck left of Dive,
--- Grab or Drop above Flap, always in that spot. All clear of the move stick (bottom left).
+-- Action buttons (bottom right, the same cluster on phone and PC) ----------------
+-- Round, charcoal at Config.Hud.ActionOpacity, thin white rim, white line icon; pressed is more opaque. Flap is the
+-- one emphasised button: largest, in the corner, with a thicker rim. Squawk then Peck to its left in a row (Dive left
+-- of Peck in the Classic scheme), Grab or Drop (yellow) centred above Flap, always in that spot. Bottom edges sit on
+-- the margin. PC: the cluster is drawn at Config.Hud.ActionMouseScale with each key as a keycap on the button.
+-- First match (the Guide attribute): a short label under Peck, Squawk and Flap, the cluster raised to fit them.
 
 local function isPress(input: InputObject): boolean
 	return input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1
 end
 
--- `right` and `bottom` place the circle's centre, in points from the bottom-right corner.
--- `icon` is a Config.Icons name (an image or a glyph placeholder). No text on any button.
-local function actionButton(name: string, size: number, right: number, bottom: number, icon: string)
-	local hit = math.max(size, H.HitArea)
-	local button = Instance.new("TextButton")
-	button.Name = name
-	button.Text = ""
-	button.AutoButtonColor = false
-	button.BackgroundTransparency = 1
-	button.Selectable = false
-	button.Size = UDim2.fromOffset(hit, hit)
-	button.AnchorPoint = Vector2.new(0.5, 0.5)
-	button.Position = UDim2.new(1, -right, 1, -bottom)
-	button.Visible = touch
-	button.Parent = gui
-	local face = Instance.new("Frame")
-	face.Name = "Face"
-	face.Size = UDim2.fromOffset(size, size)
-	face.Position = UDim2.fromScale(0.5, 0.5)
-	face.AnchorPoint = Vector2.new(0.5, 0.5)
-	face.BackgroundColor3 = C.White
-	face.BackgroundTransparency = 1 - H.ActionOpacity
-	face.BorderSizePixel = 0
-	face.Interactable = false
-	face.Parent = button
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(1, 0)
-	round.Parent = face
-	local rim = Instance.new("UIStroke")
-	rim.Color = C.White
-	rim.Thickness = H.ActionOutline
-	rim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	rim.Parent = face
+-- The cluster: zero size in the bottom-right corner (it must stay Interactable, or its buttons stop working), so its
+-- UIScale shrinks it toward the corner.
+local actions = Instance.new("Frame")
+actions.Name = "Actions"
+actions.BackgroundTransparency = 1
+actions.Size = UDim2.fromScale(0, 0)
+actions.AnchorPoint = Vector2.new(1, 1)
+actions.Position = UDim2.new(1, -H.Margin, 1, -H.Margin)
+actions.Parent = gui
+local actionsScale = Instance.new("UIScale")
+actionsScale.Parent = actions
+
+-- `right` and `bottom` place the circle's centre, in points from the cluster's corner. `icon` is a Config.Icons name.
+local function actionButton(name: string, size: number, right: number, bottom: number, icon: string, key: string, label: string?, rim: number?)
+	local round = UIStyle.roundButton({ Name = name, Size = size, Rim = rim, Position = UDim2.fromOffset(-right, -bottom), AnchorPoint = Vector2.new(0.5, 0.5), Parent = actions })
+	local button, face = round.Button, round.Face
 	local iconSize = math.floor(size * H.ActionIconShare)
-	local view, setIcon = UIStyle.iconView({ Icon = icon, Size = UDim2.fromOffset(iconSize, iconSize), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = face })
-	local object = { Button = button, Face = face, SetIcon = setIcon, Rim = rim, Color = C.White, Opacity = H.ActionOpacity, Held = false }
+	local view, setIcon, setTransparency, setIconColor = UIStyle.iconView({ Icon = icon, Size = UDim2.fromOffset(iconSize, iconSize), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = face })
+	local keycap = UIStyle.pill(key, face, H.Keycap, true)
+	local caption = nil
+	if label then
+		caption = UIStyle.hudText({ Name = "Caption", Text = label, TextSize = H.LabelText, Size = UDim2.fromOffset(size, H.ActionLabelLift), Position = UDim2.new(0.5, 0, 0.5, size / 2), AnchorPoint = Vector2.new(0.5, 0), Parent = button })
+		caption.Interactable = false
+	end
+	local object = { Button = button, Face = face, View = view, SetIcon = setIcon, Rim = round.Rim, Keycap = keycap, Caption = caption, Color = C.White, Opacity = H.ActionOpacity, Held = false }
 	-- Dimmed icon while cooling down.
 	function object:setDim(dim: boolean)
-		view.Image.ImageTransparency = if dim then 0.6 else 0
-		view.Glyph.TextTransparency = if dim then 0.6 else 0
+		setTransparency(if dim then 0.6 else 0)
 	end
-	-- Colour and resting opacity; pressed shows Config.Hud.ActionPressedOpacity.
+	-- State colour (White = normal: charcoal face, white rim; Yellow = tap me; Grey = blocked) and resting opacity;
+	-- pressed shows Config.Hud.ActionPressedOpacity.
 	function object:setLook(color: Color3, opacity: number)
 		self.Color, self.Opacity = color, opacity
-		face.BackgroundColor3 = color
-		rim.Color = color
+		local normal = color == C.White
+		face.BackgroundColor3 = if normal then C.Charcoal else color
+		round.Rim.Color = color
+		setIconColor(if color == C.Yellow then C.Charcoal else C.White)
 		face.BackgroundTransparency = 1 - (if self.Held then math.max(opacity, H.ActionPressedOpacity) else opacity)
 	end
 	button.InputBegan:Connect(function(input)
@@ -1130,18 +1123,17 @@ local function actionButton(name: string, size: number, right: number, bottom: n
 			object:setLook(object.Color, object.Opacity)
 		end
 	end)
+	object:setLook(C.White, H.ActionOpacity)
 	return object
 end
 
-local M, G = H.Margin, H.Gap
+local G = H.Gap
 local FL, DV, SQ, PK, GR = H.Flap, H.Dive, H.Squawk, H.Peck, H.Grab
-local flapButton = actionButton("Flap", FL, M + FL / 2, M + FL / 2, "Flap")
-local diveButton = actionButton("Dive", DV, M + FL + G + DV / 2, M + DV / 2, "Dive")
-local squawkButton = actionButton("Squawk", SQ, M + FL + G + DV / 2, M + DV + G + SQ / 2, "Squawk")
--- Look has no Dive button: Squawk takes its spot beside Flap. (applyScheme moves it.)
-local SQUAWK_SPOT = { Classic = squawkButton.Button.Position, Look = UDim2.new(1, -(M + FL + G + DV / 2), 1, -(M + DV / 2)) }
-local peckButton = actionButton("Peck", PK, M + FL + G + DV + G + PK / 2, M + PK / 2, "Peck")
-local grabButton = actionButton("Grab", GR, M + FL / 2, M + FL + G + GR / 2, "Grab")
+local flapButton = actionButton("Flap", FL, FL / 2, FL / 2, "Flap", "Space", "Flap", H.FlapOutline)
+local squawkButton = actionButton("Squawk", SQ, FL + G + SQ / 2, SQ / 2, "Squawk", "Q", "Squawk")
+local peckButton = actionButton("Peck", PK, FL + G + SQ + G + PK / 2, PK / 2, "Peck", "R", "Peck")
+local diveButton = actionButton("Dive", DV, FL + G + SQ + G + PK + G + DV / 2, DV / 2, "Dive", "Ctrl") -- Classic only
+local grabButton = actionButton("Grab", GR, FL / 2, FL + G + GR / 2, "Grab", "E")
 grabButton.Button.Visible = false
 grabButton:setLook(C.Yellow, H.GrabOpacity)
 -- Hold progress for a trophy grab: a ring around the Grab button.
@@ -1182,51 +1174,6 @@ grabButton.Button.InputEnded:Connect(function(input)
 	end
 end)
 
--- PC: a small key list in the same corner instead of buttons. One line per action, icon then key, translucent,
--- no box. Grab's line shows only when Grab (or Drop) can be used.
-local keyList = Instance.new("Frame")
-keyList.Name = "KeyList"
-keyList.BackgroundTransparency = 1
-keyList.Size = UDim2.fromOffset(120, H.KeyListRow * 5)
-keyList.Position = UDim2.new(1, -H.Margin, 1, -H.Margin)
-keyList.AnchorPoint = Vector2.new(1, 1)
-keyList.Interactable = false
-keyList.Parent = gui
-local keyListLayout = Instance.new("UIListLayout")
-keyListLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
-keyListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-keyListLayout.SortOrder = Enum.SortOrder.LayoutOrder
-keyListLayout.Parent = keyList
-local function keyLine(order: number, icon: string, key: string)
-	local row = Instance.new("Frame")
-	row.Name = icon .. "Key"
-	row.BackgroundTransparency = 1
-	row.AutomaticSize = Enum.AutomaticSize.X
-	row.Size = UDim2.fromOffset(0, H.KeyListRow)
-	row.LayoutOrder = order
-	row.Parent = keyList
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-	layout.VerticalAlignment = Enum.VerticalAlignment.Center
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 4)
-	layout.Parent = row
-	local view, set = UIStyle.iconView({ Icon = icon, Size = UDim2.fromOffset(H.KeyListIcon, H.KeyListIcon), LayoutOrder = 1, Parent = row })
-	view.Image.ImageTransparency = H.KeyTransparency
-	view.Glyph.TextTransparency = H.KeyTransparency
-	local label = UIStyle.hudText({ Name = "Key", Text = key, TextSize = H.SmallText, Size = UDim2.fromOffset(0, H.KeyListRow), LayoutOrder = 2, Parent = row })
-	label.AutomaticSize = Enum.AutomaticSize.X
-	label.TextTransparency = H.KeyTransparency
-	return { Row = row, Set = set }
-end
-local grabKeyLine = keyLine(1, "Grab", "E")
-keyLine(2, "Squawk", "Q")
-keyLine(3, "Peck", "R")
-local diveKeyLine = keyLine(4, "Dive", "Ctrl") -- Classic only
-local cursorKeyLine = keyLine(4, "Cursor", "Alt") -- Look only: lock or free the camera
-keyLine(5, "Flap", "Space")
-
 -- Look, PC: the cursor key toggles the camera (walking and flying) between locked (mouse aims) and free. The choice
 -- stays across landings. (FlockLookMouse applies it.)
 UserInputService.InputBegan:Connect(function(input)
@@ -1235,18 +1182,9 @@ UserInputService.InputBegan:Connect(function(input)
 	end
 end)
 
--- The HUD bits that differ between the schemes.
-local function applyScheme()
-	diveKeyLine.Row.Visible = not lookMode
-	cursorKeyLine.Row.Visible = lookMode
-	squawkButton.Button.Position = if lookMode then SQUAWK_SPOT.Look else SQUAWK_SPOT.Classic
-end
-applyScheme()
 
 local function setGrabIcon(image: string?, glyph: string?)
-	local icon = image or (if glyph then "glyph:" .. glyph else nil)
-	grabButton.SetIcon(icon)
-	grabKeyLine.Set(icon)
+	grabButton.SetIcon(image or (if glyph then "glyph:" .. glyph else nil))
 end
 
 local function updateControls()
@@ -1277,7 +1215,6 @@ local function updateControls()
 		local isCargo = prompt.Parent:GetAttribute("Weight") ~= nil
 		if isCargo then
 			grabButton.SetIcon("Grab")
-			grabKeyLine.Set("Grab")
 		else
 			setGrabIcon(UIStyle.Icons.House) -- "Move nest here"
 		end
@@ -1296,13 +1233,19 @@ local function updateControls()
 	local match = player.PlayerGui:FindFirstChild("FlockHeistMatch")
 	local results = match and match:FindFirstChild("Results")
 	local resultsUp = results ~= nil and results.Visible
-	for _, button in { flapButton, diveButton, squawkButton, peckButton } do
-		button.Button.Visible = touch and not resultsUp
+	actions.Visible = not resultsUp
+	diveButton.Button.Visible = not lookMode
+	grabButton.Button.Visible = grabShown
+	-- PC: smaller, with keycaps. First match: labels under Peck, Squawk and Flap, the cluster raised to fit them.
+	actionsScale.Scale = if touch then 1 else H.ActionMouseScale
+	local labels = player:GetAttribute("Guide") == true
+	for _, button in { flapButton, squawkButton, peckButton, diveButton, grabButton } do
+		button.Keycap.Visible = not touch
+		if button.Caption then
+			button.Caption.Visible = labels
+		end
 	end
-	diveButton.Button.Visible = diveButton.Button.Visible and not lookMode
-	grabButton.Button.Visible = touch and grabShown and not resultsUp
-	keyList.Visible = not touch and not resultsUp
-	grabKeyLine.Row.Visible = grabShown
+	actions.Position = UDim2.new(1, -H.Margin, 1, -(H.Margin + (if labels then H.ActionLabelLift * actionsScale.Scale else 0)))
 
 	-- Peck and Squawk dim while cooling down.
 	local peckReady = (player:GetAttribute("PeckReadyAt") or 0) <= now
@@ -1651,7 +1594,6 @@ if RunService:IsStudio() then
 		end
 		lookMode = not lookMode
 		bird.Diving = false
-		applyScheme()
 		local name = if lookMode then "Look" else "Classic"
 		print("[FlockHeist] flight scheme:", name)
 		pcall(function()
