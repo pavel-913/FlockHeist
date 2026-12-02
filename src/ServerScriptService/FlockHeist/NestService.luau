@@ -86,9 +86,10 @@ end
 -- tag and labels read these attributes to say "12s" with a lock and to hide Grab (spec 4.2).
 local function updateNest(nest, now: number)
 	nest.Part:SetAttribute("LockedUntil", serverTime(nest.LockedUntil, now))
-	local shieldsOff = (allLocksOff or (nest.Owner and lockOff[nest.Owner])) ~= nil -- Golden Hour, Pest Control
-	nest.Part:SetAttribute("JoinShieldUntil", if shieldsOff then nil else serverTime(nest.ProtectedUntil, now))
-	nest.Part:SetAttribute("RaidShieldUntil", if shieldsOff then nil else serverTime(nest.RaidShieldUntil, now))
+	local pestOff = nest.Owner ~= nil and lockOff[nest.Owner] ~= nil -- Pest Control: every shield off
+	local raidOff = pestOff or allLocksOff ~= nil -- Golden Hour: only the post-raid shield off
+	nest.Part:SetAttribute("JoinShieldUntil", if pestOff then nil else serverTime(nest.ProtectedUntil, now))
+	nest.Part:SetAttribute("RaidShieldUntil", if raidOff then nil else serverTime(nest.RaidShieldUntil, now))
 	nest.Bubble.Transparency = if nest.Owner and nest.LockedUntil > now then 0.7 else 1
 end
 
@@ -351,14 +352,15 @@ function NestService.canRaid(player: Player, nest, resting: boolean): (boolean, 
 	if locked > 0 then
 		return false, locked, "locked"
 	end
-	if resting and not (allLocksOff or lockOff[nest.Owner]) then -- Golden Hour and Pest Control turn shields off too
+	if resting then
+		-- Pest Control turns every shield off; Golden Hour keeps the late-join shield.
 		local joinShield = nest.ProtectedUntil - now
-		if joinShield > 0 then
+		if joinShield > 0 and not lockOff[nest.Owner] then
 			return false, joinShield, "shielded"
 		end
 		-- Revenge: the raider's post-raid shield does not apply to the bird they robbed.
 		local raidShield = nest.RaidShieldUntil - now
-		if raidShield > 0 and not hasRevenge(player, nest.Owner, now) then
+		if raidShield > 0 and not (allLocksOff or lockOff[nest.Owner]) and not hasRevenge(player, nest.Owner, now) then
 			return false, raidShield, "shielded"
 		end
 	end

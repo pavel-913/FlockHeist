@@ -4,7 +4,8 @@
 -- PestControl.Seconds.
 --
 --   While he is there the leader's lock and shields are off (NestService.setLockOff): anyone can loot it.
---   Every ReloadSeconds he fires a slow net in an arc at the nearest bird within Range of the nest. The net
+--   Every ReloadSeconds he fires a slow net in an arc: at the current leader if they are within Range of the
+--   nest, otherwise at the nearest bird within Range. The net
 --   flies to where the bird WAS, so moving dodges it. A netted bird drops its cargo, sits in a small cage
 --   for CageSeconds and loses one recruited pigeon, like a human swat (Main: Netted).
 --   Any bird can peck him (CombatService target): stunned for StunSeconds, no nets meanwhile.
@@ -214,9 +215,15 @@ local function onPecked(id: number, pecker: Player)
 	api.Notify(pecker, string.format("Exterminator stunned %ds", tuning.StunSeconds), "Reward")
 end
 
--- The nearest bird within Range of the nest top, or nil.
-local function nearestBird(nestTop: Vector3): BasePart?
-	local best, bestDistance = nil, Config.Timeline.PestControl.Range
+-- The current leader if they are within Range of the nest top, else the nearest bird within Range, or nil.
+local function pickBird(nestTop: Vector3): BasePart?
+	local range = Config.Timeline.PestControl.Range
+	local leader = api.Leader()
+	local leaderRoot = leader and rootOf(leader)
+	if leaderRoot and (leaderRoot.Position - nestTop).Magnitude <= range then
+		return leaderRoot
+	end
+	local best, bestDistance = nil, range
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
 		local distance = root and (root.Position - nestTop).Magnitude
@@ -283,7 +290,7 @@ function PestControl.start()
 			local now = os.clock()
 			local visit = current
 			if visit and now >= visit.StunnedUntil and now >= nextShot then
-				local bird = nearestBird(nest.Top)
+				local bird = pickBird(nest.Top)
 				if bird then
 					nextShot = now + tuning.ReloadSeconds
 					local at = root.Position

@@ -110,7 +110,8 @@ function MatchTimeline.elapsed(): number
 	return os.clock() - startedAt
 end
 
--- Golden Hour, until the match ends: Crumbs x CrumbMultiplier, every lock and shield off, a rare every
+-- Golden Hour, until the match ends: Crumbs x CrumbMultiplier, every lock and post-raid shield off (the
+-- late-join shield stays), a rare every
 -- RareEverySeconds, a warm golden light and its own music (MusicId, if set).
 function MatchTimeline.startGoldenHour()
 	if golden then
@@ -120,7 +121,7 @@ function MatchTimeline.startGoldenHour()
 	local tuning = Config.Timeline.GoldenHour
 	api.SetCrumbMultiplier(tuning.CrumbMultiplier)
 	api.SetLocksOff("Lock off: Golden Hour")
-	api.Announce(string.format("GOLDEN HOUR! Crumbs x%d, shields off!", tuning.CrumbMultiplier), "Reward", "Coin")
+	api.Announce(string.format("GOLDEN HOUR! Crumbs x%d, locks off!", tuning.CrumbMultiplier), "Reward", "Coin")
 	local tint = Instance.new("ColorCorrectionEffect")
 	tint.Name = "GoldenHour"
 	tint.TintColor = Color3.new(1, 1, 1)
