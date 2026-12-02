@@ -32,6 +32,7 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | WorldEvents | ServerScriptService.FlockHeist.WorldEvents | ModuleScript | Match experiment: the 4:00 world event from `WorldEventPool`: Hawk (Hawk module) or Bread Lady (bread at the bench); Rainstorm only when added to the pool or forced |
 | Hawk | ServerScriptService.FlockHeist.Hawk | ModuleScript | Match experiment: the hawk world event. Circle, stalk, shadow and screech warning, slow-turning dive that pulls up at gaps it cannot fit, catch (drop, tumble, stun), leave |
 | WildPigeons | ServerScriptService.FlockHeist.WildPigeons | ModuleScript | Match experiment: the WildPigeons growth mode (Config.Growth): perches of wild pigeons to recruit, lost pigeons going wild, espresso cups; the `/growth` Studio command |
+| LeafService | ServerScriptService.FlockHeist.LeafService | ModuleScript | Match experiment: hiding in leaves. Sets the `InLeaves` player attribute (root inside a Canopy box), plays the rustle and leaf burst on entering or leaving; `inLeaves(point, margin)` for the hawk's dive sweep |
 | PestControl | ServerScriptService.FlockHeist.PestControl | ModuleScript | Match experiment: the 6:00 R6 exterminator walks to the leader's nest: lock and shields off, slow dodgeable nets (cage, drop, lose a pigeon), peckable stun |
 | RaidFairness | ServerScriptService.FlockHeist.RaidFairness | ModuleScript | Raid/match experiment: repeat-raid lock (90 s, cleared each match, revenge exception) and insurance. Raid Rating was removed |
 | ProfileStore | ServerStorage.ProfileStore | ModuleScript | Third-party saving library, see "How saving works". Do not edit |
@@ -159,6 +160,7 @@ flowchart LR
 | Local attributes | GuideStep, GuideText (player); TrackUntil (trophy part); PointerShown (FlockHeistHud) | Client sets, never replicated | How the client scripts talk to each other |
 | Player attribute | Income | Server sets | Match experiment: this player's nest income per second (NestService), for the score chip |
 | Player attribute | LockOff | Server sets | Match experiment: true while this player's lock is off (Pest Control or Golden Hour); the Lock button shows grey "Off" |
+| Player attribute | InLeaves | Server sets | Match experiment: true while the bird's root is inside a Canopy box (LeafService, every Config.Leaves.CheckSeconds). FlightClient slows flight to Config.Flight.LeafSpeed; Hawk and SeagullService will not target the bird; LabelClient keeps the crown on top |
 | Player attribute | PeckReadyAt, OnRoll | Server sets | Match experiment: server time the next peck is allowed; true while the bird is on a roll |
 | RemoteEvent | RaidAlert | Server to client | Raid experiment: your nest at this position is being raided |
 | RemoteEvent | LockNest | Client to server | Raid experiment: lock my nest (HUD button or L) |
@@ -350,8 +352,20 @@ Pigeon Park is saved in the place as `Workspace.Map` (since 2026-12-02; before t
 
 - `Role` attribute on every model: BigTree, Tree, YoungTree, Hedge, Shrub, Rock, Pebble or Grass, by final height (`Config.Map.Forest.RoleMinHeight`).
 - `Collider`: solid boxes (CanQuery on), one per trunk and per Rock (Pebbles get none). Bare trees also get a chain of thin boxes that follows the trunk, bends included, to full height.
-- `Canopy`: a non-colliding box over a leafy tree's crown or a whole Hedge, tagged `Canopy` in CollectionService, with CanQuery off (landing rays pass through) and CanTouch on. Later flight code uses it to hide birds in leaves and slow them.
+- `Canopy`: a non-colliding box over a leafy tree's crown or a whole Hedge, tagged `Canopy` in CollectionService, with CanQuery off (landing rays pass through) and CanTouch on. LeafService uses it to hide birds in leaves and slow them (see "How leaves work").
 - Grass casts no shadow. Shrubs have no boxes or tags.
+
+## How leaves work (experiment/match branch)
+
+All numbers in `Config.Leaves`, plus `Config.Flight.LeafSpeed` and `Config.Sounds.Rustle`.
+
+- **Check:** LeafService (init from Main) tests every bird's root against every Canopy box in the Workspace every `CheckSeconds` (point inside the box, any rotation) and sets the `InLeaves` player attribute. It reads the root position the client replicates, so the flag lags a little behind the bird (about 0.2 s in the playtest, 9 studs at cruise).
+- **Effects:** when InLeaves changes, the server puts an invisible anchored part there with a burst of `BurstCount` leaf particles and the Rustle sound (everyone sees and hears it), at most once per `EffectCooldown` per bird; Debris removes it after 3 s.
+- **Speed:** FlightClient's speedBonus multiplies by `LeafSpeed` while InLeaves, so cruise and top speed drop; in Look the speed is also capped to that cruise at once, so a dive cannot carry speed through leaves. Stamina is untouched.
+- **Hawk:** `huntable` refuses a bird in leaves, so it is never picked, a Stalk or Warn on it gives up, and a Dive on it pulls up. The dive sweep also asks `LeafService.inLeaves(next point, BodyRadius)`: Canopy boxes have CanQuery off, so the Spherecast cannot see them.
+- **Seagull:** never picks a bird in leaves, drops an Approach or Telegraph when the target enters leaves, and a Swoop cannot steal from a bird in leaves.
+- **Crown:** LabelClient sets the crown's AlwaysOnTop while the leader is in leaves, so the canopy mesh does not hide it.
+- Humans, pecks and Pest Control nets ignore leaves.
 
 ## Known shortcuts
 

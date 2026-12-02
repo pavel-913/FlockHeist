@@ -8,7 +8,7 @@
 --   Swoop      a straight dash aimed where the target is heading. Dive or turn sharply to dodge.
 --   Flee       a hit: it flies off slowly with the cargo. Catch it and grab the loot back.
 --
--- It never targets a bird carrying nothing, and waits CooldownSeconds between swoops.
+-- It never targets a bird carrying nothing or in leaves (InLeaves), and waits CooldownSeconds between swoops.
 -- Like the humans, it never hurts a bird: it only takes the snack.
 
 local Players = game:GetService("Players")
@@ -132,7 +132,7 @@ local function pickTarget(): Player?
 	local now = os.clock()
 	for _, player in api.GetAirborneCarriers() do
 		local root = getRoot(player)
-		if root and eligible(player, now) then
+		if root and not player:GetAttribute("InLeaves") and eligible(player, now) then -- leaves hide a bird
 			local distance = (root.Position - gull.Body.Position).Magnitude
 			if distance < bestDistance then
 				best, bestDistance = player, distance
@@ -168,7 +168,7 @@ local function step(dt: number)
 	if gull.State == "Approach" or gull.State == "Telegraph" then
 		local target = gull.Target
 		local root = target and getRoot(target)
-		if not root or not isCarrying(target) or not matchRunning() then
+		if not root or not isCarrying(target) or target:GetAttribute("InLeaves") or not matchRunning() then
 			setState("Circle") -- it lost interest (or the match ended): no cooldown, nothing happened
 			return
 		end
@@ -207,7 +207,7 @@ local function step(dt: number)
 		gull.Body.CFrame = CFrame.lookAt(newPosition, newPosition + gull.SwoopDirection)
 		local target = gull.Target
 		local root = target and getRoot(target)
-		if root and (root.Position - newPosition).Magnitude <= tuning.HitRadius then
+		if root and not target:GetAttribute("InLeaves") and (root.Position - newPosition).Magnitude <= tuning.HitRadius then
 			local cargo = api.Steal(target, gull.Body, CARGO_OFFSET)
 			if cargo then
 				gull.Cargo = cargo

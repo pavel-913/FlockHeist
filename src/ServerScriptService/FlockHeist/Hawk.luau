@@ -6,7 +6,7 @@
 --   Stalk    flies to a point StalkHeight above the target.
 --   Warn     hovers there for WarnSeconds: a shadow grows on the ground under the target and it screeches.
 --   Dive     a fast dive that can turn only DiveTurnRate degrees/s, so a sharp turn dodges it. It is
---            BodyRadius thick: if that sphere would hit anything (a hedge arch, a table, the ground) it
+--            BodyRadius thick: if that sphere would hit anything (a hedge arch, a table, the ground, leaves) it
 --            pulls up, so a bird under cover is safe.
 --   Climb    back up to circle height; the next strike waits CooldownSeconds.
 --   Leave    time is up: it flies off and is removed.
@@ -24,6 +24,7 @@ local Workspace = game:GetService("Workspace")
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
+local LeafService = require(script.Parent:WaitForChild("LeafService"))
 
 local Hawk = {}
 
@@ -71,9 +72,9 @@ local function rootOf(player: Player): BasePart?
 	return character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
--- A bird the hawk can go for: alive, not dizzy (just caught or swatted), not in a Pest Control cage.
+-- A bird the hawk can go for: alive, not dizzy (just caught or swatted), not in a Pest Control cage, not in leaves.
 local function huntable(player: Player): BasePart?
-	if (player:GetAttribute("DizzyUntil") or 0) > Workspace:GetServerTimeNow() or player:GetAttribute("Caged") then
+	if (player:GetAttribute("DizzyUntil") or 0) > Workspace:GetServerTimeNow() or player:GetAttribute("Caged") or player:GetAttribute("InLeaves") then
 		return nil
 	end
 	return rootOf(player)
@@ -231,7 +232,8 @@ local function step(dt: number)
 			setState("Climb")
 			return
 		end
-		local blocked = Workspace:Spherecast(position, tuning.BodyRadius, move, queryParams)
+		-- Canopy boxes are not queryable (landing rays pass through them), so leaves are checked apart.
+		local blocked = Workspace:Spherecast(position, tuning.BodyRadius, move, queryParams) or LeafService.inLeaves(position + move, tuning.BodyRadius)
 		if blocked or elapsed > tuning.DiveMaxSeconds then
 			hawk.LastStrike = now
 			setState("Climb") -- too big to follow it in there (or it missed): pull up

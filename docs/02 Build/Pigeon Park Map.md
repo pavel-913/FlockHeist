@@ -41,18 +41,20 @@ All eight on the edge, landmarks moved from v1 at the same heights. The clock to
 
 | Nest (Order) | Position (X, Z) | Height | Multiplier | To plaza edge | Seconds | To centre | Nearest guarded food | Seconds |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 Big Tree | -8, -300 | 52 | 0.9 | 260 st | 5.7 | 6.5 s | Pizza (cafe), 209 st | 4.5 |
-| 2 Church steeple | -300, 0 | 70 | 0.8 | 260 st | 5.7 | 6.5 s | Hot dog (cart), 225 st | 4.9 |
+| 1 Big Tree | -8, -300 | 52 | 0.9 | 260 st | 5.7 | 6.5 s | Hot dog (campsite), 204 st | 4.4 |
+| 2 Church steeple | -300, 0 | 70 | 0.8 | 260 st | 5.7 | 6.5 s | Pizza (campsite), 210 st | 4.6 |
 | 3 Water tower | 230, -230 | 60 | 0.85 | 285 st | 6.2 | 7.1 s | Soda (cafe), 104 st | 2.3 |
-| 4 Ferris tower | -230, -230 | 65 | 0.8 | 285 st | 6.2 | 7.1 s | Hot dog (cart), 370 st | 8.0 |
+| 4 Ferris tower | -230, -230 | 65 | 0.8 | 285 st | 6.2 | 7.1 s | Hot dog (campsite), 111 st | 2.4 (was 8.0) |
 | 5 Lamppost | 230, 230 | 20 | 1.3 | 285 st | 6.2 | 7.1 s | Cake (bandstand), 113 st | 2.5 |
 | 6 Clock tower | 0, 300 | 55 | 0.85 | 260 st | 5.7 | 6.5 s | Hot dog (cart), 208 st | 4.5 |
 | 7 Billboard | 300, 0 | 35 | 1.15 | 260 st | 5.7 | 6.5 s | Soda (cafe), 199 st | 4.3 |
 | 8 Chimney | -230, 230 | 30 | 1.2 | 285 st | 6.2 | 7.1 s | Hot dog (cart), 163 st | 3.5 |
 
-`Config.NestSpots` now follows height only (every nest is equally far out): the lower, the more it earns. The Ferris tower is the one nest with no guarded food nearby (the grove has none).
+`Config.NestSpots` now follows height only (every nest is equally far out): the lower, the more it earns. The Camper's picnic in the grove (2026-12-02, session 5) gives the Ferris tower nest its home quarter: guarded food 2.4 s away instead of 8.0.
 
 ### Cover on the way in
+
+Leaves are cover too: a bird whose root is inside a Canopy box (tree crowns, hedges) is `InLeaves`, flies at 0.6 speed and cannot be targeted by the hawk or the seagull (see [[Architecture]] "How leaves work").
 
 Every straight line from a nest to the plaza crosses at least one piece of cover (a Canopy box, roof, awning, arch top or bridge deck, inside it or under it) at 10, 20, 30 and 40 studs up. Pieces crossed (10 / 20 / 30 / 40): Big Tree 1/1/1/1 (the axis tree), Church 2/1/1/1, Chimney 2/2/1/1, Water tower 1/1/1/1, Ferris 3/3/2/1, Billboard 2/1/1/1, Clock tower 2/1/1/1, Lamppost 5/2/1/1. At 40 it is always a big tree's canopy.
 
@@ -64,6 +66,7 @@ Every straight line from a nest to the plaza crosses at least one piece of cover
 | 4 hot dogs | Hot dog cart (-107, 120), beside the SW diagonal path | Vendor |
 | 2 pizzas, 2 sodas | Cafe tables (150, -163) and (150, -137) | Chef |
 | Wedding cake | Bandstand (150, 150), under its roof | Guard |
+| 2 hot dogs, 1 pizza | Camper's picnic blanket in the grove clearing (-150, -150) | Camper |
 | 4 snackers' food (2 fries, 2 hot dogs) | in hand, walking the path ring (radius 110) | the snacker |
 | Rares | only on the plaza blankets: their Loot attachments carry `RareSpot` (RareService falls back to every food spot if none do). Seen in a playtest: a rare fry at radius 30. | none |
 
@@ -74,6 +77,7 @@ Every straight line from a nest to the plaza crosses at least one piece of cover
 | Vendor | -107, 129 |
 | Chef | 162, -150 (under the cafe awning) |
 | Guard | 150, 128 (defends the bandstand centre, 150, 150) |
+| Camper | -141, -150 (orange; chases thieves like the Vendor) |
 | 4 snackers | the path ring, radius 110 round (0, 0) |
 | Bread Lady (event) | walks in from the east street (365, -26) through the east arch to the bench spot (46, 2), and back out the same way. WalkSpeed 16 (was 10): about 20 s in. |
 | Pest Control, Hawk, Seagull | come to the birds; Pest Control starts 70 out from the nest (was 90, which put him behind the edge wall); the hawk circles radius 90 at 80, the seagull radius 110 at 75 |
@@ -82,7 +86,7 @@ Every straight line from a nest to the plaza crosses at least one piece of cover
 
 | Perch | X, Z | Height | Risky |
 | --- | --- | --- | --- |
-| GroveClearing | -150, -150 | 0 | no |
+| GroveClearing | -150, -141 | 0 | no (beside the Camper; he chases only thieves) |
 | GroveRock | -178, -102 | 9 | no |
 | CafeAwning1 | 118, -172 | 10 | no |
 | CafeAwning2 | 172, -118 | 10 | no |
@@ -106,7 +110,7 @@ Espresso cups: (147, -166) and (147, -140), on the cafe tables. WildPigeons' fal
 | Paths | axes r 40 to 290, diagonals r 40 to 180 | 0 | `Paths.Walkways`, no collision |
 | Tree avenues | each diagonal | to 41 | a big tree by the hedge (r 88), then 4 Trees with touching crowns (r 130 to 172); nothing on the path ring |
 | Axis trees | beside each axis path at r 200 | to 41 | high cover on the N, E, S, W nest lines |
-| NW Forest grove | -150, -150 | to 50 | 2 BigTree, 6 Tree, 6 YoungTree, 5 Hedge, 6 Rock within radius 60; a clearing in the middle; the NW path runs in |
+| NW Forest grove | -150, -150 | to 50 | 2 BigTree, 6 Tree, 6 YoungTree, 5 Hedge, 6 Rock within radius 60; the Camper's picnic in the clearing in the middle; the NW path runs in |
 | NE Cafe market | 150, -150 | 10 | Cafe (2 tables, Chef), the old rain awning over the Chef, 4 stalls (counter, posts, awning at 9 to fly under), a big tree on the diagonal at (185, -185) |
 | SE Bandstand | 150, 150 | 16 | 32 x 32 stand, roof on 4 posts (gap 11 under it), open lawn round it |
 | SW Pond | -150, 150 | 8.5 | water disc radius 32, stone bridge along the diagonal (deck at 7 to 8.5, a 6-stud gap under it), 7 rocks round the edge, 2 trees beside it |

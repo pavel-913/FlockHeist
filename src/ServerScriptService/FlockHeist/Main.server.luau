@@ -29,6 +29,7 @@ local MatchTimeline = require(script.Parent:WaitForChild("MatchTimeline"))
 local WorldEvents = require(script.Parent:WaitForChild("WorldEvents"))
 local PestControl = require(script.Parent:WaitForChild("PestControl"))
 local WildPigeons = require(script.Parent:WaitForChild("WildPigeons"))
+local LeafService = require(script.Parent:WaitForChild("LeafService"))
 
 -- Remotes ------------------------------------------------------------------
 
@@ -380,6 +381,8 @@ end)
 upgradesPanelRemote.OnServerEvent:Connect(function(player, open)
 	MatchService.setUpgradesOpen(player, open)
 end)
+
+LeafService.init() -- InLeaves on every bird, before the seagull and the hawk read it
 
 SeagullService.init({
 	Layout = layout,

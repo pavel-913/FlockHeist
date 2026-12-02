@@ -208,6 +208,7 @@ RunService.RenderStepped:Connect(function()
 	local leaderHead = leader and leader.Character and leader.Character:FindFirstChild("Head")
 	crown.Adornee = leaderHead
 	crown.Enabled = leaderHead ~= nil
+	crown.AlwaysOnTop = leader ~= nil and leader:GetAttribute("InLeaves") == true -- leaves must not hide the leader
 	if leaderHead then
 		UIStyle.worldFit(crownGroup, crownScale, (leaderHead.Position - eye).Magnitude, L.NestMarkerDistance)
 	end

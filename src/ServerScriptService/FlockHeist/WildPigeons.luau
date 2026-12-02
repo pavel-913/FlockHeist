@@ -57,7 +57,7 @@ local api = {
 
 -- Default spots for a place without Workspace.GrowthSpots, on Greybox's landmarks: { name, surface point, risky }.
 local DEFAULT_PERCHES = {
-	{ "GroveClearing", Vector3.new(-150, 1, -150) },
+	{ "GroveClearing", Vector3.new(-150, 1, -141) }, -- beside the Camper's picnic
 	{ "GroveRock", Vector3.new(-178.4, 10.1, -101.5) },
 	{ "CafeAwning1", Vector3.new(118, 10.6, -172) },
 	{ "CafeAwning2", Vector3.new(172, 10.6, -118) },

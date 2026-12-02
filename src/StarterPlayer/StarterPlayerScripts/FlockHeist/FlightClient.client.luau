@@ -113,9 +113,15 @@ local function onEspresso(): boolean
 	return (player:GetAttribute("EspressoUntil") or 0) > Workspace:GetServerTimeNow()
 end
 
+-- In leaves (LeafService sets InLeaves on the server): flight is slowed to Config.Flight.LeafSpeed.
+local function inLeaves(): boolean
+	return player:GetAttribute("InLeaves") == true
+end
+
 local function speedBonus(): number
 	local espresso = if onEspresso() then Config.Growth.EspressoSpeed else 1
-	return (1 + (statLevel("Speed") - 1) * Config.Stats.Speed.PerLevel) * espresso
+	local leaves = if inLeaves() then F.LeafSpeed else 1
+	return (1 + (statLevel("Speed") - 1) * Config.Stats.Speed.PerLevel) * espresso * leaves
 end
 
 -- Espresso jitter: a small fast wobble on the body while it lasts.
@@ -370,6 +376,9 @@ local function stepLook(dt: number, humanoid: Humanoid, root: BasePart, mover: L
 		speed = if speed < cruise then math.min(cruise, speed + LK.Acceleration * dt) else math.max(cruise, speed - LK.Drag * dt)
 		-- Gains stop at MaxSpeed; a bird already faster (cargo just grabbed) bleeds down instead of snapping.
 		speed = math.min(speed, math.max(LK.MaxSpeed * carry * speedBonus(), math.min(before, speed)))
+		if inLeaves() then
+			speed = math.min(speed, cruise) -- leaves brake at once: no diving or coasting through them
+		end
 		vel = heading * speed
 		-- Climbing on wing power costs stamina; climbing on spare dive speed is free.
 		if vel.Y > 0 and speed <= cruise + 0.5 then

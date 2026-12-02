@@ -22,6 +22,7 @@ Config.Flight = {
 	StaminaRegenGlide = 6, -- per second while gliding
 	LandCheckDistance = 3.4, -- ground distance below the root that counts as landing
 	MaxAltitude = 120, -- layout v2: keeps flight near the cover (was 260)
+	LeafSpeed = 0.6, -- flight speed (cruise and top) while the bird is in leaves (InLeaves, Config.Leaves)
 	-- "Look": fly where the camera looks (Config.FlyLook). "Classic": hold-to-flap, Ctrl dives (the table above).
 	-- In Studio, Config.FlyLook.SwapKey swaps the two mid-session.
 	Scheme = "Look",
@@ -215,6 +216,20 @@ Config.Sounds = {
 	Banner = { Id = "rbxassetid://81614326929268", Volume = 0.5 }, -- "success-fanfare-trumpets-6185" by Akin_TR
 	Tick = { Id = "rbxassetid://134410911353980", Volume = 0.6 }, -- "clock tick" by (official) soul fighters
 	Crown = { Id = "rbxassetid://93661952952602", Volume = 0.5 }, -- "Ding SFX" by PrazerOsvaldo
+	Rustle = { Id = "rbxassetid://9114518386", Volume = 0.5 }, -- "Foliage Movement 4 (SFX)" by ProSoundEffects
+}
+
+-- Hiding in leaves (LeafService): a bird whose root is inside a Canopy box (trees, hedges) is InLeaves.
+-- Flight speed there is Config.Flight.LeafSpeed. The hawk and the seagull cannot target it, and the hawk's
+-- dive pulls up from Canopy boxes like from a roof. Humans and pecks ignore leaves.
+Config.Leaves = {
+	CheckSeconds = 0.1, -- how often the server checks every bird against the Canopy boxes
+	EffectCooldown = 0.4, -- per bird: a rustle and a leaf burst at most this often (skimming an edge)
+	BurstCount = 14, -- leaf particles per burst
+	BurstSpeed = 8, -- studs/s, the particles fly out this fast
+	BurstLifetime = 0.9, -- seconds
+	LeafSize = 0.5, -- studs
+	LeafColor = Color3.fromRGB(90, 160, 70),
 }
 
 -- The seagull bandit: circles the park and swoops on birds carrying loot.
