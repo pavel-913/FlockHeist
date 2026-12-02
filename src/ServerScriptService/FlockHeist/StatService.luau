@@ -47,14 +47,15 @@ function StatService.setLevels(player: Player, levels: { [string]: number })
 	end
 end
 
--- A human swat scatters one recruited pigeon: -1 Lift level. The client sees LiftLevel drop and flies it away.
-function StatService.scatterPigeon(player: Player): boolean
-	local level = levelOf(player, "Lift")
-	if level <= 1 then
-		return false
+-- A swat, hawk catch or net scatters about Config.Growth.ScatterFraction of the recruited pigeons (at least 1):
+-- -1 Lift level each, never below level 1. Returns how many scattered.
+function StatService.scatterPigeons(player: Player): number
+	local recruited = levelOf(player, "Lift") - 1
+	local count = math.min(recruited, math.max(1, math.round(recruited * Config.Growth.ScatterFraction)))
+	if count > 0 then
+		setLevel(player, "Lift", recruited + 1 - count)
 	end
-	setLevel(player, "Lift", level - 1)
-	return true
+	return count
 end
 
 -- WildPigeons mode: up to `count` wild pigeons join (+1 Lift level each), capped at Config.Growth.MaxFlock.

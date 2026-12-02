@@ -130,6 +130,14 @@ Config.Growth = {
 	RefillSeconds = 20, -- a perch below GroupSize gets one pigeon back this often
 	MaxFlock = 12, -- most recruited pigeons one bird can have (performance)
 	ScatterFlySpeed = 40, -- studs/s a lost pigeon flies to its new perch (drawn by PigeonClient)
+	-- Scatter (both modes): a hawk catch, human swat or net scatters part of the flock where the bird was hit.
+	ScatterFraction = 1 / 3, -- share of the recruited pigeons that scatter (rounded, at least 1)
+	ScatterHoverSeconds = 6, -- they flutter at the spot this long; then to the nearest perch (WildPigeons) or away (Shop)
+	ScatterSpread = 5, -- studs: hovering pigeons spread this far around the spot
+	ScatterGrabRadius = 6, -- studs: any bird this close to a hovering pigeon recruits it
+	ScatterGrabDelay = 1, -- seconds before anyone (the owner too) can grab them back
+	ScatterBigCount = 3, -- this many scatter (or the leader's flock): toast for everyone and a minimap marker
+	ScatterFeathers = 30, -- particles in the feather burst
 	EspressoRadius = 6, -- studs from a cup to grab it
 	EspressoSeconds = 15, -- how long the speed lasts
 	EspressoSpeed = 1.3, -- flight speed multiplier while it lasts

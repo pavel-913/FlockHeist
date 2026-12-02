@@ -3,8 +3,10 @@
 --
 -- Each Lift level above 1 is one recruited pigeon (the server keeps it as the LiftLevel attribute).
 -- They fly behind their bird in a loose V. Only Config.Match.MaxVisiblePigeons are drawn per bird (no
--- count label: world text is kept to one tag, Config.Labels). When LiftLevel drops (a human swat scattered one),
--- a pigeon flies off and disappears. Purely visual and local to this client: nothing here is replicated.
+-- count label: world text is kept to one tag, Config.Labels). When LiftLevel drops (a hit scattered some), they
+-- vanish from the V: the server's hovering pigeons in Workspace.ScatteredPigeons take their place, drawn here
+-- fluttering. One that expires (Expired attribute) flies off; one that is grabbed just goes (the grabber's V
+-- gains one). Purely visual and local to this client: nothing here is replicated.
 --
 -- WildPigeons growth mode (Config.Growth): also draws each perch's wild pigeons (the Wild attribute on the parts
 -- in Workspace.GrowthSpots.Perches), idle and pecking. A lost pigeon flies to the nearest perch instead (the
@@ -140,11 +142,10 @@ local function stepFlock(p: Player, dt: number, t: number)
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local pigeons = flock.Pigeons
 
-	-- Lost pigeons fly off, one per level lost (as many as are drawn).
+	-- Lost pigeons leave the V (the hovering ones from the server replace them; see the header).
 	local lost = flock.Count - count
 	for _ = 1, math.min(lost, #pigeons) do
-		local pigeon = table.remove(pigeons)
-		scatter(pigeon, if root then root.CFrame else pigeon.Body.CFrame)
+		destroy(table.remove(pigeons))
 	end
 	flock.Count = count
 
@@ -183,12 +184,48 @@ end
 
 Players.PlayerRemoving:Connect(clear)
 
+-- Scattered pigeons hovering where a bird was hit (WildPigeons.onScattered on the server).
+local hoverFolder = Workspace:WaitForChild("ScatteredPigeons")
+local hovering: { [BasePart]: any } = {}
+
+local function onHoverAdded(part: Instance)
+	if part:IsA("BasePart") and part.Name == "Pigeon" then
+		hovering[part] = makePigeon(part.CFrame)
+	end
+end
+
+hoverFolder.ChildAdded:Connect(onHoverAdded)
+for _, part in hoverFolder:GetChildren() do
+	onHoverAdded(part)
+end
+hoverFolder.ChildRemoved:Connect(function(part)
+	local pigeon = hovering[part]
+	hovering[part] = nil
+	if pigeon and part:GetAttribute("Expired") then
+		scatter(pigeon, pigeon.Body.CFrame) -- to the nearest perch (WildPigeons) or away (Shop)
+	elseif pigeon then
+		destroy(pigeon)
+	end
+end)
+
+-- Panicked flutter: a fast bob, a little sideways jitter, turning on the spot.
+local function stepHovering(t: number)
+	for part, pigeon in hovering do
+		local seed = part.Position.X * 7.3
+		local at = CFrame.new(part.Position + Vector3.new(math.sin(t * 9 + seed) * 0.4, math.abs(math.sin(t * 14 + seed)) * 0.8, math.cos(t * 7 + seed) * 0.4))
+			* CFrame.Angles(math.sin(t * 20 + seed) * 0.3, t * 2 + seed, 0)
+		pigeon.Body.CFrame = at
+		pigeon.Head.CFrame = at * CFrame.new(0, 0.4, -0.7)
+	end
+end
+
 RunService.RenderStepped:Connect(function(dt)
 	local t = os.clock()
 	for _, p in Players:GetPlayers() do
 		stepFlock(p, dt, t)
 	end
 	stepWild(t)
+	stepHovering(t)
 	for index = #leaving, 1, -1 do
 		local pigeon = leaving[index]
 		if t >= pigeon.Until then

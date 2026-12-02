@@ -7,6 +7,12 @@ updated: 2026-12-02
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-02: A hit scatters a third of the flock, and anyone can grab them
+
+**Decision:** A swat, hawk catch or net scatters about a third of the recruited pigeons (at least 1) instead of one. They hover at the spot for 6 s, and any bird flying through one recruits it, the owner included after 1 s. Leftovers go to the nearest perch (WildPigeons) or fly away (Shop). Big scatters are announced and put on the minimap.
+**Why:** Pavel wants a big flock breaking up to be a scramble for everyone, like a big snake dying in slither.io.
+**Trade-off:** Hits now cost big flocks much more, and grabbing makes Lift free in Shop mode too.
+
 ## 2026-12-02: Two growth modes side by side; the hawk scatters a pigeon
 
 **Decision:** Growth during a match has two versions behind `Config.Growth.Mode`: the Upgrades shop, and WildPigeons (recruit wild pigeons from perches, espresso for speed, Crumbs are only the score, Stamina and Grip absent). Perch and cup positions are parts in `Workspace.GrowthSpots`, saved in the place rather than in `src/`. The hawk's catch now scatters a pigeon in both modes, as swats and nets do. A grey-box clock tower was added to the park for a risky perch.

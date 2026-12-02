@@ -556,6 +556,11 @@ local function updateMap()
 		end
 	end
 
+	-- A big flock scatter (WildPigeons.onScattered): free pigeons hover there for a few seconds.
+	for _, part in CollectionService:GetTagged("FlockHeistScatter") do
+		place(part, part.Position, I.Bird, C.Yellow, 18, 4)
+	end
+
 	-- Match event actors (hawk, Bread Lady, exterminator): their MapIcon while they are out.
 	for _, part in CollectionService:GetTagged("FlockHeistMapEvent") do
 		local name = part:GetAttribute("MapIcon")

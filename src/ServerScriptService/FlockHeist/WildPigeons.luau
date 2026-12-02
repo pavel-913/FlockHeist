@@ -8,11 +8,17 @@
 --             its wild pigeons as the Wild attribute (PigeonClient draws them). Flying within RecruitRadius takes
 --             one (RiskyTake from a part with Risky = true); that group then ignores that player for RecruitCooldown.
 --             A perch below GroupSize refills one pigeon every RefillSeconds.
---   Scatter   a pigeon lost to a swat, the hawk or a net lands on the perch nearest the bird: anyone can recruit it.
+--   Scatter   (both modes) pigeons lost to a swat, the hawk or a net flutter where the bird was hit for
+--             ScatterHoverSeconds: any bird flying through one recruits it (after ScatterGrabDelay, the owner
+--             too). Leftovers land on the nearest perch (WildPigeons) or fly away (Shop). Each hovering pigeon is
+--             an invisible part in Workspace.ScatteredPigeons (PigeonClient draws it); a big scatter tags its
+--             feather-burst part FlockHeistScatter for the minimap.
 --   Espresso  parts in Workspace.GrowthSpots.EspressoCups. Flying within EspressoRadius grabs one: EspressoSeconds of
 --             speed (EspressoUntil attribute, applied by FlightClient). It comes back after EspressoRespawnSeconds.
 -- In Shop mode perches are empty and cups hidden. All numbers: Config.Growth.
 
+local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -34,6 +40,8 @@ local cups: { BasePart } = {}
 local cupReadyAt: { [BasePart]: number } = {}
 local refillAt: { [BasePart]: number } = {}
 local cooldowns: { [Player]: { [BasePart]: number } } = {}
+local hovering: { { Part: BasePart, ReadyAt: number, EndsAt: number } } = {} -- scattered pigeons, until grabbed or gone
+local hoverFolder: Folder
 
 local api = {
 	AddPigeons = function(_player: Player, _count: number): number
@@ -41,6 +49,10 @@ local api = {
 	end,
 	Notify = function(_player: Player, _text: string, _kind: string?, _icon: string?) end,
 	OnEspresso = function(_player: Player) end, -- match report
+	OnScatterGrab = function(_player: Player) end, -- match report
+	IsLeader = function(_player: Player): boolean
+		return false
+	end,
 }
 
 -- Default spots for a place without Workspace.GrowthSpots, on Greybox's landmarks: { name, surface point, risky }.
@@ -115,6 +127,38 @@ local function nearestPerch(at: Vector3): BasePart?
 	return best
 end
 
+-- Every Heartbeat, both modes: birds flying through hovering pigeons recruit them; expired ones leave.
+local function stepHovering()
+	local now = os.clock()
+	for index = #hovering, 1, -1 do
+		local pigeon = hovering[index]
+		local part = pigeon.Part
+		if now >= pigeon.EndsAt then
+			table.remove(hovering, index)
+			part:SetAttribute("Expired", true) -- PigeonClient flies it to the perch or away when the part goes
+			Debris:AddItem(part, 0.5)
+			local perch = isWild() and nearestPerch(part.Position)
+			if perch then -- it lands when PigeonClient's flight there ends
+				task.delay((perch.Position - part.Position).Magnitude / Growth.ScatterFlySpeed, function()
+					perch:SetAttribute("Wild", (perch:GetAttribute("Wild") or 0) + 1)
+				end)
+			end
+		elseif now >= pigeon.ReadyAt then
+			for _, player in Players:GetPlayers() do
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if root and (root.Position - part.Position).Magnitude <= Growth.ScatterGrabRadius and api.AddPigeons(player, 1) > 0 then
+					table.remove(hovering, index)
+					part:Destroy()
+					Sfx.play("Upgrade", root)
+					api.Notify(player, "+1 pigeon", "Reward", "Bird")
+					api.OnScatterGrab(player)
+					break
+				end
+			end
+		end
+	end
+end
+
 local function step()
 	if not isWild() then
 		return
@@ -167,16 +211,61 @@ local function step()
 	end
 end
 
--- A pigeon scattered from `player`'s flock (StatService already took the Lift): in WildPigeons it lands on the
--- perch nearest the bird and is wild again.
-function WildPigeons.onScattered(player: Player)
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local perch = isWild() and root and nearestPerch(root.Position)
-	if perch then -- it lands when PigeonClient's flight there ends
-		task.delay((perch.Position - root.Position).Magnitude / Growth.ScatterFlySpeed, function()
-			perch:SetAttribute("Wild", (perch:GetAttribute("Wild") or 0) + 1)
-		end)
+local function invisiblePart(name: string, at: Vector3): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = Vector3.one
+	part.Position = at
+	part.Transparency = 1
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Parent = hoverFolder
+	return part
+end
+
+-- `count` pigeons scattered from `player`'s flock (StatService already took the Lift): they hover where the bird
+-- was hit, with a feather burst and a squawk. A big scatter is toasted to everyone else and marked on the minimap.
+function WildPigeons.onScattered(player: Player, count: number)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if count <= 0 or not root then
+		return
+	end
+	local spot = root.Position
+	local now = os.clock()
+	for _ = 1, count do
+		local angle = math.random() * 2 * math.pi
+		local offset = Vector3.new(math.cos(angle), 0, math.sin(angle)) * math.random() * Growth.ScatterSpread
+		local part = invisiblePart("Pigeon", spot + offset + Vector3.new(0, 1 + math.random() * 2, 0))
+		table.insert(hovering, { Part = part, ReadyAt = now + Growth.ScatterGrabDelay, EndsAt = now + Growth.ScatterHoverSeconds })
+	end
+
+	local burst = invisiblePart("FeatherBurst", spot)
+	local feathers = Instance.new("ParticleEmitter")
+	feathers.Rate = 0 -- only the burst, via Emit
+	feathers.Lifetime = NumberRange.new(1, 2)
+	feathers.Speed = NumberRange.new(6, 14)
+	feathers.SpreadAngle = Vector2.new(180, 180)
+	feathers.Drag = 3
+	feathers.Acceleration = Vector3.new(0, -4, 0) -- drift down slowly, like feathers
+	feathers.RotSpeed = NumberRange.new(-200, 200)
+	feathers.Size = NumberSequence.new(0.5, 0.3)
+	feathers.Color = ColorSequence.new(Color3.fromRGB(235, 235, 240), Color3.fromRGB(140, 145, 155))
+	feathers.Parent = burst
+	feathers:Emit(Growth.ScatterFeathers)
+	-- shortcut: Flap + Squawk stand in for a panicked flutter sound; add a Flutter entry to Config.Sounds when one is picked.
+	Sfx.play("Flap", burst)
+	Sfx.play("Squawk", burst)
+	Debris:AddItem(burst, Growth.ScatterHoverSeconds)
+
+	if count >= Growth.ScatterBigCount or api.IsLeader(player) then
+		CollectionService:AddTag(burst, "FlockHeistScatter") -- the minimap marks it while the pigeons hover
+		for _, other in Players:GetPlayers() do
+			if other ~= player then
+				api.Notify(other, player.DisplayName .. "'s flock scattered!", "Reward", "Bird")
+			end
+		end
 	end
 end
 
@@ -192,6 +281,10 @@ function WildPigeons.onMatchStart()
 		setCup(cup, wild)
 	end
 	table.clear(cooldowns)
+	for _, pigeon in hovering do -- last match's scattered pigeons just go
+		pigeon.Part:Destroy()
+	end
+	table.clear(hovering)
 	for _, player in Players:GetPlayers() do
 		player:SetAttribute("EspressoUntil", nil)
 	end
@@ -226,6 +319,10 @@ function WildPigeons.init(options)
 	end
 	assert(table.find({ "Shop", "WildPigeons" }, Growth.Mode), "Config.Growth.Mode must be Shop or WildPigeons")
 
+	hoverFolder = Instance.new("Folder")
+	hoverFolder.Name = "ScatteredPigeons"
+	hoverFolder.Parent = Workspace
+
 	local spots = Workspace:FindFirstChild("GrowthSpots")
 	if not spots then
 		warn("[FlockHeist] Workspace.GrowthSpots is missing: using the default perches and cups")
@@ -249,6 +346,7 @@ function WildPigeons.init(options)
 	end)
 	local elapsed = 0
 	RunService.Heartbeat:Connect(function(dt)
+		stepHovering() -- every frame: a diving bird covers about 1.6 studs a frame
 		elapsed += dt
 		if elapsed >= Growth.TickSeconds then
 			elapsed = 0
