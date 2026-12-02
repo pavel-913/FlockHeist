@@ -333,6 +333,14 @@ Built to [[UI Design Spec]] with UIStyle: frames, corners and outlines from code
 
 Client-side. After the first flap the Humanoid is held in the Physics state (with PlatformStand) and driven by a LinearVelocity and an AlignOrientation. Holding jump keeps flapping. A Swatted event throws the bird away and up, and frees the AlignOrientation for a short spin. Diving widens the camera FOV, and wind streaks show above 40 studs/s. Airborne birds always glide. Flaps set upward speed and cost stamina. Diving raises speed and sink rate. A short downward raycast, which ignores loot, decides landing.
 
+## How map art works
+
+`ServerStorage.Assets.Forest` holds the KayKit Forest pack, prepared by `tools/PrepForest.luau` (run in Studio Edit mode; numbers in `Config.Map.Forest`; safe to re-run). It is not in `src/` and Rojo does not sync it. Every model pivots on the centre of its base (for trees, the trunk base). Each model's MeshPart is Anchored, uses Box fidelity, and has CanCollide, CanQuery and CanTouch off, so raycasts and landings see only the invisible boxes:
+
+- `Collider`: a solid box on each trunk and rock (CanQuery on).
+- `Canopy`: a non-colliding box over a leafy tree's crown, tagged `Canopy` in CollectionService, with CanQuery off (landing rays pass through) and CanTouch on. Later flight code uses it to hide birds in leaves and slow them.
+- Grass casts no shadow. Bushes have no box yet.
+
 ## Known shortcuts
 
 | Shortcut | Replace when |

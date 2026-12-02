@@ -696,6 +696,26 @@ Config.Feel = {
 	WindSpeed = 40, -- wind streaks appear above this speed (studs/s)
 }
 
+-- Map art. Forest = the KayKit Forest pack in ServerStorage.Assets.Forest, prepared by tools/PrepForest.luau.
+Config.Map = {
+	Forest = {
+		TallestTree = 45, -- the one uniform factor puts the pack's tallest tree at this height (studs)
+		BigTreeMinHeight = 30, -- a tree at least this tall after the uniform factor is a big tree
+		-- Extra factor per category on top of the uniform one (whole categories, never single models).
+		CategoryScale = {
+			BigTree = 1.105, -- lifts the shortest big tree to 35; the tallest ends at about 50
+			SmallTree = 1,
+			Bush = 1.5,
+			Rock = 0.6,
+			Grass = 0.25, -- keeps every grass tuft under 1 stud
+		},
+		CanopyBottomPercentile = 0.05, -- leaves start at this share of upward probes that hit the tree
+		TrunkSampleHeight = 0.15, -- trunk collider width comes from the mesh's lowest share of height
+		BareTrunkTop = 0.6, -- bare trees: trunk collider reaches this share of the tree's height
+		RockColliderFill = 0.85, -- rock collider width as a share of the rock's bounding box (height is full)
+	},
+}
+
 -- Loot table. Value is paid IN FULL to every carrier, never split.
 -- Income is what the item earns as a trophy (fry = 1), times Raid.IncomeUnit; it is not tied to Weight.
 Config.Loot = {
