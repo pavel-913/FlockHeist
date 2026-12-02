@@ -138,13 +138,14 @@ Config.Lift = {
 -- Stat ladder. Every stat starts at level 1; the next level costs BaseCost * CostGrowth^(level - 1).
 -- Bought from the Upgrades panel (HUD button or U). Never sold for Robux: no pay-to-win.
 -- Match mode: levels reset to 1 every match and are not saved. Each Lift level is a recruited pigeon.
+-- BaseCosts are 0.6x the first draft, to match the value-by-weight loot (2026-12-02): about as many trips per level as before.
 Config.Stats = {
 	CostGrowth = 1.35,
 	Order = { "Lift", "Speed", "Stamina", "Grip" }, -- panel order, and the only stat names the server accepts
-	Lift = { BaseCost = 40, MaxLevel = 25, PerLevel = 1, Label = "Lift", Effect = "+1 Lift: recruit a pigeon", Short = "+1 Lift" },
-	Speed = { BaseCost = 30, MaxLevel = 15, PerLevel = 0.03, Label = "Speed", Effect = "+3% flight speed", Short = "Faster" },
-	Stamina = { BaseCost = 30, MaxLevel = 15, PerLevel = 8, Label = "Stamina", Effect = "+8 max stamina", Short = "Longer climbs" },
-	Grip = { BaseCost = 60, MaxLevel = 10, PerLevel = 0.05, Label = "Grip", Effect = "+5% chance to keep loot when a human swats", Short = "Keep loot" },
+	Lift = { BaseCost = 24, MaxLevel = 25, PerLevel = 1, Label = "Lift", Effect = "+1 Lift: recruit a pigeon", Short = "+1 Lift" },
+	Speed = { BaseCost = 18, MaxLevel = 15, PerLevel = 0.03, Label = "Speed", Effect = "+3% flight speed", Short = "Faster" },
+	Stamina = { BaseCost = 18, MaxLevel = 15, PerLevel = 8, Label = "Stamina", Effect = "+8 max stamina", Short = "Longer climbs" },
+	Grip = { BaseCost = 36, MaxLevel = 10, PerLevel = 0.05, Label = "Grip", Effect = "+5% chance to keep loot when a human swats", Short = "Keep loot" },
 }
 
 -- Crumbs to go from `level` to `level + 1`, rounded to a whole Crumb.
