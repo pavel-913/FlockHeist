@@ -455,7 +455,7 @@ local function tryGrab(cargo, player: Player)
 			return
 		end
 	end
-	-- A trophy nobody is carrying: a locked nest keeps all of its trophies, a shield the resting ones.
+	-- A trophy nobody is carrying: a lock or shield keeps the ones resting on the nest (NestService.canRaid).
 	if trophy and #cargo.Carriers == 0 and not cargo.Thief then
 		local resting = not cargo.DroppedAt
 		local ok, left, reason = Nests.canRaid(player, trophy.Nest, resting)
@@ -960,21 +960,6 @@ function CargoService.moveNestTrophies(fromNest, toNest)
 			setTrophyIncome(cargo) -- the new spot has its own multiplier
 			if resting then
 				cargo.Part.CFrame = home
-			end
-		end
-	end
-end
-
--- The owner locked their nest: anyone else carrying one of its trophies loses their grip.
-function CargoService.knockLooseTrophies(nest)
-	for _, cargo in cargos do
-		local trophy = cargo.Trophy
-		if cargo.State == "Active" and trophy and trophy.Nest == nest then
-			for _, player in table.clone(cargo.Carriers) do
-				if player ~= trophy.Owner then
-					removeCarrier(cargo, player)
-					notify(player, "Nest locked! Grip lost")
-				end
 			end
 		end
 	end

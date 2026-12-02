@@ -375,7 +375,6 @@ Config.Hud = {
 	ScoreIncomeText = 12,
 	ChipPadding = 12, -- inside a chip, from its ends
 	ChipIcon = 16, -- the Crumb, clock and food icons in chips
-	DividerHeight = 14, -- the thin lines between the score chip's parts
 	ScoreText = 18, -- rank and score
 	TimerText = 18,
 	ToastText = 18,
@@ -386,7 +385,6 @@ Config.Hud = {
 	HitArea = 44, -- every touch target is at least this big, even when the visible button is smaller
 	RoundOpacity = 0.55, -- charcoal fill of every round HUD button at rest
 	Badge = 18, -- spendable Crumbs on the Upgrades button's top-right corner
-	Keycap = 18, -- PC: the key on a button's bottom-right corner (U, L, Space, Q, R, E)
 	AdminButton = 32, -- the admin gear, under the minimap
 	RingDots = 24, -- the Lock button's draining/filling ring (dense enough to read as one ring)
 	RingDot = 3,
@@ -397,7 +395,6 @@ Config.Hud = {
 	Top5Row = 18,
 	Top5Padding = 8, -- inside the standings pill
 	-- Reward pop (Version D): a golden "+N" rises from the nest, then flies into the score along a sparkle trail.
-	PopText = 27, -- about 1.5x the timer's digits (TimerText 18)
 	PopRise = 36, -- points it rises over the nest
 	PopRiseSeconds = 0.45,
 	PopHoldSeconds = 0.35,
@@ -417,14 +414,13 @@ Config.Hud = {
 	MinimapOutline = 2, -- white rim
 	FeedRow = 18,
 	FeedWidth = 240,
-	-- Action buttons, bottom right, the same cluster on phone and PC: Flap in the corner, Squawk then Peck to its left
-	-- in a row (Dive left of Peck in the Classic scheme), Grab/Drop centred above Flap.
+	-- Action buttons. Phone: the thumb arc bottom right (UIStyle.ThumbArc), Dive left of Peck in the Classic scheme.
+	-- PC: round keycaps in the centred key row (UIStyle.KeyRow).
 	Flap = 72,
 	Dive = 52,
 	Grab = 52,
 	Squawk = 52,
 	Peck = 52,
-	ActionMouseScale = 0.8, -- PC: the cluster is drawn at this size, with a keycap on each button
 	ActionLabelLift = 16, -- first match: the cluster rises this much so the labels under it sit on the margin
 	ActionOpacity = 0.55, -- charcoal fill at rest (Config.Hud.RoundOpacity)
 	ActionPressedOpacity = 0.65,
@@ -577,9 +573,11 @@ Config.Guide = {
 
 -- Lock button (raid experiment): the owner seals their nest for a short time.
 Config.Lock = {
-	DurationSeconds = 30, -- the nest is locked this long
+	DurationSeconds = 45, -- the nest is locked this long (stops new grabs off the nest; carried trophies stay carried)
 	RechargeSeconds = 90, -- then the button recharges this long before it can be used again
 	BubbleRadius = 10, -- size of the visible shield bubble around a locked nest (studs)
+	Range = 40, -- the owner must be within this many studs of their nest's top to lock it, flying or landed
+	StateTickSeconds = 0.2, -- how often the LockState player attribute (Ready/Active/Recharging/TooFar/Off) is refreshed
 }
 
 -- Announced rare spawns (raid experiment): one-off Golden or Rainbow loot at a random food spot.

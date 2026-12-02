@@ -5,14 +5,19 @@
 -- It owns the HUD root, the ScreenGui "FlockHeistHud" with the one UIScale (UIStyle.attachHudScale);
 -- FlightClient (action buttons, pointers) and MatchClient (minimap) put their pieces in it too.
 --
---   Top left     the score pill: rank | score and crumb, income under them. Tap it for the standings. Under it the
---                event feed. A bank's reward pop flies into it (FlockHeistPop).
---   Top centre   the timer pill and the Order Up pill, centred as a pair on the screen; one toast pill under them
---                (danger > reward > hint; danger has a red outline and stays while a human is still chasing you; the
---                "<item> stolen! Tap to track" toast can be tapped, spec 4.5; the guide's hint when the slot is free).
---   Top right    the minimap (MatchClient), the admin gear under it (AdminClient).
---   Bottom left  Upgrades (no ring; Crumbs badge, yellow when something is affordable) and Lock (teal ring: full when
---                ready, draining while protected, filling while recharging; red and pulsing while you are raided).
+-- Layout v4 (UI Polish Spec v2, part 1):
+--   Top left     the score pill (score and crumb, green income under them), Order Up under it, the event feed under
+--                that. A bank's reward pop flies into the score (FlockHeistPop).
+--   Top right    the timer pill, the standings pill under it (top 3, crown on first, "You" in yellow as a 4th row when
+--                you are lower; tap for the full list), both left of the minimap (MatchClient), which stays put.
+--   Top centre   one toast pill (danger > reward > hint; danger has a red outline and stays while a human is still
+--                chasing you; the "<item> stolen! Tap to track" toast can be tapped, spec 4.5; the guide's hint when
+--                the slot is free). Too wide for the gap between the top groups, it drops under them.
+--   Phone, bottom left: Upgrades (no ring; Crumbs badge, yellow when something is affordable) and Lock (teal ring:
+--                full when ready, draining while protected, filling while recharging; red and pulsing while you are
+--                raided), right of the move stick.
+--   PC, bottom centre: U Upgrades and L Lock as round keycaps with labels at the end of the key row
+--                (UIStyle.keyRowOffset); chat keeps the bottom left.
 --
 -- The Upgrades panel is a menu: it keeps the chunky look and lives in its own ScreenGui, FlockHeistMenu.
 
@@ -22,6 +27,7 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
@@ -45,8 +51,15 @@ pcall(function()
 	end)
 end)
 
--- On PC nothing of ours overlaps Roblox's chat window: update() reads its real bounds.
-local chatWindow = game:GetService("TextChatService"):FindFirstChildOfClass("ChatWindowConfiguration")
+-- Roblox's chat window goes to the bottom left (its default is top left, where the score column hangs); on PC the key
+-- row is centred, so the bottom left stays the chat's alone. Guarded: some places have no TextChatService chat.
+task.spawn(pcall, function()
+	local chatWindow = game:GetService("TextChatService"):WaitForChild("ChatWindowConfiguration", 10) -- may replicate a moment after us
+	if chatWindow and chatWindow:IsA("ChatWindowConfiguration") then
+		chatWindow.VerticalAlignment = Enum.VerticalAlignment.Bottom
+		chatWindow.HorizontalAlignment = Enum.HorizontalAlignment.Left
+	end
+end)
 
 -- The HUD is designed for landscape only; phones may not turn to portrait.
 player:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
@@ -64,11 +77,9 @@ gui.DisplayOrder = 2 -- above Roblox's invisible move-stick touch area, so taps 
 gui.Parent = player:WaitForChild("PlayerGui")
 local hudScale = UIStyle.attachHudScale(gui)
 
--- Layout v3: read at the top, press at the bottom. Nothing pressable sits in the top half except the score.
---   Top bar strip  (FlockHeistTopbar: the strip between Roblox's own top-bar buttons) rank, Crumb, score, income on
---                  the left; the timer in the centre; Order Up on the right. Income goes first when it is narrow.
---   Bottom left    Upgrades (with spendable Crumbs) and Lock. Phone: just right of the move stick's visible ring.
---                  PC: in the corner, with their keys, clear of the chat window.
+-- Read at the top, press at the bottom. Nothing pressable sits in the top half except the standings.
+--   Top bar strip  (FlockHeistTopbar: the strip between Roblox's own top-bar buttons) holds the two top columns, so
+--                  the left one starts H.Margin right of Roblox's buttons at their real inset.
 local topbar = Instance.new("ScreenGui")
 topbar.Name = "FlockHeistTopbar"
 topbar.ResetOnSpawn = false
@@ -86,6 +97,25 @@ strip.Name = "Strip"
 strip.BackgroundTransparency = 1
 strip.Size = UDim2.fromScale(1, 1)
 strip.Parent = topbar
+
+-- A column hanging from the strip: its first pill is centred on the strip, the rest stack under it H.Gap apart.
+local function column(name: string, firstHeight: number, right: boolean): Frame
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.BackgroundTransparency = 1
+	f.AutomaticSize = Enum.AutomaticSize.XY
+	f.AnchorPoint = Vector2.new(if right then 1 else 0, 0)
+	f.Position = UDim2.new(0, H.Margin, 0.5, -firstHeight / 2) -- update() places the right one
+	f.Parent = strip
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, H.Gap)
+	layout.HorizontalAlignment = if right then Enum.HorizontalAlignment.Right else Enum.HorizontalAlignment.Left
+	layout.Parent = f
+	return f
+end
+local leftColumn = column("TopLeft", H.ScorePillHeight, false)
+local rightColumn = column("TopRight", H.ChipHeight, true)
 
 -- Bottom left: zero size, so it never blocks a tap (it must stay Interactable, or its buttons stop working).
 local bottomLeft = Instance.new("Frame")
@@ -166,33 +196,17 @@ local function chipText(props): TextLabel
 	return label
 end
 
-local function divider(order: number, parent: Instance): Frame
-	local line = Instance.new("Frame")
-	line.Name = "Divider"
-	line.BackgroundColor3 = C.White
-	line.BackgroundTransparency = 0.5
-	line.BorderSizePixel = 0
-	line.Size = UDim2.fromOffset(1, H.DividerHeight)
-	line.LayoutOrder = order
-	line.Interactable = false
-	line.Parent = parent
-	return line
-end
-
 -- Top left, H.Margin right of Roblox's top-bar buttons (the strip starts at their real inset): one score pill,
--- rank (yellow, "you") | score then the golden crumb, income under them. The pill is the score tap, the only
--- pressable thing at the top. It opens the standings.
-local scoreTap = UIStyle.infoChip({ ClassName = "TextButton", Name = "ScoreTap", Size = UDim2.fromOffset(0, H.ScorePillHeight), Position = UDim2.new(0, H.Margin, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = strip })
-chipRow(scoreTap, H.Gap)
-local rankLabel = chipText({ Name = "Rank", TextSize = H.ScoreText, Color = C.Yellow, LayoutOrder = 1, Parent = scoreTap })
-divider(2, scoreTap)
+-- the score then the golden crumb, the green income under them. Reading only (the standings are the tap).
+local scorePill = UIStyle.infoChip({ Name = "ScorePill", Size = UDim2.fromOffset(0, H.ScorePillHeight), LayoutOrder = 1, Parent = leftColumn })
+chipRow(scorePill, H.Gap)
 local scoreColumn = Instance.new("Frame")
 scoreColumn.Name = "ScoreColumn"
 scoreColumn.BackgroundTransparency = 1
 scoreColumn.AutomaticSize = Enum.AutomaticSize.XY
-scoreColumn.LayoutOrder = 3
+scoreColumn.LayoutOrder = 1
 scoreColumn.Interactable = false
-scoreColumn.Parent = scoreTap
+scoreColumn.Parent = scorePill
 local columnLayout = Instance.new("UIListLayout")
 columnLayout.SortOrder = Enum.SortOrder.LayoutOrder
 columnLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -217,57 +231,61 @@ UIStyle.crumb({ Name = "Crumb", Size = UDim2.fromOffset(H.ChipIcon, H.ChipIcon),
 local incomeLabel = chipText({ Name = "Income", TextSize = H.ScoreIncomeText, LayoutOrder = 2, Parent = scoreColumn })
 incomeLabel.Size = UDim2.fromOffset(0, H.ScoreIncomeText + 2)
 
--- Standings (top 5): rows on one pill under the strip at the top left (clear of chat on PC), closing by itself.
--- Yours is yellow.
-local top5 = UIStyle.infoChip({ Name = "Top5", Size = UDim2.fromOffset(170 + 2 * H.Top5Padding, H.Top5Row * 5 + 2 * H.Top5Padding), Parent = gui, Visible = false })
-top5:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, 16) -- a list, not a capsule -- fwjelaa-ignore: findfirstchild-chain (infoChip always makes it)
-local top5Rows = Instance.new("Frame")
-top5Rows.Name = "Rows"
-top5Rows.BackgroundTransparency = 1
-top5Rows.Size = UDim2.new(1, -2 * H.Top5Padding, 1, -2 * H.Top5Padding)
-top5Rows.Position = UDim2.fromOffset(H.Top5Padding, H.Top5Padding)
-top5Rows.Parent = top5
-local topRows = {}
-for index = 1, 5 do
+-- Standings, under the timer: the top 3 (crown on the match leader), and "You" in yellow as a 4th row when you are
+-- lower. Tap or click it for the full list (UIStyle.Layout.StandingsMaxRows), which closes by itself.
+local L = UIStyle.Layout
+local standings = UIStyle.infoChip({ ClassName = "TextButton", Name = "Standings", Size = UDim2.fromOffset(L.StandingsWidth, 0), LayoutOrder = 2, Parent = rightColumn })
+standings:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, L.ListCorner) -- fwjelaa-ignore: findfirstchild-chain (infoChip always makes it)
+local standingRows = {}
+for index = 1, L.StandingsMaxRows + 1 do
 	local row = Instance.new("Frame")
 	row.Name = "Row" .. index
 	row.BackgroundTransparency = 1
-	row.Size = UDim2.new(1, 0, 0, H.Top5Row)
-	row.Position = UDim2.fromOffset(0, H.Top5Row * (index - 1))
-	row.Parent = top5Rows
-	local name = text({ Name = "Name", TextSize = H.SmallText, Stroke = H.ChipTextStroke, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -78, 1, 0), Parent = row })
-	local score = text({ Name = "Score", TextSize = H.SmallText, Stroke = H.ChipTextStroke, XAlign = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(56, H.Top5Row), Position = UDim2.new(1, -56, 0, 0), Parent = row })
-	local crown = UIStyle.icon({ Image = UIStyle.Icons.Crown, Size = UDim2.fromOffset(16, 16), Position = UDim2.new(1, -76, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = row, Visible = false })
+	row.Size = UDim2.new(1, -2 * H.Top5Padding, 0, H.Top5Row)
+	row.Position = UDim2.fromOffset(H.Top5Padding, H.Top5Padding + H.Top5Row * (index - 1))
+	row.Interactable = false
+	row.Parent = standings
+	local nameX = L.StandingsRank + L.StandingsGap + L.StandingsCrown + L.StandingsGap
+	local rank = text({ Name = "Rank", TextSize = H.SmallText, Stroke = H.ChipTextStroke, XAlign = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(L.StandingsRank, H.Top5Row), Parent = row })
+	local crown = UIStyle.icon({ Image = UIStyle.Icons.Crown, Size = UDim2.fromOffset(L.StandingsCrown, L.StandingsCrown), Position = UDim2.new(0, L.StandingsRank + L.StandingsGap, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = row, Visible = false })
+	local name = text({ Name = "Name", TextSize = H.SmallText, Stroke = H.ChipTextStroke, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -(nameX + L.StandingsScore + L.StandingsGap), 1, 0), Position = UDim2.fromOffset(nameX, 0), Parent = row })
+	local score = text({ Name = "Score", TextSize = H.SmallText, Stroke = H.ChipTextStroke, XAlign = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(L.StandingsScore, H.Top5Row), Position = UDim2.new(1, -L.StandingsScore, 0, 0), Parent = row })
 	name.TextTruncate = Enum.TextTruncate.AtEnd
-	topRows[index] = { Frame = row, Name = name, Score = score, Crown = crown }
+	standingRows[index] = { Frame = row, Rank = rank, Name = name, Score = score, Crown = crown }
 end
-local top5Token = 0
-scoreTap.Activated:Connect(function()
-	top5.Visible = not top5.Visible
-	top5Token += 1
-	local token = top5Token
+local standingsFull = false
+local standingsToken = 0
+standings.Activated:Connect(function()
+	standingsFull = not standingsFull
+	standingsToken += 1
+	local token = standingsToken
 	task.delay(H.Top5Seconds, function()
-		if token == top5Token then
-			top5.Visible = false
+		if token == standingsToken then
+			standingsFull = false
 		end
 	end)
 end)
 
 -- Upgrades and Lock ---------------------------------------------------------
 
--- Two round buttons H.Gap apart, faces on the bottom margin. Spendable Crumbs are a badge on Upgrades' top-right
--- corner; on PC each has its key as a keycap on the bottom-right corner. Version D: Upgrades has no ring; Lock has a
--- teal ring (drawn as dots while it drains or refills). First match: a 12-point label under each.
+-- Phone: two 44-point round buttons H.Gap apart, right of the move stick, faces on the bottom margin. PC: round
+-- keycaps (U, L) at the end of the centred key row, labels under them. Spendable Crumbs are a badge on Upgrades'
+-- top-right corner. Upgrades has no ring; Lock has a teal ring (drawn as dots while it drains or refills).
+-- Phone, first match: a 12-point label under each. PC: always.
 local upgrades = UIStyle.roundButton({ Name = "Upgrades", Size = H.RoundButton, Line = "Chevrons", Rim = 0, Parent = bottomLeft })
 local upgradesPop = pulse(upgrades.Face)
 local crumbsBadge, crumbsLabel = UIStyle.pill("0", upgrades.Face, H.Badge)
 local lock = UIStyle.roundButton({ Name = "Lock", Size = H.RoundButton, Line = "Lock", RimColor = H.LockRing, Parent = bottomLeft })
 local lockPop = pulse(lock.Face)
 local setLockRing = UIStyle.dotRing(lock.Face, H.LockRingDots, H.RoundButton / 2 + H.ActionOutline / 2, H.LockRingDot)
-local upgradesKey = UIStyle.pill("U", upgrades.Face, H.Keycap, true)
-local lockKey = UIStyle.pill("L", lock.Face, H.Keycap, true)
+-- PC: the key on the face, in place of the icon.
+local function keyLabel(face: GuiObject, key: string): TextLabel
+	return UIStyle.chipText({ Name = "Key", Text = key, TextSize = if #key > 1 then L.KeyTextLong else L.KeyText, Size = UDim2.fromScale(1, 1), Parent = face, Visible = false })
+end
+local upgradesKey = keyLabel(upgrades.Face, UIStyle.KeyRow.Keys.Upgrades)
+local lockKey = keyLabel(lock.Face, UIStyle.KeyRow.Keys.Lock)
 local function caption(button: GuiObject, label: string): TextLabel
-	local t = UIStyle.hudText({ Name = "Caption", Text = label, TextSize = H.LabelText, Size = UDim2.fromOffset(H.RoundButton + 24, H.ActionLabelLift), Position = UDim2.new(0.5, 0, 0.5, H.RoundButton / 2), AnchorPoint = Vector2.new(0.5, 0), Parent = button })
+	local t = UIStyle.hudText({ Name = "Caption", Text = label, TextSize = H.LabelText, Size = UDim2.fromOffset(UIStyle.KeyRow.Size + UIStyle.KeyRow.Gap, H.ActionLabelLift), Position = UDim2.new(0.5, 0, 0.5, H.RoundButton / 2), AnchorPoint = Vector2.new(0.5, 0), Parent = button })
 	t.Interactable = false
 	return t
 end
@@ -614,9 +632,9 @@ local feed = Instance.new("Frame")
 feed.Name = "Feed"
 feed.BackgroundTransparency = 1
 feed.Size = UDim2.fromOffset(H.FeedWidth, H.FeedRow * FEED_LINES)
-feed.Position = UDim2.fromOffset(H.Margin, H.Margin) -- update() moves it below the chat window on PC
+feed.LayoutOrder = 3 -- top left, under the score and Order Up
 feed.Interactable = false
-feed.Parent = gui
+feed.Parent = leftColumn
 local feedLayout = Instance.new("UIListLayout")
 feedLayout.SortOrder = Enum.SortOrder.LayoutOrder
 feedLayout.Parent = feed
@@ -654,30 +672,15 @@ remotes:WaitForChild("Feed").OnClientEvent:Connect(function(line: string)
 	end)
 end)
 
--- Top bar strip: the timer in the centre, Order Up on the right (the minimap under the strip is MatchClient's) --
+-- Timer and Order Up --------------------------------------------------------
 
--- Top centre: the timer chip (clock icon) and Order Up chip H.Gap to its right, centred as a pair on the SCREEN (not
--- the strip, which starts after Roblox's buttons); update() places the pair each frame.
-local topCentre = Instance.new("Frame")
-topCentre.Name = "TopCentre"
-topCentre.BackgroundTransparency = 1
-topCentre.AutomaticSize = Enum.AutomaticSize.X
-topCentre.Size = UDim2.fromOffset(0, H.ChipHeight)
-topCentre.AnchorPoint = Vector2.new(0.5, 0.5)
-topCentre.Position = UDim2.fromScale(0.5, 0.5)
-topCentre.Parent = strip
-local pairLayout = Instance.new("UIListLayout")
-pairLayout.FillDirection = Enum.FillDirection.Horizontal
-pairLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-pairLayout.SortOrder = Enum.SortOrder.LayoutOrder
-pairLayout.Padding = UDim.new(0, H.Gap)
-pairLayout.Parent = topCentre
-local timerChip = UIStyle.infoChip({ Name = "TimerChip", Size = UDim2.fromOffset(0, H.ChipHeight), LayoutOrder = 1, Parent = topCentre })
+-- Top right: the timer pill (clock icon), the standings under it. Top left, under the score: Order Up.
+local timerChip = UIStyle.infoChip({ Name = "TimerChip", Size = UDim2.fromOffset(0, H.ChipHeight), LayoutOrder = 1, Parent = rightColumn })
 chipRow(timerChip, 4)
 UIStyle.lineIcon("Clock", { Name = "Clock", Size = UDim2.fromOffset(H.ChipIcon, H.ChipIcon), LayoutOrder = 1, Parent = timerChip })
 local timerLabel = chipText({ Name = "Timer", TextSize = H.TimerText, LayoutOrder = 2, Parent = timerChip })
 -- Order Up: the food's icon, "x3" and the seconds left.
-local orderRow = UIStyle.infoChip({ Name = "Order", Size = UDim2.fromOffset(0, H.ChipHeight), LayoutOrder = 2, Parent = topCentre, Visible = false })
+local orderRow = UIStyle.infoChip({ Name = "Order", Size = UDim2.fromOffset(0, H.ChipHeight), LayoutOrder = 2, Parent = leftColumn, Visible = false })
 chipRow(orderRow, 4)
 local orderIcon = UIStyle.icon({ Size = UDim2.fromOffset(H.ChipIcon + 4, H.ChipIcon + 4), LayoutOrder = 1, Parent = orderRow })
 local orderLabel = chipText({ Name = "Text", TextSize = H.TimerText, LayoutOrder = 2, Parent = orderRow })
@@ -721,9 +724,9 @@ local function chased(): boolean
 	return false
 end
 
--- The toast: an info pill H.Gap under the timer, screen-centred. Its outline is red for danger (red is only for
--- danger), yellow for rewards.
--- Its width follows the rendered text, capped by a size constraint (the text truncates past it).
+-- The toast: an info pill at the top centre, screen-centred. Its outline is red for danger (red is only for danger),
+-- yellow for rewards. Its width follows the rendered text, capped by a size constraint (the text truncates past it);
+-- update() drops it under the top groups when it is wider than the gap between them.
 -- A toast with an Action (the "stolen" toast) can be tapped: the chip is the button, pressable only then.
 local TOAST_ICON_SIZE = H.ChipIcon + 4
 local toastFrame = UIStyle.infoChip({ ClassName = "TextButton", Name = "Toast", Size = UDim2.fromOffset(0, H.ChipHeight), Position = UDim2.new(0.5, 0, 0, H.Margin), AnchorPoint = Vector2.new(0.5, 0), Parent = gui, Visible = false })
@@ -834,7 +837,7 @@ popGui.IgnoreGuiInset = true
 popGui.DisplayOrder = 4 -- over the top bar, where the score is
 popGui.Parent = player.PlayerGui
 local popScale = UIStyle.attachHudScale(popGui)
-local scorePop = pulse(scoreTap)
+local scorePop = pulse(scorePill)
 
 local inFlight = 0 -- Crumbs of pops still flying: the score holds them back until they land
 local shownScore = 0
@@ -925,7 +928,7 @@ local function rewardPop(value: number)
 		local hide = celebration.ChildAdded:Connect(hideBillboard)
 		task.delay(1, hide.Disconnect, hide)
 	end
-	local label = UIStyle.label({ Name = "Pop", Text = "+" .. commas(value), TextSize = H.PopText, Color = C.Yellow, Size = UDim2.fromOffset(200, H.PopText + 8), Position = UDim2.fromOffset(start.X, start.Y), AnchorPoint = Vector2.new(0.5, 0.5), Parent = popGui })
+	local label = UIStyle.label({ Name = "Pop", Text = "+" .. commas(value), TextSize = T.Number, Color = C.Yellow, Size = UDim2.fromOffset(200, T.Number + 8), Position = UDim2.fromOffset(start.X, start.Y), AnchorPoint = Vector2.new(0.5, 0.5), Parent = popGui })
 	label.Interactable = false
 	local outline = Instance.new("UIStroke")
 	outline.Color = C.Charcoal
@@ -1018,26 +1021,22 @@ end)
 
 -- Update --------------------------------------------------------------------
 
--- Roblox's chat window (PC), in HUD points, or nil when it is closed or on a touch screen. Its real bounds, never
--- an assumed size, so nothing of ours overlaps it.
-local function chatBounds(scale: number): Rect?
-	if touch or not chatWindow or not chatWindow.Enabled then
-		return nil
-	end
-	-- A closed chat window keeps its size: ask whether it is open.
-	local okActive, active = pcall(function()
-		return game:GetService("StarterGui"):GetCore("ChatActive")
-	end)
-	if okActive and active == false then
-		return nil
-	end
-	local ok, at, size = pcall(function()
-		return chatWindow.AbsolutePosition, chatWindow.AbsoluteSize
-	end)
-	if not ok or size.X <= 0 or size.Y <= 0 then
-		return nil
-	end
-	return Rect.new(at / scale, (at + size) / scale)
+-- A HUD element's box in `gui` points (it may live in the top bar's ScreenGui, which shares the scale).
+local function box(element: GuiObject, scale: number): Rect
+	local at = (element.AbsolutePosition - gui.AbsolutePosition) / scale
+	return Rect.new(at, at + element.AbsoluteSize / scale)
+end
+
+-- One standings row: rank, crown on the match leader, name ("You" in yellow), score.
+local function setStanding(row, index: number, p: Player, leaderId: number?)
+	local you = p == player
+	local color = if you then C.Yellow else C.White
+	row.Frame.Visible = true
+	row.Rank.Text = tostring(index)
+	row.Crown.Visible = p.UserId == leaderId
+	row.Name.Text = if you then "You" else p.DisplayName
+	row.Score.Text = commas(stat(p, "Score"))
+	row.Rank.TextColor3, row.Name.TextColor3, row.Score.TextColor3 = color, color, color
 end
 
 local wasAffordable = false
@@ -1047,49 +1046,43 @@ local function update(dt: number)
 	local list = ranked()
 	local scale = math.max(hudScale.Scale, 0.01)
 
-	-- Score.
-	local rank = table.find(list, player) or 1
-	rankLabel.Text = "#" .. rank
+	-- Score: green income (yellow in guide step 5.4).
 	scoreLabel.Text = commas(scoreShown(dt))
 	local income = player:GetAttribute("Income") or 0
 	incomeLabel.Text = string.format("+%s/s", if income < 10 then string.format("%.1f", income) else tostring(math.floor(income)))
-	incomeLabel.TextColor3 = if player:GetAttribute("GuideStep") == 4 then C.Yellow else C.White -- yellow in guide step 5.4
+	incomeLabel.TextColor3 = if player:GetAttribute("GuideStep") == 4 then C.Yellow else C.Green
 	if not topbarSafe then
 		local inset = GuiService.TopbarInset
 		strip.Position = UDim2.fromOffset(inset.Min.X / topScale.Scale, inset.Min.Y / topScale.Scale)
 		strip.Size = UDim2.fromOffset(inset.Width / topScale.Scale, inset.Height / topScale.Scale)
 	end
-	-- The timer pair, centred on the screen: the strip starts after Roblox's buttons, so shift by its left edge.
+	-- Top right: the timer and standings end H.Gap left of the minimap, which keeps the corner.
+	local view = gui.AbsoluteSize / scale
 	local ts = math.max(topScale.Scale, 0.01)
-	local screenWidth = Workspace.CurrentCamera.ViewportSize.X
-	topCentre.Position = UDim2.new(0, (screenWidth / 2 - strip.AbsolutePosition.X) / ts, 0.5, 0)
+	local rightX = gui.AbsolutePosition.X + (view.X - H.Margin - UIStyle.minimapSize() - H.Gap) * scale
+	rightColumn.Position = UDim2.new(0, (rightX - strip.AbsolutePosition.X) / ts, 0.5, -H.ChipHeight / 2)
 
-	-- Top left, under the strip (and under the chat window on PC): the top 5 and the feed. Reading only.
-	local chat = chatBounds(scale)
-	local topY = if chat and chat.Min.X < 240 then chat.Max.Y + H.Gap else H.Margin
-	top5.Position = UDim2.fromOffset(H.Margin, topY)
-	feed.Position = UDim2.fromOffset(H.Margin, topY)
+	-- Standings: the top 3 and you; the full list while opened. Shut during the countdown (toast slot).
 	local hype = player.PlayerGui:FindFirstChild("FlockHeistHype")
 	local countdown = hype and hype:FindFirstChild("Countdown")
 	if countdown and countdown.Visible then
-		top5.Visible = false -- the countdown sits where the list would open
+		standingsFull = false
 	end
-	if top5.Visible then
-		top5.Size = UDim2.fromOffset(top5.Size.X.Offset, H.Top5Row * math.min(#list, 5) + 2 * H.Top5Padding)
-		local leaderId = sharedFolder:GetAttribute("MatchLeader")
-		for index, row in topRows do
-			local p = list[index]
-			row.Frame.Visible = p ~= nil
-			if p then
-				local you = p == player
-				row.Name.Text = string.format("%d  %s", index, if you then "You" else p.DisplayName)
-				row.Crown.Visible = p.UserId == leaderId
-				row.Score.Text = commas(stat(p, "Score"))
-				row.Name.TextColor3 = if you then C.Yellow else C.White
-				row.Score.TextColor3 = row.Name.TextColor3
-			end
+	local shownTop = math.min(#list, if standingsFull then L.StandingsMaxRows else L.StandingsTop)
+	local leaderId = sharedFolder:GetAttribute("MatchLeader")
+	for index, row in standingRows do
+		row.Frame.Visible = false
+		if index <= shownTop then
+			setStanding(row, index, list[index], leaderId)
 		end
 	end
+	local rank = table.find(list, player) or 1
+	local rows = shownTop
+	if rank > shownTop then
+		rows += 1
+		setStanding(standingRows[rows], rank, player, leaderId) -- "You", lower down
+	end
+	standings.Size = UDim2.fromOffset(L.StandingsWidth, H.Top5Row * rows + 2 * H.Top5Padding)
 
 	-- Upgrades: white chevrons, no ring; the Crumbs badge turns yellow, with one pulse, only when something is affordable.
 	local crumbs = stat(player, "Crumbs")
@@ -1112,36 +1105,48 @@ local function update(dt: number)
 		sizePanel()
 		refreshPanel()
 	end
-	-- Bottom left: Upgrades then Lock, H.Gap apart, faces on the bottom margin. Phone: just right of the move stick's
-	-- visible ring, with Config.Hud.StickGap between. PC: in the corner, clear of the chat window.
-	local view = gui.AbsoluteSize / scale
+	-- Phone: Upgrades then Lock, H.Gap apart, faces on the bottom margin, just right of the move stick's visible ring
+	-- (Config.Hud.StickGap between). PC: round keycaps in the centred key row (UIStyle.keyRowOffset), labels under
+	-- them on the bottom margin; the icon gives way to the key. Chat keeps the bottom left.
 	local faceInset = (H.HitArea - H.RoundButton) / 2 -- the hit area is at least as big as the face
-	local labels = player:GetAttribute("Guide") == true -- first match: labels under the buttons, which rise to fit them
+	local labels = not touch or player:GetAttribute("Guide") == true -- phone: labels in the first match only, the buttons rise to fit them
 	upgradesCaption.Visible, lockCaption.Visible = labels, labels
-	local bottomY = view.Y - H.Margin - H.RoundButton - faceInset - (if labels then H.ActionLabelLift else 0)
-	local startX = H.Margin - faceInset
-	local ring = if touch then stickRing(scale) else nil
-	if ring then
-		startX = ring.Max.X + H.StickGap - faceInset -- just right of the visible ring; they sit on the stick zone and take their own taps
-	end
-	if chat and chat.Max.Y > bottomY and chat.Min.Y < view.Y then
-		startX = math.max(startX, chat.Max.X + H.Gap)
-	end
-	upgrades.Button.Position = UDim2.fromOffset(startX, bottomY)
-	local x = if shop then startX + H.RoundButton + H.Gap else startX
 	upgradesKey.Visible, lockKey.Visible = not touch, not touch
-	lock.Button.Position = UDim2.fromOffset(x, bottomY)
+	upgrades.Line.Frame.Visible, lock.Line.Frame.Visible = touch, touch
+	if touch then
+		local bottomY = view.Y - H.Margin - H.RoundButton - faceInset - (if labels then H.ActionLabelLift else 0)
+		local startX = H.Margin - faceInset
+		local ring = stickRing(scale)
+		if ring then
+			startX = ring.Max.X + H.StickGap - faceInset -- just right of the visible ring; they sit on the stick zone and take their own taps
+		end
+		upgrades.Button.Position = UDim2.fromOffset(startX, bottomY)
+		lock.Button.Position = UDim2.fromOffset(if shop then startX + H.RoundButton + H.Gap else startX, bottomY) -- WildPigeons: Lock moves left
+	else
+		for _, item in { { upgrades, "Upgrades" }, { lock, "Lock" } } do
+			local at = UIStyle.keyRowOffset(item[2])
+			if at then
+				local hit = math.max(H.RoundButton, H.HitArea)
+				item[1].Button.Position = UDim2.fromOffset(view.X / 2 + at.X - hit / 2, view.Y - at.Y - hit / 2)
+			end
+		end
+	end
 
-	-- Lock: dark face, white padlock, no text. Ready: a full teal ring. Active (protected): teal padlock, the ring drains.
-	-- Recharging: the teal ring fills (dots), the padlock dimmed. Raided: red ring, pulsing. Off (Golden Hour): grey.
+	-- Lock: dark face, white padlock (PC: the key), no text. Ready: a full teal ring. Active (protected): teal padlock,
+	-- the ring drains. Recharging: the teal ring fills (dots), the padlock dimmed. Raided: red ring, pulsing. Off (Golden
+	-- Hour): grey. The "too far from nest" state comes in batch 2.
 	local lockedFor = (player:GetAttribute("LockedUntil") or 0) - now
 	local readyIn = (player:GetAttribute("LockReadyAt") or 0) - now
 	local off = player:GetAttribute("LockOff")
+	local function lockGlyph(color: Color3, transparency: number)
+		lock.Line.setColor(color)
+		lock.Line.setTransparency(transparency)
+		lockKey.TextColor3, lockKey.TextTransparency = color, transparency
+	end
 	local face = lock.Face
 	lockPop.Scale = 1
 	face.BackgroundColor3, face.BackgroundTransparency = C.Charcoal, 1 - H.RoundOpacity
-	lock.Line.setTransparency(0)
-	lock.Line.setColor(C.White)
+	lockGlyph(C.White, 0)
 	lock.Rim.Enabled = true
 	if os.clock() < raidUntil and lockedFor <= 0 and readyIn <= 0 and not off then
 		lock.Rim.Color = C.Red
@@ -1149,15 +1154,15 @@ local function update(dt: number)
 		setLockRing(0, C.White)
 	elseif off then
 		lock.Rim.Color = C.Grey
-		lock.Line.setTransparency(0.6)
+		lockGlyph(C.White, 0.6)
 		setLockRing(0, C.White)
 	elseif lockedFor > 0 then
-		lock.Line.setColor(H.LockRing)
+		lockGlyph(H.LockRing, 0)
 		lock.Rim.Enabled = false
 		setLockRing(lockedFor / Config.Lock.DurationSeconds, H.LockRing)
 	elseif readyIn > 0 then
 		lock.Rim.Enabled = false
-		lock.Line.setTransparency(0.5)
+		lockGlyph(C.White, 0.5)
 		setLockRing(1 - readyIn / Config.Lock.RechargeSeconds, H.LockRing)
 	else
 		lock.Rim.Color = H.LockRing
@@ -1173,24 +1178,6 @@ local function update(dt: number)
 		timerLabel.Text = clock((sharedFolder:GetAttribute("NextMatchAt") or now) - now)
 	else
 		timerLabel.Text = "--:--"
-	end
-
-	-- The toast: H.Gap under the timer chip, screen-centred. It stays centred and narrows (the text truncates) to keep
-	-- clear of the minimap and of the Upgrades panel, the top 5 and (PC) the chat window on the left.
-	local timerBottom = (timerChip.AbsolutePosition.Y + timerChip.AbsoluteSize.Y - gui.AbsolutePosition.Y) / scale
-	toastFrame.Position = UDim2.new(0.5, 0, 0, math.max(0, timerBottom) + H.Gap)
-	local leftEdge = H.Margin
-	if panel.Visible then
-		leftEdge = (panel.AbsolutePosition.X + panel.AbsoluteSize.X - gui.AbsolutePosition.X) / scale
-	elseif top5.Visible then
-		leftEdge = top5.Position.X.Offset + top5.Size.X.Offset
-	elseif chat and chat.Min.Y < timerBottom + H.Gap + H.ChipHeight then
-		leftEdge = chat.Max.X
-	end
-	local rightEdge = H.Margin + UIStyle.minimapSize()
-	toastMaxWidth = math.max(H.ToastMinWidth, view.X - 2 * (math.max(leftEdge, rightEdge) + H.Gap))
-	if toastFrame.Visible then
-		layoutToast()
 	end
 
 	-- Toasts give way to a banner and come back after it. The guide's hint (GuideClient sets GuideText)
@@ -1218,7 +1205,7 @@ local function update(dt: number)
 	-- Order Up: the food's icon, "x3" and the seconds left (the name only for food without an icon).
 	local orderName = sharedFolder:GetAttribute("OrderLoot")
 	local endsAt = sharedFolder:GetAttribute("OrderEndsAt")
-	if orderName and endsAt and now < endsAt then
+	if orderName and endsAt and now < endsAt and not panel.Visible then -- the Upgrades panel opens over it
 		local foodIcon, glyph = UIStyle.foodIcon(orderName)
 		orderIcon.Image = foodIcon or ""
 		orderIcon.Visible = foodIcon ~= nil
@@ -1228,8 +1215,36 @@ local function update(dt: number)
 		orderRow.Visible = false
 	end
 
+	-- The toast, screen-centred. High slot: H.Margin under the top bar, between the left column (score, Order Up) and
+	-- the standings. When its text needs more room than that, the low slot: H.Gap under both columns, between the
+	-- Upgrades panel (when open) and the minimap. It narrows (the text truncates) to keep clear of them.
+	local scoreBox, standingsBox = box(scorePill, scale), box(standings, scale)
+	local leftBottom = if orderRow.Visible then box(orderRow, scale).Max.Y else scoreBox.Max.Y
+	local leftEdge = if orderRow.Visible then math.max(scoreBox.Max.X, box(orderRow, scale).Max.X) else scoreBox.Max.X
+	local lowLeft = H.Margin
+	if panel.Visible then
+		local panelRight = (panel.AbsolutePosition.X + panel.AbsoluteSize.X - gui.AbsolutePosition.X) / scale
+		leftEdge, lowLeft = math.max(leftEdge, panelRight), panelRight
+	end
+	local function room(left: number, right: number): number
+		return view.X - 2 * (math.max(left, right) + H.Gap)
+	end
+	if toastFrame.Visible then -- measured only while a toast shows
+		local highRoom = room(leftEdge, view.X - standingsBox.Min.X)
+		local iconRoom = if toastIcon.Visible or toastCrumb.Visible then TOAST_ICON_SIZE + 4 else 0
+		local need = TextService:GetTextSize(toastText.Text, toastText.TextSize, toastText.Font, Vector2.new(math.huge, math.huge)).X + iconRoom + 2 * H.ChipPadding
+		if need <= highRoom then
+			toastFrame.Position = UDim2.new(0.5, 0, 0, H.Margin)
+			toastMaxWidth = math.max(H.ToastMinWidth, highRoom)
+		else
+			toastFrame.Position = UDim2.new(0.5, 0, 0, math.max(leftBottom, standingsBox.Max.Y) + H.Gap)
+			toastMaxWidth = math.max(H.ToastMinWidth, room(lowLeft, H.Margin + UIStyle.minimapSize()))
+		end
+		layoutToast()
+	end
+
 	-- The feed is the least urgent thing: it steps aside while a toast, a pointer or the countdown shows.
-	feed.Visible = not toastFrame.Visible and not top5.Visible and gui:GetAttribute("PointerShown") ~= true and not bannerUp()
+	feed.Visible = not toastFrame.Visible and gui:GetAttribute("PointerShown") ~= true and not bannerUp() and not panel.Visible
 end
 
 RunService.RenderStepped:Connect(update)

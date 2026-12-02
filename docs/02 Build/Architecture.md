@@ -107,7 +107,7 @@ flowchart LR
   RS -- "spawn rare" --> CS
   LSP -- "spawn loose loot" --> CS
   CS -- "loose loot taken" --> LSP
-  NS -- "knock loose, move trophies, add trophy" --> CS
+  NS -- "move trophies, add trophy" --> CS
   CS -- "Lift, CarrySpeed, DizzyUntil, Carrying (player attributes)" --> FC
   M --> ST
   ST -- "LiftLevel, SpeedLevel, StaminaLevel, GripLevel (player attributes)" --> FC
@@ -183,6 +183,7 @@ flowchart LR
 | Player attribute | RaidCooldown_<UserId> | Server sets | Raid experiment: server time until you may raid that player again (`n` before a negative test UserId; see Config.raidCooldownAttribute) |
 | Part attribute | TrophyOwner | Server sets | Raid experiment: UserId of the trophy's owner, so the client can label its prompt |
 | Player attribute | LockedUntil, LockReadyAt | Server sets | Raid experiment: server time the lock ends and the button is ready again |
+| Player attribute | LockState | Server sets | Match experiment: the Lock button's state: Ready, Active, Recharging, TooFar (more than Lock.Range from your nest) or Off; nil without a nest. The HUD does not read it yet (batch 2) |
 | Folder attribute | OrderLootId, OrderLoot, OrderEndsAt | Server sets | The live order and when it ends (server time) |
 | Folder attribute | OrderFilledBy, OrderFilledAt | Server sets | Who filled the last order, for the HUD |
 | Player attribute | Lift | Server sets | This bird's Lift |
@@ -231,7 +232,7 @@ An owner who lifts their own trophy can carry it back: once it has been more tha
 
 Round 2 additions:
 
-- **Lock:** NestService.lock sets nest.LockedUntil and the player's LockedUntil/LockReadyAt attributes for the HUD. canRaid refuses every non-owner grab of the nest's trophies while locked, loose ones included, and CargoService.knockLooseTrophies drops any raider carrying one.
+- **Lock:** NestService.lock works only within `Config.Lock.Range` of the owner's nest (bird root to nest top) and sets nest.LockedUntil and the player's LockedUntil/LockReadyAt attributes for the HUD. canRaid refuses non-owner grabs of trophies resting on the nest while locked; a lifted or dropped trophy is not covered, and nothing is knocked loose. A Heartbeat loop sets the `LockState` player attribute (Off, Active, Recharging, TooFar, Ready, in that priority) every `Lock.StateTickSeconds`.
 - **Shields:** two timers. ProtectedUntil is the join shield; RaidShieldUntil is the post-raid shield. Only resting trophies are shielded.
 - **Rarity:** cargo.Rarity (Golden/Rainbow) multiplies the bank payout (rounded) and the trophy's Income (Golden x1.5, Rainbow x2), adds the label prefix, neon colour, light and beam, and is copied onto the trophy. A rare spawn is OneOff: removed after banking instead of respawning.
 - **Revenge:** NestService.onRaided pays avengers 2x the trophy Value, then marks the thieves for the victim for 60 s (RevengeMark, drawn client-side so only the victim sees it). An avenger ignores the raider's RaidShieldUntil, not their join shield or lock.
@@ -346,6 +347,7 @@ Built to [[UI Design Spec]] with UIStyle: frames, corners and outlines from code
 
 Version D style (2 December): every top-bar pill and toast is charcoal at `Hud.ChipOpacity` (0.55), fully rounded, with a thin light outline (`UIStyle.infoChip`, child "Outline") and white Fredoka text with a thin charcoal outline (`UIStyle.chipText`). The score pill has two lines (score then crumb, income under it). Toasts recolour the outline: red danger, yellow reward. Action buttons are dark with coloured rings (`Hud.FlapRing`, `PeckRing`, `SquawkRing`, `LockRing`); Grab/Drop is the only solid fill; Upgrades has no ring. While you are raided the minimap's house flashes on a red disc.
 
+- **Polish Spec v2 layout (batch 1, replaces the Layout and PC lines below where they differ):** top left, 12 right of Roblox's buttons: score pill (score, crumb, income), Order Up, feed. Top right: timer pill and standings pill (top 3, crown, "You"; tap for up to `UIStyle.Layout.StandingsMaxRows`) as a column left of the minimap. Phone: FlightClient places Flap, Peck, Squawk and Grab at `UIStyle.ThumbArc` (Dive, Classic only, left of Peck); HudClient puts Upgrades and Lock right of the stick. PC: no touch buttons; one centred keycap row from `UIStyle.KeyRow`/`keyRowOffset` (FlightClient: Flap, Grab, Squawk, Peck; HudClient: Upgrades, Lock); Upgrades leaves the row in WildPigeons. HudClient sets chat to bottom left. The Upgrades panel hides Order Up and the feed.
 - **Layout:** phone first, landscape only (HudClient sets `LandscapeSensor`). Top left: score chip (rank, score, income), then Upgrades (coin icon) and Lock (lock icon, a shield while protected), then the feed. Top right: minimap, timer under it (stopwatch icon), Order Up chip left of the timer (the food's icon when it has one). Bottom right: Flap (80), Dive, Squawk above Dive, Peck left of Dive, and Grab/Drop above Flap in one fixed spot. Bottom left stays empty for the move stick. Roblox's jump button is hidden (`JumpHeight` 0); Space still flies.
 - **PC:** the same layout, scaled by `UIStyle.attachScale` (UIScale = min(height / 560, width / 1000), clamped 1 to 1.6). Buttons show their key on a second line. Chat moves to bottom left. E is the one grab/drop key.
 - **Phone detection:** `UIStyle.isTouch()` reads `UserInputService.PreferredInput`, because the Studio simulator also reports a keyboard.

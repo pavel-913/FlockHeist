@@ -239,7 +239,6 @@ NestService.init({
 	TrophyIncome = CargoService.trophyIncome,
 	RemoveTrophies = CargoService.removeTrophies,
 	MoveTrophies = CargoService.moveNestTrophies,
-	KnockLoose = CargoService.knockLooseTrophies,
 	RevengeMark = function(victim: Player, raider: Player, seconds: number)
 		revengeMarkRemote:FireClient(victim, raider, seconds)
 	end,

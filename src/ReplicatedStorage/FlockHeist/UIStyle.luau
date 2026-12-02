@@ -124,7 +124,7 @@ UIStyle.StatIcons = { Lift = UIStyle.Icons.Bird, Speed = UIStyle.Icons.Speed, St
 
 -- Text comes in four sizes only: 12, 14, 18, 24.
 UIStyle.TextSize = {
-	Number = 24, -- podium numbers
+	Number = 24, -- podium numbers and the HUD reward pop ("+N" flying into the score)
 	Heading = 24,
 	Label = 18, -- labels and toasts
 	Body = 14,
@@ -135,7 +135,7 @@ UIStyle.Size = {
 	Outline = 3, -- buttons and panels
 	ToastOutline = 2,
 	ButtonCorner = 12,
-	ChipCorner = 12,
+	ChipCorner = 8, -- UI Polish Spec v2: 8 for chips, rows and plates
 	PanelCorner = 16,
 	Lip = 5, -- how far the lip shows under a button face
 	ChipOpacity = 0.74,
@@ -482,8 +482,15 @@ function UIStyle.viewport(): Vector2
 	return size / UIStyle.scaleFor(size)
 end
 
+-- Self-checks warn, never error: a failed check after a Config tweak must not blank the HUD and menus.
+local function selfCheck(ok: any, message: string)
+	if not ok then
+		warn(message)
+	end
+end
+
 -- Self-check: phones stay at 1x, a 1080p PC screen is scaled up.
-assert(UIStyle.scaleFor(Vector2.new(844, 390)) == 1 and UIStyle.scaleFor(Vector2.new(1920, 1080)) > 1.5, "UIStyle scale self-check")
+selfCheck(UIStyle.scaleFor(Vector2.new(844, 390)) == 1 and UIStyle.scaleFor(Vector2.new(1920, 1080)) > 1.5, "UIStyle scale self-check")
 
 -- The quiet in-match HUD -----------------------------------------------------------------------------
 -- One scaling rule for the whole HUD (Config.Hud): touch scales from a 375-point-high phone, mouse and
@@ -496,7 +503,7 @@ function UIStyle.hudScaleFor(viewport: Vector2, touch: boolean): number
 	end
 	return math.clamp(viewport.Y / Hud.MouseBaseHeight, Hud.MouseMinScale, Hud.MouseMaxScale)
 end
-assert(UIStyle.hudScaleFor(Vector2.new(812, 375), true) == 1 and UIStyle.hudScaleFor(Vector2.new(1920, 1080), false) == 1.4, "UIStyle hud scale self-check")
+selfCheck(UIStyle.hudScaleFor(Vector2.new(812, 375), true) == 1 and UIStyle.hudScaleFor(Vector2.new(1920, 1080), false) == 1.4, "UIStyle hud scale self-check")
 
 -- The HUD's current scale and its size in layout points, for code that converts screen pixels.
 function UIStyle.hudScale(): number
@@ -825,21 +832,23 @@ function UIStyle.chipText(props): TextLabel
 	return label
 end
 
--- A small pill on a round button's face, centred on the face's edge at 45 degrees (top right, or bottom
--- right with bottom = true). Its width grows with its text. Returns the pill and its label.
+-- A small pill on a round button's face, centred on the face's edge at 45 degrees (top right): a badge.
+-- Its width grows with its text. Returns the pill and its label.
 local EDGE = 0.5 + 0.5 * math.sqrt(0.5) -- where a 45-degree line from the centre meets the circle
-function UIStyle.pill(text: string, face: GuiObject, height: number, bottom: boolean?): (Frame, TextLabel)
+function UIStyle.pill(text: string, face: GuiObject, height: number): (Frame, TextLabel)
 	local pill = Instance.new("Frame")
-	pill.Name = if bottom then "Keycap" else "Badge"
+	pill.Name = "Badge"
 	pill.BackgroundColor3 = UIStyle.Colors.White
 	pill.BorderSizePixel = 0
 	pill.AnchorPoint = Vector2.new(0.5, 0.5)
-	pill.Position = UDim2.fromScale(EDGE, if bottom then EDGE else 1 - EDGE)
+	pill.Position = UDim2.fromScale(EDGE, 1 - EDGE)
 	pill.Size = UDim2.fromOffset(height, height) -- the minimum: AutomaticSize grows it to fit the text
 	pill.AutomaticSize = Enum.AutomaticSize.X
 	pill.Interactable = false
 	pill.ZIndex = 3
-	corner(pill, 8)
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0) -- pills are fully round
+	round.Parent = pill
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 4)
 	pad.PaddingRight = UDim.new(0, 4)
@@ -896,6 +905,82 @@ function UIStyle.roundButton(props)
 		object.Icon = UIStyle.icon(iconPlace)
 	end
 	return object
+end
+
+-- HUD layout v2 (UI Polish Spec v2, part 1) ---------------------------------------------------------------
+-- Numbers the spec gives that Config.Hud does not have. Points, scaled by the HUD's UIScale.
+UIStyle.Layout = {
+	StandingsWidth = 160, -- the standings pill under the timer
+	StandingsTop = 3, -- rows it always shows ("You" is a 4th when you are lower)
+	StandingsMaxRows = 8, -- the full list (tap): a fixed cap of 8 rows (not Players.MaxPlayers), plus you when you are lower
+	StandingsRank = 16, -- rank column
+	StandingsScore = 44, -- score column
+	StandingsCrown = 14, -- crown on first
+	StandingsGap = 4, -- between the rank, crown, name and score columns
+	ListCorner = 16, -- the standings is a list on a pill, too tall to be a capsule
+	KeyText = 18, -- PC: the key on a round keycap
+	KeyTextLong = 12, -- PC: "Space"
+}
+
+-- PC: one centred row of round keycaps on the bottom margin, labels under them. Each script places its own
+-- keycaps with UIStyle.keyRowOffset (FlightClient: Flap, Grab, Squawk, Peck; HudClient: Upgrades, Lock).
+UIStyle.KeyRow = {
+	Order = { "Flap", "Grab", "Squawk", "Peck", "Upgrades", "Lock" },
+	Keys = { Flap = "Space", Grab = "E", Squawk = "Q", Peck = "R", Upgrades = "U", Lock = "L" },
+	Size = 44, -- keycap face
+	Gap = 24, -- between faces (room for an "Upgrades" label under each)
+	Label = Hud.ActionLabelLift, -- label height under the face; the labels sit on the bottom margin
+}
+
+-- A keycap's face centre: (x from the screen centre, height above the screen bottom), in points. Upgrades
+-- drops out of the row in WildPigeons growth (no shop) and the row closes up. nil for a name not in the row.
+function UIStyle.keyRowOffset(name: string): Vector2?
+	local row = UIStyle.KeyRow
+	local names = {}
+	for _, n in row.Order do
+		if n ~= "Upgrades" or script.Parent:GetAttribute("GrowthMode") ~= "WildPigeons" then
+			table.insert(names, n)
+		end
+	end
+	local index = table.find(names, name)
+	if not index then
+		return nil
+	end
+	return Vector2.new((index - (#names + 1) / 2) * (row.Size + row.Gap), Hud.Margin + row.Label + row.Size / 2)
+end
+
+-- Phone: the thumb arc, bottom right. Flap in the corner; Peck, Squawk and Grab on an arc around it (left,
+-- up-left, up), each Hud.Gap clear of Flap's ring. Peck's bottom and Grab's right edge sit on the margin lines.
+-- Values are each face's centre as (right, bottom) points from the corner inside the margins: the convention of
+-- FlightClient's actionButton(name, size, right, bottom, ...).
+UIStyle.ThumbArc = (function()
+	local flapR = Hud.Flap / 2
+	local function reach(size: number): (number, number)
+		local r = flapR + Hud.FlapOutline + Hud.Gap + size / 2 + Hud.ActionOutline
+		local drop = flapR - size / 2 -- so the small button's edge meets the margin line
+		return r, flapR + math.sqrt(r * r - drop * drop)
+	end
+	local _, peckAlong = reach(Hud.Peck)
+	local _, grabAlong = reach(Hud.Grab)
+	local diagonal = flapR + reach(Hud.Squawk) * math.sqrt(0.5)
+	return {
+		Flap = Vector2.new(flapR, flapR),
+		Peck = Vector2.new(peckAlong, Hud.Peck / 2),
+		Squawk = Vector2.new(diagonal, diagonal),
+		Grab = Vector2.new(Hud.Grab / 2, grabAlong),
+	}
+end)()
+
+-- Self-checks: the arc's rings stay at least Hud.Gap apart, and the PC row is centred.
+do
+	local arc = UIStyle.ThumbArc
+	local radius = { Flap = Hud.Flap / 2 + Hud.FlapOutline, Peck = Hud.Peck / 2 + Hud.ActionOutline, Squawk = Hud.Squawk / 2 + Hud.ActionOutline, Grab = Hud.Grab / 2 + Hud.ActionOutline }
+	for _, pair in { { "Flap", "Peck" }, { "Flap", "Squawk" }, { "Flap", "Grab" }, { "Peck", "Squawk" }, { "Squawk", "Grab" } } do
+		local a, b = pair[1], pair[2]
+		selfCheck((arc[a] - arc[b]).Magnitude - radius[a] - radius[b] >= Hud.Gap - 0.01, "UIStyle.ThumbArc: " .. a .. " and " .. b .. " too close")
+	end
+	local first, last = UIStyle.keyRowOffset("Flap"), UIStyle.keyRowOffset("Lock")
+	selfCheck(first and last and math.abs(first.X + last.X) < 0.01, "UIStyle.keyRowOffset self-check")
 end
 
 return UIStyle

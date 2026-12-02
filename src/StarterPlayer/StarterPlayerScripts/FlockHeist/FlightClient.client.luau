@@ -1095,20 +1095,20 @@ ContextActionService:BindAction("FlockGrab", function(_name, inputState)
 	return Enum.ContextActionResult.Pass
 end, false, Enum.KeyCode.E, Enum.KeyCode.ButtonX)
 
--- Action buttons (bottom right, the same cluster on phone and PC) ----------------
--- Version D: round, dark translucent (Config.Hud.ActionOpacity), white line icon, a coloured ring: Flap blue (the
--- largest button, thickest ring, in the corner), Squawk purple then Peck orange to its left in a row (Dive, white, left
--- of Peck in the Classic scheme); pressed is more opaque. Grab or Drop is solid yellow, the only filled button, centred
--- above Flap, always in that spot. Bottom edges sit on the margin. PC: the cluster is drawn at
--- Config.Hud.ActionMouseScale with each key as a keycap on the button.
--- First match (the Guide attribute): a 12-point label under each button, the cluster raised to fit them.
+-- Action buttons -----------------------------------------------------------------
+-- Phone: the thumb arc, bottom right (UIStyle.ThumbArc). Round, dark translucent (Config.Hud.ActionOpacity), white line
+-- icon, a coloured ring: Flap blue (the largest, thickest ring, in the corner), Peck orange left of it, Squawk purple
+-- up-left, Grab/Drop above (solid yellow, the only filled button); Dive (Classic only, plain white ring) left of Peck.
+-- Pressed is more opaque. First match (the Guide attribute): a 12-point label under each button, the arc raised to
+-- fit them (Squawk's label sits to its left, clear of Peck and Flap).
+-- PC: no touch buttons. Display-only round keycaps in the centred key row (UIStyle.keyRowOffset), like HudClient's
+-- Upgrades and Lock: Space Flap, E Grab, Q Squawk, R Peck, labels always under them. Dive has no keycap.
 
 local function isPress(input: InputObject): boolean
 	return input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1
 end
 
--- The cluster: zero size in the bottom-right corner (it must stay Interactable, or its buttons stop working), so its
--- UIScale shrinks it toward the corner.
+-- The phone cluster: zero size in the bottom-right corner (it must stay Interactable, or its buttons stop working).
 local actions = Instance.new("Frame")
 actions.Name = "Actions"
 actions.BackgroundTransparency = 1
@@ -1116,22 +1116,19 @@ actions.Size = UDim2.fromScale(0, 0)
 actions.AnchorPoint = Vector2.new(1, 1)
 actions.Position = UDim2.new(1, -H.Margin, 1, -H.Margin)
 actions.Parent = gui
-local actionsScale = Instance.new("UIScale")
-actionsScale.Parent = actions
 
 -- `right` and `bottom` place the circle's centre, in points from the cluster's corner. `icon` is a Config.Icons name.
-local function actionButton(name: string, size: number, right: number, bottom: number, icon: string, key: string, label: string?, rim: number?, ring: Color3?)
+local function actionButton(name: string, size: number, right: number, bottom: number, icon: string, label: string?, rim: number?, ring: Color3?)
 	local round = UIStyle.roundButton({ Name = name, Size = size, Rim = rim, RimColor = ring, Position = UDim2.fromOffset(-right, -bottom), AnchorPoint = Vector2.new(0.5, 0.5), Parent = actions })
 	local button, face = round.Button, round.Face
 	local iconSize = math.floor(size * H.ActionIconShare)
 	local view, setIcon, setTransparency, setIconColor = UIStyle.iconView({ Icon = icon, Size = UDim2.fromOffset(iconSize, iconSize), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = face })
-	local keycap = UIStyle.pill(key, face, H.Keycap, true)
 	local caption = nil
 	if label then
 		caption = UIStyle.hudText({ Name = "Caption", Text = label, TextSize = H.LabelText, Size = UDim2.fromOffset(size, H.ActionLabelLift), Position = UDim2.new(0.5, 0, 0.5, size / 2), AnchorPoint = Vector2.new(0.5, 0), Parent = button })
 		caption.Interactable = false
 	end
-	local object = { Button = button, Face = face, View = view, SetIcon = setIcon, Rim = round.Rim, Keycap = keycap, Caption = caption, Color = C.White, Opacity = H.ActionOpacity, Held = false }
+	local object = { Button = button, Face = face, View = view, SetIcon = setIcon, Rim = round.Rim, Caption = caption, Color = C.White, Opacity = H.ActionOpacity, Held = false }
 	-- Dimmed icon and ring while cooling down.
 	function object:setDim(dim: boolean)
 		setTransparency(if dim then 0.6 else 0)
@@ -1165,14 +1162,35 @@ end
 
 local G = H.Gap
 local FL, DV, SQ, PK, GR = H.Flap, H.Dive, H.Squawk, H.Peck, H.Grab
-local flapButton = actionButton("Flap", FL, FL / 2, FL / 2, "Flap", "Space", "Flap", H.FlapOutline, H.FlapRing)
-local squawkButton = actionButton("Squawk", SQ, FL + G + SQ / 2, SQ / 2, "Squawk", "Q", "Squawk", nil, H.SquawkRing)
-local peckButton = actionButton("Peck", PK, FL + G + SQ + G + PK / 2, PK / 2, "Peck", "R", "Peck", nil, H.PeckRing)
-local diveButton = actionButton("Dive", DV, FL + G + SQ + G + PK + G + DV / 2, DV / 2, "Dive", "Ctrl", "Dive") -- Classic only
-local GRAB_BOTTOM = FL + G + GR / 2
-local grabButton = actionButton("Grab", GR, FL / 2, GRAB_BOTTOM, "Grab", "E", "Grab")
+local ARC = UIStyle.ThumbArc
+-- Dive (Classic only) is not on the arc: left of Peck on the bottom margin, a Gap clear of Peck's ring.
+local DIVE_AT = Vector2.new(ARC.Peck.X + PK / 2 + H.ActionOutline + G + H.ActionOutline + DV / 2, DV / 2)
+local flapButton = actionButton("Flap", FL, ARC.Flap.X, ARC.Flap.Y, "Flap", "Flap", H.FlapOutline, H.FlapRing)
+local squawkButton = actionButton("Squawk", SQ, ARC.Squawk.X, ARC.Squawk.Y, "Squawk", "Squawk", nil, H.SquawkRing)
+local peckButton = actionButton("Peck", PK, ARC.Peck.X, ARC.Peck.Y, "Peck", "Peck", nil, H.PeckRing)
+local diveButton = actionButton("Dive", DV, DIVE_AT.X, DIVE_AT.Y, "Dive", "Dive") -- Classic only
+local grabButton = actionButton("Grab", GR, ARC.Grab.X, ARC.Grab.Y, "Grab", "Grab")
 grabButton.Button.Visible = false
 grabButton:setLook(C.Yellow, H.GrabOpacity)
+-- Squawk's first-match label goes left of it: under it, it would touch Peck's face and Flap's ring.
+squawkButton.Caption.AnchorPoint = Vector2.new(1, 0.5)
+squawkButton.Caption.Position = UDim2.new(0.5, -(SQ / 2 + H.ActionOutline + G), 0.5, 0)
+squawkButton.Caption.TextXAlignment = Enum.TextXAlignment.Right
+
+-- PC: display-only keycaps in the centred key row, built like HudClient's Upgrades and Lock (44-point face, the
+-- button's ring colour, the key in place of the icon, a caption under it). The keys work as before.
+local KEY_ROW = UIStyle.KeyRow
+local function keycap(name: string, ring: Color3?)
+	local round = UIStyle.roundButton({ Name = name .. "Key", Size = KEY_ROW.Size, Rim = if ring then nil else 0, RimColor = ring, AnchorPoint = Vector2.new(0.5, 0.5), Parent = gui })
+	round.Button.Interactable = false -- display only: clicks go to the world
+	local key = KEY_ROW.Keys[name]
+	local text = UIStyle.chipText({ Name = "Key", Text = key, TextSize = if #key > 1 then UIStyle.Layout.KeyTextLong else UIStyle.Layout.KeyText, Size = UDim2.fromScale(1, 1), Parent = round.Face })
+	local caption = UIStyle.hudText({ Name = "Caption", Text = name, TextSize = H.LabelText, Size = UDim2.fromOffset(KEY_ROW.Size + KEY_ROW.Gap, H.ActionLabelLift), Position = UDim2.new(0.5, 0, 0.5, KEY_ROW.Size / 2), AnchorPoint = Vector2.new(0.5, 0), Parent = round.Button })
+	caption.Interactable = false
+	return { Name = name, Button = round.Button, Face = round.Face, Key = text, Caption = caption }
+end
+local keycaps = { keycap("Flap", H.FlapRing), keycap("Grab"), keycap("Squawk", H.SquawkRing), keycap("Peck", H.PeckRing) }
+local grabKey = keycaps[2]
 -- Hold progress for a trophy grab: a ring around the Grab button.
 local setHoldRing = UIStyle.dotRing(grabButton.Face, H.RingDots, GR / 2 + 4, 5)
 
@@ -1272,22 +1290,39 @@ local function updateControls()
 	local match = player.PlayerGui:FindFirstChild("FlockHeistMatch")
 	local results = match and match:FindFirstChild("Results")
 	local resultsUp = results ~= nil and results.Visible
-	actions.Visible = not resultsUp
+	actions.Visible = touch and not resultsUp
 	diveButton.Button.Visible = not lookMode
 	grabButton.Button.Visible = grabShown
-	-- PC: smaller, with keycaps. First match: labels under Peck, Squawk and Flap, the cluster raised to fit them.
-	actionsScale.Scale = if touch then 1 else H.ActionMouseScale
+	-- First match: labels under the buttons, the arc raised to fit them.
 	local labels = player:GetAttribute("Guide") == true
 	for _, button in { flapButton, squawkButton, peckButton, diveButton, grabButton } do
-		button.Keycap.Visible = not touch
 		if button.Caption then
 			button.Caption.Visible = labels
 		end
 	end
 	grabButton.Caption.Text = if carried then "Drop" else "Grab"
 	-- Grab's label sits between it and Flap: Grab rises by a label's height while labels show.
-	grabButton.Button.Position = UDim2.fromOffset(-FL / 2, -(GRAB_BOTTOM + (if labels then H.ActionLabelLift else 0)))
-	actions.Position = UDim2.new(1, -H.Margin, 1, -(H.Margin + (if labels then H.ActionLabelLift * actionsScale.Scale else 0)))
+	grabButton.Button.Position = UDim2.fromOffset(-ARC.Grab.X, -(ARC.Grab.Y + (if labels then H.ActionLabelLift else 0)))
+	actions.Position = UDim2.new(1, -H.Margin, 1, -(H.Margin + (if labels then H.ActionLabelLift else 0)))
+
+	-- PC keycaps: placed every frame (Upgrades leaves the row in WildPigeons). Grab is yellow when E would do
+	-- something (carrying, or a prompt shown and not blocked), dark translucent otherwise.
+	local grabbable = grabShown and grabButton.Color == C.Yellow
+	for _, cap in keycaps do
+		local at = UIStyle.keyRowOffset(cap.Name)
+		cap.Button.Visible = not touch and not resultsUp and at ~= nil
+		if at then
+			cap.Button.Position = UDim2.new(0.5, at.X, 1, -at.Y)
+		end
+	end
+	grabKey.Caption.Text = if carried then "Drop" else "Grab"
+	grabKey.Face.BackgroundColor3 = if grabbable then C.Yellow else C.Charcoal
+	grabKey.Face.BackgroundTransparency = 1 - (if grabbable then H.GrabOpacity else H.RoundOpacity)
+	grabKey.Key.TextColor3 = if grabbable then C.Charcoal else C.White
+	local keyStroke = grabKey.Key:FindFirstChildOfClass("UIStroke")
+	if keyStroke then
+		keyStroke.Enabled = not grabbable -- a charcoal outline on charcoal text blurs the letter
+	end
 
 	-- Peck and Squawk dim while cooling down.
 	local peckReady = (player:GetAttribute("PeckReadyAt") or 0) <= now

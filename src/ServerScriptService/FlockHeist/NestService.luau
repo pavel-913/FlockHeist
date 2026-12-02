@@ -6,7 +6,9 @@
 --   Income    every resting trophy earns its owner Crumbs per second, by its Income, times the spot's
 --             multiplier (safe high spots earn less, exposed spots near food earn more).
 --   Protect   a nest is safe for a while after its owner joins and after each successful raid.
---   Lock      the owner's Lock button seals the nest (Config.Lock), even loose trophies, then recharges.
+--   Lock      the owner's Lock button, within Config.Lock.Range of their nest, stops new grabs of the trophies
+--             resting on it (Config.Lock), then recharges. Trophies already carried stay carried.
+--             The LockState player attribute tells the HUD Ready, Active, Recharging, TooFar or Off.
 --   Revenge   whoever raids your nest is marked for you (Config.Revenge): stealing back from them
 --             pays a bonus and ignores their post-raid shield.
 --   Alert     the owner's Lock turns red and a pointer shows their nest when someone lifts a trophy off it
@@ -48,7 +50,6 @@ local api = {
 	RemoveTrophies = function(_nest) end,
 	RaidAlert = function(_player: Player, _nestPosition: Vector3, _thief: Player?) end, -- thief: who lifted the trophy (nil for the Alarm)
 	MoveTrophies = function(_from, _to) end,
-	KnockLoose = function(_nest) end,
 	RevengeMark = function(_victim: Player, _raider: Player, _seconds: number) end,
 	OnRaided = function(_victim: Player, _thieves: { Player }, _value: number): number
 		return 0 -- RaidFairness: repeat-raid timers and insurance; returns the insurance paid
@@ -84,6 +85,27 @@ local function serverTime(clockTime: number, now: number): number?
 		return nil
 	end
 	return math.round((Workspace:GetServerTimeNow() + clockTime - now) * 10) / 10
+end
+
+-- Is the owner's bird within Config.Lock.Range of their nest (flying or landed)?
+local function nearNest(player: Player, nest): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return root ~= nil and (root.Position - nest.Top).Magnitude <= Config.Lock.Range
+end
+
+-- The Lock button's state for the HUD, as the player attribute LockState (nil without a nest).
+local function updateLockState(player: Player, now: number)
+	local nest = byPlayer[player]
+	local state = nil
+	if nest then
+		state = if allLocksOff or lockOff[player] then "Off"
+			elseif nest.LockedUntil > now then "Active"
+			elseif (lockReadyAt[player] or -math.huge) > now then "Recharging"
+			elseif not nearNest(player, nest) then "TooFar"
+			else "Ready"
+	end
+	player:SetAttribute("LockState", state)
 end
 
 -- No sign: clients draw the nest marker and the owner's name nearby (LabelClient). The client's interact
@@ -344,20 +366,19 @@ function NestService.freeSlot(nest, index: number)
 	nest.Slots[index] = nil
 end
 
--- Can `player` lift a resting trophy off this nest? Returns ok and the shield seconds left.
 -- Can `player` grab a trophy of this nest that nobody is carrying?
--- A lock covers every such trophy; a shield only covers the ones resting on the nest.
+-- The lock and shields only cover trophies resting on the nest.
 -- Returns ok, seconds left and the reason ("locked" or "shielded").
 function NestService.canRaid(player: Player, nest, resting: boolean): (boolean, number, string?)
 	if nest.Owner == player then
 		return true, 0, nil
 	end
 	local now = os.clock()
-	local locked = nest.LockedUntil - now
-	if locked > 0 then
-		return false, locked, "locked"
-	end
 	if resting then
+		local locked = nest.LockedUntil - now
+		if locked > 0 then
+			return false, locked, "locked"
+		end
 		-- Pest Control turns every shield off; Golden Hour keeps the late-join shield.
 		local joinShield = nest.ProtectedUntil - now
 		if joinShield > 0 and not lockOff[nest.Owner] then
@@ -373,7 +394,7 @@ function NestService.canRaid(player: Player, nest, resting: boolean): (boolean, 
 end
 
 -- The owner pressed Lock: seal the nest for DurationSeconds, then recharge for RechargeSeconds.
--- Anyone carrying one of its trophies right now is knocked loose.
+-- Only within Config.Lock.Range of the nest. Trophies already in the air are not knocked loose.
 function NestService.lock(player: Player)
 	local nest = byPlayer[player]
 	if not nest then
@@ -391,6 +412,10 @@ function NestService.lock(player: Player)
 		api.Notify(player, string.format("Lock ready in %ds", math.ceil(wait)))
 		return
 	end
+	if not nearNest(player, nest) then
+		api.Notify(player, "Fly home to lock your nest")
+		return
+	end
 	local duration = tuning.DurationSeconds + (Config.skill(player, "Guardian1") or 0)
 	local recharge = tuning.RechargeSeconds - (Config.skill(player, "Guardian3") or 0)
 	nest.LockedUntil = now + duration
@@ -399,9 +424,9 @@ function NestService.lock(player: Player)
 	local serverNow = Workspace:GetServerTimeNow()
 	player:SetAttribute("LockedUntil", serverNow + duration)
 	player:SetAttribute("LockReadyAt", serverNow + duration + recharge)
-	api.KnockLoose(nest)
 	Sfx.play("Upgrade", nest.Part)
 	updateNest(nest, now)
+	updateLockState(player, now)
 end
 
 -- Someone lifted a trophy off this nest: tell the owner, at most once per AlertCooldown.
@@ -495,6 +520,20 @@ function NestService.init(options)
 				end
 			end
 			nest.Landed = landed
+		end
+	end)
+
+	-- LockState for the HUD: TooFar changes as the bird flies, the rest as timers run out.
+	local sinceLockState = 0
+	RunService.Heartbeat:Connect(function(dt)
+		sinceLockState += dt
+		if sinceLockState < Config.Lock.StateTickSeconds then
+			return
+		end
+		sinceLockState = 0
+		local now = os.clock()
+		for _, player in Players:GetPlayers() do
+			updateLockState(player, now)
 		end
 	end)
 

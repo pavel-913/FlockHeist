@@ -436,11 +436,12 @@ UserInputService.InputBegan:Connect(function(input)
 		toggle()
 	end
 end)
--- Phone: a gear button directly under the minimap, its face right-aligned with the minimap's edge, never on top of it.
+-- Phone: a gear button H.Gap under the minimap, its face left-aligned with the minimap's left edge, so it stays clear
+-- of the thumb arc's Grab button (right edge on the margin) and of the standings left of the minimap.
 -- It stays in this ScreenGui (so it still shows over the results screen) at the HUD's scale.
 if UIStyle.isTouch() then
 	local H = Config.Hud
-	local gear = UIStyle.roundButton({ Name = "AdminButton", Size = H.AdminButton, Line = "Gear", AnchorPoint = Vector2.new(1, 0), Parent = gui })
+	local gear = UIStyle.roundButton({ Name = "AdminButton", Size = H.AdminButton, Line = "Gear", Parent = gui })
 	local gearScale = Instance.new("UIScale")
 	gearScale.Parent = gear.Button
 	gear.Button.Activated:Connect(toggle)
@@ -454,6 +455,6 @@ if UIStyle.isTouch() then
 		gearScale.Scale = scale
 		local inset = (math.max(H.AdminButton, H.HitArea) - H.AdminButton) / 2 * scale -- hit area beyond the face
 		local at = map.AbsolutePosition - gui.AbsolutePosition
-		gear.Button.Position = UDim2.fromOffset(at.X + map.AbsoluteSize.X + inset, at.Y + map.AbsoluteSize.Y + H.Gap * scale - inset)
+		gear.Button.Position = UDim2.fromOffset(at.X - inset, at.Y + map.AbsoluteSize.Y + H.Gap * scale - inset)
 	end)
 end

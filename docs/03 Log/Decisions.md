@@ -7,6 +7,12 @@ updated: 2026-12-02
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-02: Lock only near your own nest, and only for resting trophies
+
+**Decision:** The Lock works only within `Config.Lock.Range` (40 studs) of your own nest, lasts 45 s (recharge 90 s), and blocks only grabs of trophies resting on the nest. It no longer knocks a lifted trophy loose, and dropped trophies lying away from the nest are not covered. The server publishes the button state as the `LockState` player attribute (Ready, Active, Recharging, TooFar, Off).
+**Why:** Defending should mean flying home, and a raid in progress should turn into a chase, not end on a key press.
+**Trade-off:** A player raided far from home cannot react with the Lock; Pavel checks in hand play whether that feels helpless. Covering dropped trophies again is a two-line change in `NestService.canRaid`.
+
 ## 2026-12-02: Between-matches menu, Feathers and a skill tree
 
 **Decision:** Match rewards are XP = floor(score / 10) + 40 for finishing + place bonus (40/25/15), doubled on the first scoring match of the UTC day, and Feathers = floor(score / 50) + place bonus; the old XP lines (finish, banks, raids, awards) are gone. Bird Level comes from total XP; each level up to 15, level 1 included, gives one skill point (15 in all) for a 20-node tree (4 branches of 5). After the results the bird's character is removed and the player sits in a menu until they press Ready or Play. The profile now also saves Level, Feathers, Skills, Species, Cosmetics, Records and Quests in the test store. Everything is listed in Config.
