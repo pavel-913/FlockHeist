@@ -6,7 +6,8 @@
 --
 -- States:
 --   Idle        standing at their post. Shows "?" when a bird loiters nearby.
---   Chase       startled for a moment, then runs at whoever holds loot they guard.
+--   Chase       startled for a moment, then runs at whoever holds loot they guard. In WildPigeons growth the
+--               Guard also chases any bird within Config.Human.DefendRadius of the bandstand (his post's Defends).
 --               In range, winds up (leans back) and swats; flying out of range dodges it.
 --   Distracted  lured toward a bird that squawked. Ignores theft and never swats.
 --   Return      walking back to the post.
@@ -111,11 +112,26 @@ local function moveToward(human, goal: Vector3, speed: number, dt: number): bool
 	return false
 end
 
--- Nearest bird holding loot this human guards.
+-- Birds this human goes after: whoever holds loot he guards, plus (WildPigeons growth mode) any bird within
+-- Config.Human.DefendRadius of the spot he defends (the Guard's bandstand).
+local function targetsOf(human): { Player }
+	local targets = getGuardedCarriers(human.Id)
+	if human.Defends and sharedFolder:GetAttribute("GrowthMode") == "WildPigeons" then
+		for _, player in Players:GetPlayers() do
+			local root = getRoot(player)
+			if root and not table.find(targets, player) and (root.Position - human.Defends).Magnitude <= Config.Human.DefendRadius then
+				table.insert(targets, player)
+			end
+		end
+	end
+	return targets
+end
+
+-- Nearest bird this human goes after.
 local function pickTarget(human): Player?
 	local best: Player? = nil
 	local bestDistance = math.huge
-	for _, player in getGuardedCarriers(human.Id) do
+	for _, player in targetsOf(human) do
 		local root = getRoot(player)
 		if root then
 			local distance = (root.Position - human.Body.Position).Magnitude
@@ -249,7 +265,7 @@ local function stepHuman(human, dt: number, now: number)
 		-- Their target dropped the loot (or left): go after whoever still has it.
 		local stillThief = false
 		if target then
-			stillThief = table.find(getGuardedCarriers(human.Id), target) ~= nil
+			stillThief = table.find(targetsOf(human), target) ~= nil
 		end
 		if not stillThief then
 			target = pickTarget(human)
@@ -360,6 +376,7 @@ local function createHuman(post, folder: Instance, groundY: number)
 		BubbleText = bubbleText,
 		BubbleToken = 0,
 		Post = body.Position,
+		Defends = post.Defends, -- the Guard only: the bandstand he defends (targetsOf)
 		State = if snacker then "Walk" else "Idle",
 		Target = nil,
 		StateSince = os.clock(),

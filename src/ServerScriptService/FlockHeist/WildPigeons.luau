@@ -54,7 +54,7 @@ local DEFAULT_PERCHES = {
 	{ "HedgeArch", Vector3.new(-70, 14, -40) },
 	{ "Bandstand", Vector3.new(10, 3, 150), true }, -- by the Guard and the cake
 	{ "ClockTower", Vector3.new(110, 56, -20), true }, -- high and exposed
-	{ "HotDogCart", Vector3.new(86, 1, 40), true }, -- by the Vendor
+	{ "HotDogCart", Vector3.new(86, 1, 40) }, -- by the Vendor, who only chases thieves
 }
 local DEFAULT_CUPS = { Vector3.new(-89, 4.8, 33), Vector3.new(-89, 4.8, 59) } -- the two cafe tables
 

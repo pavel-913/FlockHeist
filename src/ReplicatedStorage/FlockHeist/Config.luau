@@ -168,6 +168,7 @@ Config.Human = {
 	WindupTiltDegrees = 25, -- how far the body leans back during the wind-up
 	MissMarkSeconds = 0.8, -- how long "huh?" stays up after a missed swat
 	CalmSeconds = 6, -- after giving up a chase, a human ignores theft this long
+	DefendRadius = 30, -- WildPigeons growth: the Guard chases any bird this close to the bandstand's centre, thief or not
 	ShoutSeconds = 1.5, -- how long a speech bubble stays up
 }
 

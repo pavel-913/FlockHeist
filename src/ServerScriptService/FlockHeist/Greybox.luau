@@ -232,7 +232,7 @@ function Greybox.build()
 	local humanPosts = {
 		{ Id = "Vendor", Name = "Vendor", Position = cartBase + Vector3.new(0, 0, 9), Color = Color3.fromRGB(90, 130, 220) },
 		{ Id = "Chef", Name = "Chef", Position = Vector3.new(-74, GROUND_Y, 49), Color = Color3.fromRGB(245, 245, 245) },
-		{ Id = "Guard", Name = "Guard", Position = standBase + Vector3.new(0, 0, -22), Color = Color3.fromRGB(60, 60, 70) },
+		{ Id = "Guard", Name = "Guard", Position = standBase + Vector3.new(0, 0, -22), Color = Color3.fromRGB(60, 60, 70), Defends = standBase },
 	}
 
 	-- Snackers stroll one shared loop around the picnic lawn, spaced evenly, food in hand.
