@@ -19,44 +19,35 @@ local Workspace = game:GetService("Workspace")
 
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
+local PigeonModel = require(sharedFolder:WaitForChild("PigeonModel"))
 
 local tuning = Config.Match
-local GREY = Color3.fromRGB(140, 145, 155)
+local SCALE = Config.Bird.FlockScale
+local STAND = (Config.Bird.BodySize.Y / 2 + Config.Bird.HipHeight) * SCALE -- root height above the ground
 
 local folder = Instance.new("Folder")
 folder.Name = "Pigeons"
 folder.Parent = Workspace
 
 local flocks: { [Player]: { Pigeons: { any }, Count: number } } = {}
-local leaving = {} -- scattered pigeons flying off: { Body, Head, Velocity, Until }
+local leaving = {} -- scattered pigeons flying off: the pigeon, plus its Velocity and Until
 local wild: { [BasePart]: { any } } = {} -- each perch's drawn wild pigeons
 
-local function makePart(size: Vector3, shape: Enum.PartType): BasePart
-	local part = Instance.new("Part")
-	part.Shape = shape
-	part.Size = size
-	part.Color = GREY
-	part.Material = Enum.Material.SmoothPlastic
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.Parent = folder
-	return part
-end
-
+-- The players' pigeon (PigeonModel), scaled down. Body is its anchored root: moving it moves the whole bird.
 local function makePigeon(at: CFrame)
-	local body = makePart(Vector3.new(0.9, 0.7, 1.3), Enum.PartType.Block)
-	local head = makePart(Vector3.new(0.6, 0.6, 0.6), Enum.PartType.Ball)
-	body.CFrame = at
-	head.CFrame = at * CFrame.new(0, 0.4, -0.7)
-	return { Body = body, Head = head }
+	local model = PigeonModel.build()
+	model:ScaleTo(SCALE)
+	model:PivotTo(at)
+	model.Parent = folder
+	return { Model = model, Body = model.PrimaryPart, Joints = PigeonModel.joints(model), Seed = math.random() }
 end
 
 local function destroy(pigeon)
-	pigeon.Body:Destroy()
-	pigeon.Head:Destroy()
+	pigeon.Model:Destroy()
+end
+
+local function pose(pigeon, p)
+	PigeonModel.pose(pigeon.Joints, p, SCALE)
 end
 
 local function perchParts(): { Instance }
@@ -83,21 +74,15 @@ local function scatter(pigeon, from: CFrame)
 	local perch = nearestPerch(pigeon.Body.Position)
 	if perch then -- WildPigeons: it flies to that perch (the server adds it there when it arrives)
 		local offset = perch.Position - pigeon.Body.Position
-		table.insert(leaving, {
-			Body = pigeon.Body,
-			Head = pigeon.Head,
-			Velocity = offset.Unit * Config.Growth.ScatterFlySpeed,
-			Until = os.clock() + offset.Magnitude / Config.Growth.ScatterFlySpeed,
-		})
+		pigeon.Velocity = offset.Unit * Config.Growth.ScatterFlySpeed
+		pigeon.Until = os.clock() + offset.Magnitude / Config.Growth.ScatterFlySpeed
+		table.insert(leaving, pigeon)
 		return
 	end
 	local away = (from.RightVector * (math.random() - 0.5) * 2 + from.LookVector * -0.5).Unit
-	table.insert(leaving, {
-		Body = pigeon.Body,
-		Head = pigeon.Head,
-		Velocity = away * 30 + Vector3.new(0, 25, 0),
-		Until = os.clock() + tuning.PigeonScatterSeconds,
-	})
+	pigeon.Velocity = away * 30 + Vector3.new(0, 25, 0)
+	pigeon.Until = os.clock() + tuning.PigeonScatterSeconds
+	table.insert(leaving, pigeon)
 end
 
 -- Wild pigeons stand in a little ring on their perch, each facing its own way, pecking now and then.
@@ -114,10 +99,12 @@ local function stepWild(t: number)
 		end
 		for index, pigeon in list do
 			local angle = index / #list * 2 * math.pi
-			local at = perch.CFrame * CFrame.new(math.cos(angle) * 1.3, perch.Size.Y / 2 + 0.35, math.sin(angle) * 1.3) * CFrame.Angles(0, index * 2.1, 0)
-			local peck = math.max(0, math.sin(t * 3 + index * 2)) ^ 8 * 0.5
+			local at = perch.CFrame * CFrame.new(math.cos(angle) * 1.3, perch.Size.Y / 2 + STAND, math.sin(angle) * 1.3) * CFrame.Angles(0, index * 2.1, 0)
+			local peck = math.max(0, math.sin(t * 3 + index * 2)) ^ 8
 			pigeon.Body.CFrame = at
-			pigeon.Head.CFrame = at * CFrame.new(0, 0.4 - peck, -0.7 - peck * 0.3)
+			local p = PigeonModel.folded()
+			p.HeadDown, p.HeadForward = 1.1 * peck, 0.3 * peck
+			pose(pigeon, p)
 		end
 	end
 end
@@ -151,9 +138,7 @@ local function stepFlock(p: Player, dt: number, t: number)
 
 	local visible = if root then math.min(count, tuning.MaxVisiblePigeons) else 0
 	while #pigeons > visible do
-		local pigeon = table.remove(pigeons)
-		pigeon.Body:Destroy()
-		pigeon.Head:Destroy()
+		destroy(table.remove(pigeons))
 	end
 	while #pigeons < visible do
 		-- A recruit flies in from the perch beside the bird (the follow below carries it over).
@@ -167,7 +152,7 @@ local function stepFlock(p: Player, dt: number, t: number)
 		local target = slot(root.CFrame, index, t)
 		local at = pigeon.Body.CFrame:Lerp(target, alpha)
 		pigeon.Body.CFrame = at
-		pigeon.Head.CFrame = at * CFrame.new(0, 0.4, -0.7)
+		pose(pigeon, PigeonModel.flapping(t, pigeon.Seed))
 	end
 end
 
@@ -175,8 +160,7 @@ local function clear(p: Player)
 	local flock = flocks[p]
 	if flock then
 		for _, pigeon in flock.Pigeons do
-			pigeon.Body:Destroy()
-			pigeon.Head:Destroy()
+			destroy(pigeon)
 		end
 		flocks[p] = nil
 	end
@@ -215,7 +199,7 @@ local function stepHovering(t: number)
 		local at = CFrame.new(part.Position + Vector3.new(math.sin(t * 9 + seed) * 0.4, math.abs(math.sin(t * 14 + seed)) * 0.8, math.cos(t * 7 + seed) * 0.4))
 			* CFrame.Angles(math.sin(t * 20 + seed) * 0.3, t * 2 + seed, 0)
 		pigeon.Body.CFrame = at
-		pigeon.Head.CFrame = at * CFrame.new(0, 0.4, -0.7)
+		pose(pigeon, PigeonModel.flapping(t * 1.5, pigeon.Seed))
 	end
 end
 
@@ -229,13 +213,12 @@ RunService.RenderStepped:Connect(function(dt)
 	for index = #leaving, 1, -1 do
 		local pigeon = leaving[index]
 		if t >= pigeon.Until then
-			pigeon.Body:Destroy()
-			pigeon.Head:Destroy()
+			destroy(pigeon)
 			table.remove(leaving, index)
 		else
 			local at = pigeon.Body.CFrame + pigeon.Velocity * dt
 			pigeon.Body.CFrame = at
-			pigeon.Head.CFrame = at * CFrame.new(0, 0.4, -0.7)
+			pose(pigeon, PigeonModel.flapping(t, pigeon.Seed))
 		end
 	end
 end)

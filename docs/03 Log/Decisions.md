@@ -7,6 +7,12 @@ updated: 2026-12-02
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-02: Players are a code-built pigeon StarterCharacter
+
+**Decision:** The Roblox avatar is replaced by a grey-box pigeon (PigeonModel) that BirdService puts in `StarterPlayer.StarterCharacter` at server start, with `LoadCharacterAppearance` off. Its HumanoidRootPart is the only collision box. Animation is code (Motor6D Transforms on each client), not Roblox animations; the default Animate script is removed.
+**Why:** Hiding an R15 avatar and resizing its collision fights the Humanoid's own scaling and the forced head and torso collisions. A StarterCharacter makes the box the bird's size at every BirdScale with no extra code, and every service already uses only HumanoidRootPart and Head.
+**Trade-off:** Players never see their own avatar. Remote birds' poses are guessed from velocity, spin and Humanoid state, so a remote splat depends on the Humanoid state replicating (not yet checked with two players).
+
 ## 2026-12-02: Admin panel uses the Admin Panel v3 look, not its code
 
 **Decision:** The playtest admin panel reuses Admin Panel v3's GUI (saved as `ServerStorage.FlockHeistAdminGui`) with our own AdminService and AdminClient. The v3 asset's own scripts are not installed; the asset sits unused in `ServerStorage.Admin Panel v3`. Admins are `Config.Admin.UserIds`, plus anyone in Studio.

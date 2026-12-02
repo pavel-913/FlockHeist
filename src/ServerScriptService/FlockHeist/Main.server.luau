@@ -31,6 +31,9 @@ local PestControl = require(script.Parent:WaitForChild("PestControl"))
 local WildPigeons = require(script.Parent:WaitForChild("WildPigeons"))
 local LeafService = require(script.Parent:WaitForChild("LeafService"))
 local AdminService = require(script.Parent:WaitForChild("AdminService"))
+local BirdService = require(script.Parent:WaitForChild("BirdService"))
+
+BirdService.init() -- first: players spawn as pigeons
 
 -- Remotes ------------------------------------------------------------------
 

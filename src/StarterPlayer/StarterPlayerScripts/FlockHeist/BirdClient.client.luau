@@ -1,0 +1,152 @@
+--!nonstrict
+-- BirdClient: animates every player's pigeon (PigeonModel) by code, colours its collar in its owner's nest
+-- colour (Config.Match.NestColors), and sets this player's camera distance to the bird's size.
+--
+-- Each bird's pose comes from what this client can see of it, so remote birds animate the same way:
+--   tumble    the body spins (a wall crash): wings flail, legs up
+--   splat     Physics state, on the ground, still (FlightClient's crash landing): belly down, wings flat out
+--   flap      upward speed jumped this frame (a flap), or climbing: wing beats
+--   dive      sinking fast: wings swept back
+--   glide     otherwise in the air: wings spread
+--   ground    wings folded; hops and head bob while walking, a peck at the ground now and then when idle
+-- Transforms are local to this client and set before physics every frame. Nothing here is replicated.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local StarterPlayer = game:GetService("StarterPlayer")
+local Workspace = game:GetService("Workspace")
+
+local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
+local Config = require(sharedFolder:WaitForChild("Config"))
+local PigeonModel = require(sharedFolder:WaitForChild("PigeonModel"))
+
+local B = Config.Bird
+local JOINTS = { "Hop", "Neck", "WingL", "WingR", "Tail", "LegL", "LegR" }
+
+local player = Players.LocalPlayer
+local birds: { [Model]: any } = {} -- per character: Joints, VY, FlapAt, PeckAt, NextPeck
+local cameraScale = nil
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local function nestColor(p: Player): Color3
+	for _, nest in CollectionService:GetTagged("FlockHeistNest") do
+		if nest:GetAttribute("OwnerId") == p.UserId then
+			return Config.Match.NestColors[nest:GetAttribute("NestIndex")] or B.Colors.Body
+		end
+	end
+	return B.Colors.Body
+end
+
+-- Roblox's camera zooms to Config.Bird.CameraDistance times the bird's scale; the zoom limits stay StarterPlayer's.
+local function setCameraDistance(scale: number)
+	cameraScale = scale
+	local distance = B.CameraDistance * scale
+	player.CameraMinZoomDistance = distance
+	player.CameraMaxZoomDistance = distance
+	task.delay(0.1, function()
+		player.CameraMinZoomDistance = StarterPlayer.CameraMinZoomDistance
+		player.CameraMaxZoomDistance = StarterPlayer.CameraMaxZoomDistance
+	end)
+end
+
+local function poseFor(humanoid: Humanoid, root: BasePart, b, t: number, scale: number)
+	local v = root.AssemblyLinearVelocity
+	local reach = root.Size.Y / 2 + humanoid.HipHeight + 0.5 * scale
+	local grounded = Workspace:Raycast(root.Position, Vector3.new(0, -reach, 0), rayParams) ~= nil
+	local physics = humanoid:GetState() == Enum.HumanoidStateType.Physics
+	if v.Y - b.VY > B.FlapDetect then
+		b.FlapAt = t
+	end
+	b.VY = v.Y
+
+	if root.AssemblyAngularVelocity.Magnitude > B.TumbleSpin then
+		return { Raise = 0.8 * math.sin(t * 28), Sweep = 0.5 + 0.4 * math.sin(t * 17), Twist = 0.5 * math.sin(t * 23), Leg = -0.8, HeadDown = -0.4 }
+	end
+	if physics and grounded and v.Magnitude < 3 then
+		return { Raise = -0.6, Sweep = 0.25, Leg = 1.5, HeadDown = 0.5, HeadForward = 0.2, TailUp = 0.3 }
+	end
+	if physics or not grounded then
+		if t - b.FlapAt < B.FlapSeconds * B.FlapBeats then
+			return PigeonModel.flapping(t - b.FlapAt)
+		elseif v.Y > B.ClimbFlap then
+			return PigeonModel.flapping(t)
+		elseif v.Y < -B.DiveFold then
+			return PigeonModel.diving()
+		end
+		return PigeonModel.gliding()
+	end
+
+	local pose = PigeonModel.folded()
+	if Vector3.new(v.X, 0, v.Z).Magnitude > B.WalkSpeed then
+		local step = t * B.HopRate
+		pose.Hop = B.HopHeight * math.abs(math.sin(step * math.pi))
+		pose.HeadForward = 0.3 * ((step % 1) - 0.5) -- the head pumps forward once per hop
+	else
+		if t >= b.NextPeck then
+			b.PeckAt = t
+			b.NextPeck = t + B.PeckEvery * (0.5 + math.random())
+		end
+		local peck = if t - b.PeckAt < 0.35 then math.sin((t - b.PeckAt) / 0.35 * math.pi) else 0
+		pose.HeadDown = 1.1 * peck
+		pose.HeadForward = 0.3 * peck + 0.04 * math.sin(t * 2)
+	end
+	return pose
+end
+
+RunService.PreSimulation:Connect(function()
+	local t = os.clock()
+	local ignore: { Instance } = {}
+	local pigeons = Workspace:FindFirstChild("Pigeons")
+	local world = Workspace:FindFirstChild("FlockHeist")
+	table.insert(ignore, pigeons)
+	table.insert(ignore, world and world:FindFirstChild("Loot"))
+	for _, p in Players:GetPlayers() do
+		table.insert(ignore, p.Character)
+	end
+	rayParams.FilterDescendantsInstances = ignore
+
+	for character in birds do
+		if not character.Parent then
+			birds[character] = nil
+		end
+	end
+
+	for _, p in Players:GetPlayers() do
+		local character = p.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not humanoid or not root or humanoid.Health <= 0 then
+			continue
+		end
+		local b = birds[character]
+		if not b then
+			local joints = PigeonModel.joints(character)
+			for _, name in JOINTS do
+				if not joints[name] then
+					joints = nil -- not replicated yet (or not a pigeon): try next frame
+					break
+				end
+			end
+			if not joints then
+				continue
+			end
+			b = { Joints = joints, VY = 0, FlapAt = -math.huge, PeckAt = -math.huge, NextPeck = t + math.random() * B.PeckEvery }
+			birds[character] = b
+		end
+		local scale = character:GetScale()
+		PigeonModel.pose(b.Joints, poseFor(humanoid, root, b, t, scale), scale)
+
+		local collar = character:FindFirstChild("Collar")
+		local color = nestColor(p)
+		if collar and collar.Color ~= color then
+			collar.Color = color
+		end
+		if p == player and scale ~= cameraScale then
+			setCameraDistance(scale)
+		end
+	end
+end)

@@ -12,6 +12,7 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | Script | Studio path | Type | Job |
 | --- | --- | --- | --- |
 | Config | ReplicatedStorage.FlockHeist.Config | ModuleScript | Every tuning number, the loot table, shout lines and sound ids |
+| PigeonModel | ReplicatedStorage.FlockHeist.PigeonModel | ModuleScript | Match experiment: the grey-box pigeon built from parts (Config.Bird), its Motor6D joints and the shared poses (folded, flapping, gliding, diving). See "How the bird works" |
 | Sfx | ReplicatedStorage.FlockHeist.Sfx | ModuleScript | Plays a sound from Config.Sounds at a part (server or client) |
 | UIStyle | ReplicatedStorage.FlockHeist.UIStyle | ModuleScript | The UI kit from [[UI Design Spec]]: colour tokens, Fredoka One, text sizes, layout sizes, and builders for a lipped button, info chip, panel and toast (menus); the quiet HUD kit (hudText, roundButton, dotRing, the HUD scale rule from Config.Hud) and world labels (worldLabel, worldFit from Config.Labels); phone detection. All UI uses it |
 | Main | ServerScriptService.FlockHeist.Main | Script | Players, remotes, squawk, wiring the services together |
@@ -33,6 +34,7 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | Hawk | ServerScriptService.FlockHeist.Hawk | ModuleScript | Match experiment: the hawk world event. Circle, stalk, shadow and screech warning, slow-turning dive that pulls up at gaps it cannot fit, catch (drop, tumble, stun), leave |
 | WildPigeons | ServerScriptService.FlockHeist.WildPigeons | ModuleScript | Match experiment: the WildPigeons growth mode (Config.Growth): perches of wild pigeons to recruit, lost pigeons going wild, espresso cups; setNextMode (admin panel, `/growth`) |
 | LeafService | ServerScriptService.FlockHeist.LeafService | ModuleScript | Match experiment: hiding in leaves. Sets the `InLeaves` player attribute (root inside a Canopy box), plays the rustle and leaf burst on entering or leaving; `inLeaves(point, margin)` for the hawk's dive sweep |
+| BirdService | ServerScriptService.FlockHeist.BirdService | ModuleScript | Match experiment: puts the pigeon in StarterPlayer as StarterCharacter, turns avatar loading off, removes the default Animate script from each bird |
 | AdminService | ServerScriptService.FlockHeist.AdminService | ModuleScript | Match experiment: the admin panel's server side. Checks every request against `Config.isAdmin`, gives admins the panel GUI, runs and logs the actions, the `/event` and `/growth` chat commands, every bird's size (BirdScale). See "How the admin panel works" |
 | PestControl | ServerScriptService.FlockHeist.PestControl | ModuleScript | Match experiment: the 6:00 R6 exterminator walks to the leader's nest: lock and shields off, slow dodgeable nets (cage, drop, lose a pigeon), peckable stun |
 | RaidFairness | ServerScriptService.FlockHeist.RaidFairness | ModuleScript | Raid/match experiment: repeat-raid lock (90 s, cleared each match, revenge exception) and insurance. Raid Rating was removed |
@@ -44,6 +46,7 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | MatchClient | StarterPlayer.StarterPlayerScripts.FlockHeist.MatchClient | LocalScript | Match experiment: the results screen (top three as their own birds on a podium, crown on first, name plates, your reward lines, Next match countdown button) and the round minimap with icon blips and the tracked trophy |
 | PigeonClient | StarterPlayer.StarterPlayerScripts.FlockHeist.PigeonClient | LocalScript | Match experiment: draws every bird's recruited pigeons in a V (max 8, no count) and the scattered ones fluttering in `Workspace.ScatteredPigeons`, then flies expired ones away |
 | HypeClient | StarterPlayer.StarterPlayerScripts.FlockHeist.HypeClient | LocalScript | Match experiment: rain around the camera, the final countdown badge with ticks, the crown ding |
+| BirdClient | StarterPlayer.StarterPlayerScripts.FlockHeist.BirdClient | LocalScript | Match experiment: animates every player's pigeon by code, colours its collar by nest, sets the camera distance to the bird's size |
 | AdminClient | StarterPlayer.StarterPlayerScripts.FlockHeist.AdminClient | LocalScript | Match experiment: the admin panel (F2, or the hammer button top right on phone). Only admins get its GUI; for everyone else it waits. Rebuilds the Admin Panel v3 pages into Match, Growth, World, Players, Bird size, Info |
 
 Source files live in `src/` with the same folder layout. Rojo syncs `src/` into Studio through `default.project.json`.
@@ -339,6 +342,17 @@ Built to [[UI Design Spec]] with UIStyle: frames, corners and outlines from code
 ## How flight works
 
 Client-side. After the first flap the Humanoid is held in the Physics state (with PlatformStand) and driven by a LinearVelocity and an AlignOrientation. Holding jump keeps flapping. A Swatted event throws the bird away and up, and frees the AlignOrientation for a short spin. Diving widens the camera FOV, and wind streaks show above 40 studs/s. Airborne birds always glide. Flaps set upward speed and cost stamina. Diving raises speed and sink rate. A short downward raycast, which ignores loot, decides landing.
+
+## How the bird works (experiment/match branch)
+
+Every player is a grey-box pigeon, not their Roblox avatar. BirdService builds `PigeonModel.build(true)` into `StarterPlayer.StarterCharacter` at server start and sets `LoadCharacterAppearance` off, so no hats, clothes or face load. A player already spawned before that (Studio's first player) is respawned once.
+
+- Collision and hitbox: the invisible HumanoidRootPart, `Config.Bird.BodySize` (2 x 1.6 x 2.8 at 1x), plus `HipHeight` 0.8 of legs. Every other part is Massless with CanCollide, CanQuery and CanTouch off. The head is a part named "Head" (squawk bubble, labels use it).
+- Size: AdminService's BirdScale calls `Model:ScaleTo`, which scales the box and HipHeight together. FlightClient scales its landing ray, wall-impact sphere and splat stars by `character:GetScale()`; CargoService hangs the rope from the root's belly.
+- Animation: BirdClient sets each Motor6D's Transform before physics every frame, for every bird on its screen, from what it can see: body spin (tumble), Physics state still on the ground (splat), a jump in upward speed or climbing (flap), fast sinking (dive), otherwise glide; on the ground wings folded, hops and head bob when walking, pecks when idle. Nothing is replicated; each client works it out.
+- Collar: the `Collar` part takes `Config.Match.NestColors` of the nest whose OwnerId is the player (client-side), body grey without a nest.
+- Camera: BirdClient zooms Roblox's camera to `Config.Bird.CameraDistance` x scale whenever the local bird's scale changes, then gives back StarterPlayer's zoom limits.
+- Flock: PigeonClient builds the same model with no Humanoid, anchored root, scaled to `Config.Bird.FlockScale`, and poses it with the shared poses.
 
 ## How the map works
 

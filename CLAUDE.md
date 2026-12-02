@@ -38,6 +38,7 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 | --- | --- | --- |
 | `ReplicatedStorage/FlockHeist/Config.luau` | `ReplicatedStorage.FlockHeist.Config` | ModuleScript |
 | `ReplicatedStorage/FlockHeist/Sfx.luau` | `ReplicatedStorage.FlockHeist.Sfx` | ModuleScript |
+| `ReplicatedStorage/FlockHeist/PigeonModel.luau` | `ReplicatedStorage.FlockHeist.PigeonModel` | ModuleScript (experiment/match branch) |
 | `ReplicatedStorage/FlockHeist/UIStyle.luau` | `ReplicatedStorage.FlockHeist.UIStyle` | ModuleScript (experiment/match branch) |
 | `ServerScriptService/FlockHeist/Main.server.luau` | `ServerScriptService.FlockHeist.Main` | Script |
 | `ServerScriptService/FlockHeist/Greybox.luau` | `ServerScriptService.FlockHeist.Greybox` | ModuleScript |
@@ -62,6 +63,7 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 | `ServerScriptService/FlockHeist/Hawk.luau` | `ServerScriptService.FlockHeist.Hawk` | ModuleScript (experiment/match branch) |
 | `ServerScriptService/FlockHeist/WildPigeons.luau` | `ServerScriptService.FlockHeist.WildPigeons` | ModuleScript (experiment/match branch) |
 | `ServerScriptService/FlockHeist/LeafService.luau` | `ServerScriptService.FlockHeist.LeafService` | ModuleScript (experiment/match branch) |
+| `ServerScriptService/FlockHeist/BirdService.luau` | `ServerScriptService.FlockHeist.BirdService` | ModuleScript (experiment/match branch) |
 | `ServerScriptService/FlockHeist/AdminService.luau` | `ServerScriptService.FlockHeist.AdminService` | ModuleScript (experiment/match branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/MatchClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.MatchClient` | LocalScript (experiment/match branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/PigeonClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.PigeonClient` | LocalScript (experiment/match branch) |
@@ -69,6 +71,7 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/HudClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.HudClient` | LocalScript (experiment/match branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/GuideClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.GuideClient` | LocalScript (experiment/match branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/LabelClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.LabelClient` | LocalScript (experiment/match branch) |
+| `StarterPlayer/StarterPlayerScripts/FlockHeist/BirdClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.BirdClient` | LocalScript (experiment/match branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/AdminClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.AdminClient` | LocalScript (experiment/match branch) |
 
 `FlockHeist` in each service is a Folder.
@@ -119,6 +122,7 @@ When adding a script, add its row to the table above and to `docs/02 Build/Archi
 - **The park is saved in the place** as `Workspace.Map` (cloud version 137 on; layout v2 from version 139, the v1 copy kept as `ServerStorage.MapBackup_v1`), not in `src/`; Greybox reads its Attachments. See Architecture "How the map works". The "`src/` wins" rule does not cover it: edit it in Studio.
 - **Growth experiment** (`experiment/match`): `Config.Growth.Mode` is "Shop" (Upgrades panel) or "WildPigeons" (recruit wild pigeons on perches in `Workspace.GrowthSpots`, espresso cups for speed, no shop). Studio chat `/growth shop|wild` switches from the next match. `Workspace.GrowthSpots` lives in the place, not in `src/`.
 - **Match mode** (`experiment/match`): 10-minute matches, score = Crumbs earned this match, crown, podium, XP saved; Crumbs, stat levels and trophies reset each match and are no longer saved. See [[Match Mode Design]] and Architecture "How matches work".
+- **Players are grey-box pigeons** (`experiment/match`): BirdService makes `PigeonModel` the `StarterPlayer.StarterCharacter` at server start (avatar loading off); its root box is the collision and hitbox. BirdClient animates it; PigeonClient uses it at 0.45 for the flock. See Architecture "How the bird works".
 - **Admin panel** (`experiment/match`): F2 on PC, hammer button on phone, for `Config.Admin.UserIds` (anyone in Studio). Its GUI template is `ServerStorage.FlockHeistAdminGui`, saved in the place (the Admin Panel v3 look), not in `src/`. `/event` and `/growth` now work for admins in live servers. See Architecture "How the admin panel works".
 
 - **Saving and the stat ladder exist on `experiment/raid` only** (Progression Plan steps 1 and 2). Saves go to the test store `Config.Data.StoreName` = "FlockHeist_Test_v1"; the Lift upgrade perch is replaced by the Upgrades panel (U).

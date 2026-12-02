@@ -128,7 +128,7 @@ end
 local function attachRope(cargo, player: Player, root: BasePart)
 	local grip = Instance.new("Attachment")
 	grip.Name = "CarryGrip"
-	grip.Position = Vector3.new(0, -2.5, 0)
+	grip.Position = Vector3.new(0, -root.Size.Y / 2, 0) -- the rope hangs from the bird's belly, at any size
 	grip.Parent = root
 
 	local beam = Instance.new("Beam")

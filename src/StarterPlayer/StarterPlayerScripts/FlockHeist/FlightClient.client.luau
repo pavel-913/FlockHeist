@@ -102,6 +102,11 @@ local function carrySpeed(): number
 	return player:GetAttribute("CarrySpeed") or 1
 end
 
+-- The bird's size (Config.Admin.BirdScales, set on the character by AdminService).
+local function birdScale(): number
+	return if bird.Character then bird.Character:GetScale() else 1
+end
+
 -- Stat ladder levels, set by the server's StatService.
 local function statLevel(stat: string): number
 	return player:GetAttribute(stat .. "Level") or 1
@@ -298,7 +303,8 @@ local function checkImpact(root: BasePart, dt: number)
 	if speed < I.MinSpeed or isDizzy() then
 		return
 	end
-	local hit = Workspace:Spherecast(root.Position, I.Radius, velocity.Unit * (speed * dt + I.Radius), wallParams)
+	local radius = I.Radius * birdScale()
+	local hit = Workspace:Spherecast(root.Position, radius, velocity.Unit * (speed * dt + radius), wallParams)
 	if not hit or hit.Normal.Y > I.MaxNormalY then
 		return
 	end
@@ -335,11 +341,12 @@ local function splat(root: BasePart)
 		bird.Mover.Enabled = false -- plain gravity puts it on the ground
 	end
 	if bird.Aligner then
-		bird.Aligner.CFrame = CFrame.lookAt(Vector3.zero, bird.Facing) * CFrame.Angles(-math.pi / 2, 0, 0) -- nose down: flat
+		bird.Aligner.CFrame = CFrame.lookAt(Vector3.zero, bird.Facing) -- level: the pigeon lies on its belly (BirdClient poses the splat)
 		bird.Aligner.Enabled = true
 	end
 	root.AssemblyAngularVelocity = Vector3.zero
 	if bird.Feathers and bird.Stars then
+		bird.Stars.Parent.Position = Vector3.new(0, F.SplatStarHeight * birdScale(), 0)
 		bird.Feathers:Emit(F.SplatFeathers)
 		bird.Stars.Enabled = true
 	end
@@ -348,7 +355,7 @@ end
 -- Land when sinking onto something solid.
 local function tryLanding(root: BasePart, vertical: number)
 	if vertical <= 0 and os.clock() - bird.LastFlap > 0.25 then
-		local hit = Workspace:Raycast(root.Position, Vector3.new(0, -F.LandCheckDistance, 0), rayParams)
+		local hit = Workspace:Raycast(root.Position, Vector3.new(0, -F.LandCheckDistance * birdScale(), 0), rayParams)
 		if hit and os.clock() < bird.StunUntil then
 			splat(root)
 		elseif hit then

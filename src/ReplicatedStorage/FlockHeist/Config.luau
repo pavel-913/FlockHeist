@@ -16,11 +16,11 @@ Config.Flight = {
 	DiveSpeed = 80, -- horizontal speed while diving
 	Acceleration = 5, -- how quickly horizontal speed reaches the target (higher = snappier)
 	TurnResponsiveness = 25, -- how quickly the body turns to face travel direction
-	LeanDegrees = 40, -- forward lean at full speed
+	LeanDegrees = 10, -- forward lean at full speed (40 for the old avatar; the pigeon flies level)
 	StaminaMax = 100,
 	StaminaRegenGround = 45, -- per second while standing
 	StaminaRegenGlide = 6, -- per second while gliding
-	LandCheckDistance = 3.4, -- ground distance below the root that counts as landing
+	LandCheckDistance = 2.0, -- ground distance below the root that counts as landing, at 1x (times the bird scale)
 	MaxAltitude = 120, -- layout v2: keeps flight near the cover (was 260)
 	LeafSpeed = 0.6, -- flight speed (cruise and top) while the bird is in leaves (InLeaves, Config.Leaves)
 	-- Crash landing: a bird still falling from a wall crash (Config.Impact) that reaches the ground splats.
@@ -28,7 +28,7 @@ Config.Flight = {
 	SplatHopSpeed = 14, -- then hops up with this upward speed (studs/s)
 	SplatFeathers = 10, -- feathers in the puff when it hits the ground
 	SplatStarRate = 10, -- dizzy stars per second over its head while it lies there
-	SplatStarHeight = 1.5, -- studs above the root
+	SplatStarHeight = 2.0, -- studs above the root, at 1x (times the bird scale)
 	-- "Look": fly where the camera looks (Config.FlyLook). "Classic": hold-to-flap, Ctrl dives (the table above).
 	-- In Studio, Config.FlyLook.SwapKey swaps the two mid-session.
 	Scheme = "Look",
@@ -69,7 +69,7 @@ Config.FlyLook = {
 	TiredGlideDegrees = 8, -- at zero stamina the path must slope down at least this much...
 	TiredRecoverShare = 0.25, -- ...and no climbing or flapping until stamina is back to this share of max
 	-- Body
-	LeanDegrees = 40, -- forward lean at cruise, as Classic
+	LeanDegrees = 10, -- forward lean at cruise, as Classic
 	BodyPitchShare = 0.8, -- how much of the climb/dive angle the body shows
 	BankMaxDegrees = 40,
 	BankPerTurnRate = 0.6, -- bank share per radian/s of turning (1 = full bank at 1 rad/s)
@@ -88,12 +88,40 @@ Config.FlyLook = {
 	CursorKey = Enum.KeyCode.LeftAlt, -- PC: toggles the camera (walking and flying) between locked (mouse aims) and free (cursor moves, right-drag turns)
 }
 
+-- The bird itself (PigeonModel, BirdService, BirdClient): a grey-box pigeon replaces the player's avatar.
+-- Sizes are at 1x; Config.Admin.BirdScales picks the scale. -Z is forward.
+Config.Bird = {
+	BodySize = Vector3.new(2, 1.6, 2.8), -- the collision box (HumanoidRootPart): width, height, length
+	HipHeight = 0.8, -- legs under the box; the root's centre stands BodySize.Y / 2 + HipHeight above the ground
+	CameraDistance = 11, -- camera zoom at 1x, times the bird's scale (the old avatar used Roblox's 12.5)
+	FlockScale = 0.45, -- recruited, wild and scattered pigeons, as a share of a 1x bird
+	-- Animation (BirdClient for players, PigeonClient for the flock)
+	FlapSeconds = 0.28, -- one wing beat
+	FlapBeats = 2, -- beats shown per flap
+	FlapDetect = 10, -- remote birds: upward speed gained in one frame (studs/s) that counts as a flap
+	ClimbFlap = 6, -- flapping on and on while climbing faster than this (studs/s)
+	DiveFold = 20, -- wings fold while sinking faster than this (studs/s)
+	TumbleSpin = 3, -- rad/s of body spin that shows the crash tumble
+	WalkSpeed = 1, -- studs/s: faster than this on the ground walks (hops and head bob)
+	HopRate = 7, -- hops per second while walking
+	HopHeight = 0.25, -- studs at 1x
+	PeckEvery = 3, -- idle on the ground: a peck at the ground about this often (seconds)
+	Colors = { -- from the art guide
+		Body = Color3.fromHex("86828F"),
+		Bars = Color3.fromHex("4D4B53"), -- wing bars and the tail band
+		Neck = Color3.fromHex("6FB89A"),
+		Beak = Color3.fromHex("E8843C"), -- beak, legs and feet
+		Eye = Color3.fromHex("1E1E24"),
+		EyeRing = Color3.fromHex("E6E1D6"),
+	},
+}
+
 -- Flying into a wall, a window or a tree (both schemes): the bird is stunned, drops its loot, bounces off and tumbles down.
 -- Floors and roofs (surfaces facing up) never count: flying onto them is a landing.
 Config.Impact = {
 	MinSpeed = 30, -- studs/s straight into the surface needed to be stunned (a glide or a gentle bump is safe)
 	MaxNormalY = 0.6, -- surfaces tilted up more than this count as floors, not walls
-	Radius = 1, -- size of the bird for the check (studs)
+	Radius = 1, -- size of the bird for the check (studs at 1x, times the bird scale)
 	StunSeconds = 1.5, -- no steering or flapping, falling while it lasts
 	Bounce = 0.3, -- share of the impact speed the bird bounces back with
 	KeepSpeed = 0.2, -- share of the sideways speed it keeps along the wall
