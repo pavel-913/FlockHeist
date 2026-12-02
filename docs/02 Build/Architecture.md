@@ -337,9 +337,10 @@ Client-side. After the first flap the Humanoid is held in the Physics state (wit
 
 `ServerStorage.Assets.Forest` holds the KayKit Forest pack, prepared by `tools/PrepForest.luau` (run in Studio Edit mode; numbers in `Config.Map.Forest`; safe to re-run). It is not in `src/` and Rojo does not sync it. Every model pivots on the centre of its base (for trees, the trunk base). Each model's MeshPart is Anchored, uses Box fidelity, and has CanCollide, CanQuery and CanTouch off, so raycasts and landings see only the invisible boxes:
 
-- `Collider`: a solid box on each trunk and rock (CanQuery on).
-- `Canopy`: a non-colliding box over a leafy tree's crown, tagged `Canopy` in CollectionService, with CanQuery off (landing rays pass through) and CanTouch on. Later flight code uses it to hide birds in leaves and slow them.
-- Grass casts no shadow. Bushes have no box yet.
+- `Role` attribute on every model: BigTree, Tree, YoungTree, Hedge, Shrub, Rock, Pebble or Grass, by final height (`Config.Map.Forest.RoleMinHeight`).
+- `Collider`: solid boxes (CanQuery on), one per trunk and per Rock (Pebbles get none). Bare trees also get a chain of thin boxes that follows the trunk, bends included, to full height.
+- `Canopy`: a non-colliding box over a leafy tree's crown or a whole Hedge, tagged `Canopy` in CollectionService, with CanQuery off (landing rays pass through) and CanTouch on. Later flight code uses it to hide birds in leaves and slow them.
+- Grass casts no shadow. Shrubs have no boxes or tags.
 
 ## Known shortcuts
 

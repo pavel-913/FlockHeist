@@ -711,7 +711,16 @@ Config.Map = {
 		},
 		CanopyBottomPercentile = 0.05, -- leaves start at this share of upward probes that hit the tree
 		TrunkSampleHeight = 0.15, -- trunk collider width comes from the mesh's lowest share of height
-		BareTrunkTop = 0.6, -- bare trees: trunk collider reaches this share of the tree's height
+		BareTrunkTop = 0.6, -- bare trees: the box collider reaches this share of height; thin pole colliders go on to the top
+		BarePoleProbes = 40, -- bare trees: probes up the trunk to follow its bends
+		BarePoleProbesPerSegment = 4, -- probes per pole collider segment
+		-- "Role" attribute on each model, by final height (studs): at least this tall, else the next role down.
+		RoleMinHeight = {
+			BigTree = 30, -- else Tree
+			Tree = 20, -- else YoungTree
+			Hedge = 6, -- else Shrub (no collision, no tags)
+			Rock = 2, -- else Pebble (no collider)
+		},
 		RockColliderFill = 0.85, -- rock collider width as a share of the rock's bounding box (height is full)
 	},
 }
