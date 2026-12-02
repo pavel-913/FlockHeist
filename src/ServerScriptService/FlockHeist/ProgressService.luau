@@ -353,6 +353,6 @@ end
 for id, node in Config.SkillNodes do
 	assert(node.Prev == nil or Config.SkillNodes[node.Prev], "Skill node " .. id .. " needs a missing node")
 end
-assert(Config.levelFor(0) == 1 and Config.levelFor(P.LevelXp[2]) == 2 and Config.skillPoints(1) == 0, "level self-check")
+assert(Config.levelFor(0) == 1 and Config.levelFor(P.LevelXp[2]) == 2 and Config.skillPoints(1) == 1, "level self-check")
 
 return ProgressService

@@ -9,7 +9,7 @@ Choices that would be costly to reverse, newest first. Copy the [[Decision]] tem
 
 ## 2026-12-02: Between-matches menu, Feathers and a skill tree
 
-**Decision:** Match rewards are XP = floor(score / 10) + place bonus and Feathers = floor(score / 50) + place bonus; the old XP lines (finish, banks, raids, awards) are gone. Bird Level comes from total XP; each level-up to level 15 gives one skill point for a 20-node tree (4 branches of 5). After the results the bird's character is removed and the player sits in a menu until they press Ready or Play. The profile now also saves Level, Feathers, Skills, Species, Cosmetics, Records and Quests in the test store. Everything is listed in Config.
+**Decision:** Match rewards are XP = floor(score / 10) + place bonus and Feathers = floor(score / 50) + place bonus; the old XP lines (finish, banks, raids, awards) are gone. Bird Level comes from total XP; each level up to 15, level 1 included, gives one skill point (15 in all) for a 20-node tree (4 branches of 5). After the results the bird's character is removed and the player sits in a menu until they press Ready or Play. The profile now also saves Level, Feathers, Skills, Species, Cosmetics, Records and Quests in the test store. Everything is listed in Config.
 **Why:** Pavel's brief: a reason to come back between matches, with content he can change without code.
 **Trade-off:** Skill nodes are permanent gameplay power from play time (never from Robux), so a veteran has an edge over a new player in the same match. A player who never presses Ready or Play sits out the match. Awards are titles only. Saved field names are now in players' test profiles; renaming them later needs a migration or a new store name.
 

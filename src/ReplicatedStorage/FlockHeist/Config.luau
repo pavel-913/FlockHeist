@@ -663,7 +663,7 @@ Config.Progress = {
 	PlaceXp = { 50, 30, 20 }, -- 1st, 2nd, 3rd; only with a score above 0
 	PlaceFeathers = { 10, 6, 4 },
 	LevelXp = { 0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200, 4000, 4900, 5900, 7000, 8200, 9500, 11000, 12700, 14600, 16700 }, -- total XP to be at each Bird Level
-	PointLevels = 15, -- every level-up, up to this level, gives one skill point
+	PointLevels = 15, -- every level up to this one, level 1 included, gives one skill point
 	NodeCost = 1, -- skill points per node
 	ResultsSeconds = 8, -- the results screen shows this long, then the menu opens (Continue opens it sooner)
 	ReadyStartSeconds = 3, -- once everyone in the menu is Ready, the match starts this soon
@@ -689,40 +689,40 @@ end
 
 -- Skill points a bird of this level has earned in all (spent or not).
 function Config.skillPoints(level: number): number
-	return math.min(level, Config.Progress.PointLevels) - 1
+	return math.min(level, Config.Progress.PointLevels)
 end
 
 -- The skill tree: branches in panel order, each a line of nodes; a node needs the one before it.
--- Text is shown with Value put in (%g); keep it near 20 characters, it is one line on a node button. The server applies the nodes a bird owns when its match starts
+-- Text is shown with Value put in (%g); keep it under 17 characters, it is one line on a node button. The server applies the nodes a bird owns when its match starts
 -- (the Skills player attribute); code reads a node with Config.skill(player, id).
 Config.Skills = {
 	{ Id = "Thief", Name = "Thief", Nodes = {
-		{ Id = "Thief1", Name = "Quick claws", Text = "Grab hold time x%g", Value = 0.9, Icon = "Grip" },
-		{ Id = "Thief2", Name = "Sharp beak", Text = "Peck cooldown -%g s", Value = 0.5, Icon = "Clock" },
-		{ Id = "Thief3", Name = "Soft feet", Text = "Raid alert %g s late", Value = 0.5, Icon = "Warning" },
+		{ Id = "Thief1", Name = "Quick claws", Text = "Grab hold x%g", Value = 0.9, Icon = "Grip" },
+		{ Id = "Thief2", Name = "Sharp beak", Text = "Peck wait -%g s", Value = 0.5, Icon = "Clock" },
+		{ Id = "Thief3", Name = "Soft feet", Text = "Alert %g s late", Value = 0.5, Icon = "Warning" },
 		{ Id = "Thief4", Name = "Light touch", Text = "Trophy hold -%g s", Value = 0.1, Icon = "Trophy" },
-		{ Id = "Thief5", Name = "Pickpocket", Text = "Snatch takes %g pigeon", Value = 1, Icon = "Target" },
+		{ Id = "Thief5", Name = "Pickpocket", Text = "Snatch +%g pigeon", Value = 1, Icon = "Target" },
 	} },
 	{ Id = "Guardian", Name = "Guardian", Nodes = {
 		{ Id = "Guardian1", Name = "Long lock", Text = "Lock +%g s", Value = 5, Icon = "Lock" },
-		{ Id = "Guardian2", Name = "Home beak", Text = "Nest peck reach +%g", Value = 1, Icon = "House" },
-		{ Id = "Guardian3", Name = "Quick lock", Text = "Lock recharge -%g s", Value = 10, Icon = "Clock" },
-		{ Id = "Guardian4", Name = "Grudge", Text = "Revenge bonus x%g", Value = 1.25, Icon = "Coin" },
+		{ Id = "Guardian2", Name = "Home beak", Text = "Nest reach +%g", Value = 1, Icon = "House" },
+		{ Id = "Guardian3", Name = "Quick lock", Text = "Recharge -%g s", Value = 10, Icon = "Clock" },
+		{ Id = "Guardian4", Name = "Grudge", Text = "Revenge x%g", Value = 1.25, Icon = "Coin" },
 		{ Id = "Guardian5", Name = "Alarm", Text = "See raiders land", Value = 1, Icon = "Shield" },
 	} },
 	{ Id = "Hauler", Name = "Hauler", Nodes = {
-		{ Id = "Hauler1", Name = "Strong back", Text = "Slow carry speed +%g%%", Value = 5, Icon = "Speed" },
+		{ Id = "Hauler1", Name = "Strong back", Text = "Slow carry +%g%%", Value = 5, Icon = "Speed" },
 		{ Id = "Hauler2", Name = "Old friend", Text = "Start with %g pigeon", Value = 1, Icon = "Bird" },
-		{ Id = "Hauler3", Name = "Tight flock", Text = "Scatter loses %g fewer", Value = 1, Icon = "Flock" },
-		{ Id = "Hauler4", Name = "Team lift", Text = "+%g Lift sharing cargo", Value = 1, Icon = "Upgrade" },
-		{ Id = "Hauler5", Name = "Big wings", Text = "Quirk penalties x%g", Value = 0.5, Icon = "Check" },
+		{ Id = "Hauler3", Name = "Tight flock", Text = "Scatter -%g lost", Value = 1, Icon = "Flock" },
+		{ Id = "Hauler4", Name = "Team lift", Text = "Shared: +%g Lift", Value = 1, Icon = "Upgrade" },
+		{ Id = "Hauler5", Name = "Big wings", Text = "Quirk loss x%g", Value = 0.5, Icon = "Check" },
 	} },
 	{ Id = "Explorer", Name = "Explorer", Nodes = {
 		{ Id = "Explorer1", Name = "Deep breath", Text = "Max stamina +%g", Value = 8, Icon = "Stamina" },
 		{ Id = "Explorer2", Name = "Leaf dancer", Text = "Leaf speed %g", Value = 0.7, Icon = "Speed" },
 		{ Id = "Explorer3", Name = "Keen eye", Text = "Sparkle range x%g", Value = 1.5, Icon = "Star" },
 		{ Id = "Explorer4", Name = "Coffee lover", Text = "Espresso +%g s", Value = 5, Icon = "Clock" },
-		{ Id = "Explorer5", Name = "Treasure nose", Text = "Points to shiny loot", Value = 1, Icon = "Pin" },
+		{ Id = "Explorer5", Name = "Treasure nose", Text = "Finds shiny loot", Value = 1, Icon = "Pin" },
 	} },
 }
 

@@ -163,6 +163,10 @@ local function button(props, onPress: (() -> ())?)
 	props.LayoutOrder = nextOrder()
 	local item = UIStyle.button(props)
 	item.SubLabel.TextScaled = true -- one line, however long the effect text is
+	item.SubLabel.Size -= UDim2.fromOffset(8, 0) -- keep it off the right border
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize = T.Body
+	cap.Parent = item.SubLabel
 	if onPress then
 		item.Button.Activated:Connect(onPress)
 	else
