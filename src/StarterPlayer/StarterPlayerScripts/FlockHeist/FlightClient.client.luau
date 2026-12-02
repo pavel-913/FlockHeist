@@ -63,12 +63,17 @@ local bird = {
 	CamVel = Vector3.zero,
 	MouseLocked = false,
 	CursorFree = false, -- Look, PC: the player unlocked the camera with FlyLook.CursorKey
+	StunUntil = 0, -- flew into a wall: stunned and falling until this os.clock()
 }
 
 local baseFov = Workspace.CurrentCamera and Workspace.CurrentCamera.FieldOfView or 70
 
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
+-- Walls for Config.Impact: the same filter, but only solid parts (no trigger zones or prompt holders).
+local wallParams = RaycastParams.new()
+wallParams.FilterType = Enum.RaycastFilterType.Exclude
+wallParams.RespectCanCollide = true
 
 local function refreshRayFilter()
 	local ignore: { Instance } = {}
@@ -82,10 +87,12 @@ local function refreshRayFilter()
 		table.insert(ignore, loot)
 	end
 	rayParams.FilterDescendantsInstances = ignore
+	wallParams.FilterDescendantsInstances = ignore
 end
 
 local function isDizzy(): boolean
-	return (player:GetAttribute("DizzyUntil") or 0) > Workspace:GetServerTimeNow()
+	-- The server's swat dizziness, or this client's own stun from flying into a wall (Config.Impact).
+	return (player:GetAttribute("DizzyUntil") or 0) > Workspace:GetServerTimeNow() or os.clock() < (bird.StunUntil or 0)
 end
 
 local function carrySpeed(): number
@@ -253,6 +260,36 @@ local function flap()
 	bird.Velocity = Vector3.new(bird.Velocity.X, power, bird.Velocity.Z)
 end
 
+-- Flying into a wall (Config.Impact): a sphere the bird's size is swept one frame ahead along its velocity.
+-- A hit fast enough, on a surface that is not a floor, stuns the bird: it bounces off and tumbles down.
+local function checkImpact(root: BasePart, dt: number)
+	local I = Config.Impact
+	local velocity = bird.Velocity
+	local speed = velocity.Magnitude
+	if speed < I.MinSpeed or isDizzy() then
+		return
+	end
+	local hit = Workspace:Spherecast(root.Position, I.Radius, velocity.Unit * (speed * dt + I.Radius), wallParams)
+	if not hit or hit.Normal.Y > I.MaxNormalY then
+		return
+	end
+	local into = -velocity:Dot(hit.Normal)
+	if into < I.MinSpeed then
+		return -- a glancing scrape along the wall
+	end
+	bird.StunUntil = os.clock() + I.StunSeconds
+	local along = velocity + hit.Normal * into -- what is left of the motion along the wall
+	bird.Velocity = Vector3.new(along.X * I.KeepSpeed, math.min(along.Y, 0), along.Z * I.KeepSpeed) + hit.Normal * into * I.Bounce
+	bird.LastFlap = os.clock() -- counts as airborne: no instant landing at the foot of the wall
+	bird.SpinUntil = bird.StunUntil
+	if bird.Aligner then
+		bird.Aligner.Enabled = false
+	end
+	local axis = hit.Normal:Cross(Vector3.yAxis)
+	root.AssemblyAngularVelocity = (if axis.Magnitude > 0.1 then axis.Unit else Vector3.xAxis) * I.SpinSpeed -- tumble backwards off the wall
+	Sfx.play("Dizzy", root)
+end
+
 -- Land when sinking onto something solid.
 local function tryLanding(root: BasePart, vertical: number)
 	if vertical <= 0 and os.clock() - bird.LastFlap > 0.25 then
@@ -319,11 +356,14 @@ local function stepLook(dt: number, humanoid: Humanoid, root: BasePart, mover: L
 		if vel.Y > 0 and speed <= cruise + 0.5 then
 			bird.Stamina = math.max(0, bird.Stamina - vel.Y * LK.ClimbDrain * dt)
 		end
+	elseif dizzy then
+		-- Swatted or stunned: fall like Classic (gravity, capped sink) while sideways speed dies away.
+		local ease = math.exp(-LK.GlideEase * dt)
+		vel = Vector3.new(vel.X * ease, math.max(vel.Y - F.Gravity * dt, -F.DizzySinkSpeed), vel.Z * ease)
 	else
 		local flat = Vector3.new(heading.X, 0, heading.Z)
 		flat = if flat.Magnitude > 1e-3 then flat.Unit else bird.Facing
-		local sink = if dizzy then F.DizzySinkSpeed else LK.GlideSinkSpeed
-		vel = vel:Lerp(flat * LK.GlideSpeed * carry - Vector3.yAxis * sink, 1 - math.exp(-LK.GlideEase * dt))
+		vel = vel:Lerp(flat * LK.GlideSpeed * carry - Vector3.yAxis * LK.GlideSinkSpeed, 1 - math.exp(-LK.GlideEase * dt))
 	end
 	if not steering or vel.Y < -1 then
 		bird.Stamina = math.min(staminaMax(), bird.Stamina + LK.StaminaRegenAir * dt)
@@ -380,6 +420,8 @@ local function step(dt: number)
 	if humanoid:GetState() ~= Enum.HumanoidStateType.Physics then
 		humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 	end
+
+	checkImpact(root, dt)
 
 	local mover, aligner = bird.Mover, bird.Aligner
 	if lookMode then
@@ -451,6 +493,7 @@ local function onCharacter(character: Model)
 	bird.Velocity = Vector3.zero
 	bird.Stamina = staminaMax()
 	bird.Tired = false
+	bird.StunUntil = 0
 	bird.Character = character
 
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
@@ -1423,15 +1466,68 @@ RunService:BindToRenderStep("FlockLookCameraSpring", Enum.RenderPriority.Camera.
 	humanoid.CameraOffset = root.CFrame:VectorToObjectSpace(lag)
 end)
 
+-- While the cursor is locked the mouse arrow is hidden and this small ring shows instead. Flying, it sits where
+-- the bird is aiming (FlyLook.AimPitchOffsetDegrees above the screen centre); walking, at the centre.
+local crosshairGui = Instance.new("ScreenGui")
+crosshairGui.Name = "FlockCrosshair"
+crosshairGui.IgnoreGuiInset = true -- viewport coordinates, so the centre is the locked mouse's centre
+crosshairGui.ResetOnSpawn = false
+crosshairGui.Enabled = false
+crosshairGui.Parent = player:WaitForChild("PlayerGui")
+local crosshair = Instance.new("Frame")
+crosshair.Name = "Ring"
+crosshair.Size = UDim2.fromOffset(LK.Crosshair, LK.Crosshair)
+crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
+crosshair.BackgroundTransparency = 1
+crosshair.Interactable = false
+crosshair.Parent = crosshairGui
+local crosshairRound = Instance.new("UICorner")
+crosshairRound.CornerRadius = UDim.new(1, 0)
+crosshairRound.Parent = crosshair
+local crosshairRim = Instance.new("UIStroke")
+crosshairRim.Color = C.White
+crosshairRim.Thickness = 2
+crosshairRim.Transparency = 1 - LK.CrosshairOpacity
+crosshairRim.Parent = crosshair
+local crosshairDot = Instance.new("Frame")
+crosshairDot.Size = UDim2.fromOffset(3, 3)
+crosshairDot.Position = UDim2.fromScale(0.5, 0.5)
+crosshairDot.AnchorPoint = Vector2.new(0.5, 0.5)
+crosshairDot.BackgroundColor3 = C.White
+crosshairDot.BackgroundTransparency = 1 - LK.CrosshairOpacity
+crosshairDot.BorderSizePixel = 0
+local dotRound = Instance.new("UICorner")
+dotRound.CornerRadius = UDim.new(1, 0)
+dotRound.Parent = crosshairDot
+crosshairDot.Parent = crosshair
+
 -- Look, after the camera: on PC, walking or flying, the cursor locks to the centre so the mouse aims without right-click.
 RunService:BindToRenderStep("FlockLookMouse", Enum.RenderPriority.Camera.Value + 1, function()
 	local lock = lookMode and bird.Root ~= nil and not touch and not bird.CursorFree and not menuOpen()
 	if lock then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+		UserInputService.MouseIconEnabled = false
 	elseif bird.MouseLocked then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		UserInputService.MouseIconEnabled = true
 	end
 	bird.MouseLocked = lock
+	crosshairGui.Enabled = lock
+	local camera = Workspace.CurrentCamera
+	if lock and camera then
+		local at = camera.ViewportSize / 2
+		if bird.Flying then
+			local look = camera.CFrame.LookVector
+			local flat = Vector3.new(look.X, 0, look.Z)
+			local pitch = math.clamp(math.asin(math.clamp(look.Y, -1, 1)) + math.rad(LK.AimPitchOffsetDegrees), -1.5, 1.5)
+			if flat.Magnitude > 1e-3 then
+				local aim = flat.Unit * math.cos(pitch) + Vector3.yAxis * math.sin(pitch)
+				local point = camera:WorldToViewportPoint(camera.CFrame.Position + aim * 100)
+				at = Vector2.new(point.X, point.Y)
+			end
+		end
+		crosshair.Position = UDim2.fromOffset(at.X, at.Y)
+	end
 end)
 
 -- Studio only: swap Look and Classic mid-session to compare them.

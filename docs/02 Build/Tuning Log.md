@@ -9,6 +9,8 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-12-02 | Impact (whole table) | (new) | MinSpeed 30, StunSeconds 1.5, Bounce 0.3, KeepSpeed 0.2 | Wall stun. Cruise (46) into a wall stuns; a glide (16) or a glancing scrape does not. Not yet hand-flown |
+| 2026-12-02 | FlyLook.Crosshair, CrosshairOpacity | (new) | 14, 0.85 | Ring shown instead of the mouse cursor while the camera is locked |
 | 2026-12-02 | Flight.Scheme, FlyLook (whole table) | (new) | "Look", see Config | "Fly where you look" controls. Starting values matched to Classic: cruise 46, glide sink 9, lean 40. Not yet hand-flown |
 | 2026-12-02 | FlyLook.AimPitchOffsetDegrees | (new) | 15 | Scripted playtest: the default camera looks 15° down at the bird, so W from takeoff dived straight back to the ground. With 15 the bird holds altitude at the default camera |
 | 2026-12-02 | FlyLook.TiredRecoverShare | (new) | 0.25 | Scripted playtest: at zero stamina, descending regenerated a sliver that let the bird climb again, so it crept upward on an empty bar |

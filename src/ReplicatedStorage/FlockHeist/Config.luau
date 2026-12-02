@@ -76,7 +76,21 @@ Config.FlyLook = {
 	DiveFxSpeed = 55, -- ...and at least this fast
 	FovEase = 4,
 	SwapKey = Enum.KeyCode.F7, -- Studio only: swap Look and Classic
+	Crosshair = 14, -- the ring shown instead of the mouse cursor while the camera is locked (pixels)
+	CrosshairOpacity = 0.85,
 	CursorKey = Enum.KeyCode.LeftAlt, -- PC: toggles the camera (walking and flying) between locked (mouse aims) and free (cursor moves, right-drag turns)
+}
+
+-- Flying into a wall, a window or a tree (both schemes): the bird is stunned, bounces off and tumbles down.
+-- Floors and roofs (surfaces facing up) never count: flying onto them is a landing.
+Config.Impact = {
+	MinSpeed = 30, -- studs/s straight into the surface needed to be stunned (a glide or a gentle bump is safe)
+	MaxNormalY = 0.6, -- surfaces tilted up more than this count as floors, not walls
+	Radius = 1, -- size of the bird for the check (studs)
+	StunSeconds = 1.5, -- no steering or flapping, falling while it lasts
+	Bounce = 0.3, -- share of the impact speed the bird bounces back with
+	KeepSpeed = 0.2, -- share of the sideways speed it keeps along the wall
+	SpinSpeed = 8, -- tumble (radians/s)
 }
 
 Config.Lift = {
