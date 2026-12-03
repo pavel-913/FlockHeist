@@ -800,6 +800,7 @@ local DANGER_WORDS = { "raided you" }
 -- The raid banner (spec v2 section 3), from RaidAlert while the raid is happening.
 local RAID_TEXT = "%s is raiding your nest!"
 local RAID_TEXT_NO_THIEF = "Your nest is being raided!" -- the Guardian alarm sends no thief
+local TAP_TO_TRACK = "Tap to track" -- the raid banner's small second line, when it can track the trophy
 local REWARD_WORDS = { "got it", "revenge", "snatched", "shutdown", "bounty", "on a roll", "level %d", "catch%-up", "stole a", "raided a", "%+%d" }
 -- Hints that show only their first few times (the tag on the item says it after that).
 local LIMITED_HINTS = { ["too heavy"] = H.HeavyHintTimes }
@@ -876,7 +877,15 @@ local function display(item)
 	toastIcon.Image = if image and image ~= "Crumb" then image else ""
 	toastIcon.Visible = toastIcon.Image ~= ""
 	toastIcon.ImageColor3 = if image == UIStyle.Icons.Warning then C.Red else C.White -- the danger toast's red warning
-	toastText.Text = item.Headline
+	-- A tappable raid banner gets a small second line saying so; the chip grows to fit it.
+	local tappable = item.Action ~= nil
+	local height = if tappable then H.ChipHeight + H.LabelText + 2 else H.ChipHeight
+	toastText.RichText = tappable
+	toastText.Text = if tappable
+		then (string.gsub(item.Headline, "[&<>]", { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;" })) .. "\n" .. string.format('<font size="%d">%s</font>', H.LabelText, TAP_TO_TRACK)
+		else item.Headline
+	toastFrame.Size = UDim2.fromOffset(0, height)
+	toastText.Size = UDim2.fromOffset(0, height)
 	-- Version D: always the dark pill; the outline says the kind (red danger, yellow reward, the light one for hints).
 	local color = if item.Kind == "Danger" then C.Red elseif item.Kind == "Reward" then C.Yellow else nil
 	toastOutline.Color = color or C.White

@@ -264,7 +264,7 @@ end
 -- lock near their nest, heat, humans, hawk, stamina, flight speeds from Config.FlyLook): no hidden bonuses.
 -- They earn no XP or Feathers and never count for quests. Beatable, a little silly, worth robbing.
 Config.Bots = {
-	Enabled = false, -- off until bots can land and bank (2026-12-03 playtests: they never banked)
+	Enabled = true, -- on since the 2026-12-03 soak test passed (arrival, bank hold): see the Tuning Log
 	FillTo = 6, -- birds per server: with fewer players, bots fill up to this. A joining player replaces a bot at the next match start
 	FirstUserId = -1000, -- bots get UserIds counting down from here (Studio test players use -1, -2, ...)
 	Names = { "Pidge", "Gary", "Crumbs McGee", "Sir Flaps", "Beaky", "Nugget", "Waddles", "Professor Coo", "Breadley", "Squabsworth" },
@@ -279,7 +279,7 @@ Config.Bots = {
 	Personalities = {
 		Greedy = { Gather = 0.8, Raid = 0.05, Defend = 0.15, FleeChance = 0.5, LockChance = 0.1, AnswerRaid = 0.3, ValueReach = 250 },
 		Opportunist = { Gather = 0.5, Raid = 0.4, Defend = 0.1, FleeChance = 1, LockChance = 0.3, AnswerRaid = 0.5, ValueReach = 80 },
-		Coward = { Gather = 0.7, Raid = 0, Defend = 0.3, FleeChance = 1, LockChance = 1, AnswerRaid = 0.9, ValueReach = 80, HomeRadius = 130, HidesInLeaves = true },
+		Coward = { Gather = 0.7, Raid = 0, Defend = 0.3, FleeChance = 1, LockChance = 1, AnswerRaid = 0.9, ValueReach = 80, HomeRadius = 230, HidesInLeaves = true },
 	},
 	-- Keeping them beatable
 	ReactMin = 0.5, -- seconds before a bot acts on a new job or a danger (random between these)
@@ -311,7 +311,15 @@ Config.Bots = {
 	ClimbRunShare = 1.2, -- it flies away, climbing, until it has this x the run it needs, then turns in
 	UnderRoofHeight = 1.5, -- food with something overhead: it comes in this high over the food instead of ApproachHeight
 	ApproachHeight = 6, -- comes in this far above loot or its nest, then drops onto it
-	LandRadius = 2.5, -- drops when this close (flat) to the spot under it
+	-- Arrival at food, a trophy, a perch or its nest: slows to ArriveSpeed within ArriveSlowRadius (holding its approach
+	-- height), then within ArriveStopRadius sinks straight down onto the spot at DescendSpeed. A hover a player cannot do:
+	-- it is the bots' stand-in for a player's careful landing, not a speed or Lift bonus.
+	ArriveSlowRadius = 25,
+	ArriveStopRadius = 6,
+	ArriveSpeed = 10, -- studs/s, the hover speed
+	DescendSpeed = 8, -- studs/s down onto the spot
+	DescendCatchUp = 0.8, -- above its approach height it sinks this x the height to lose per second (at least DescendSpeed)
+	ArriveEase = 4, -- how fast its velocity follows the arrival's (higher = sharper braking)
 	GrabMargin = 2, -- stays this far inside the grab prompt's reach (Cargo.GrabDistance + the loot's size)
 	MinClearance = 6, -- never sinks closer to the ground than this, except to land
 	-- Waypoints (BotRoutes), made at server start from the map points Greybox reads
@@ -1218,6 +1226,7 @@ Config.Admin = {
 	TeleportHeight = 25, -- studs above the nest top or the quarter's ground
 	ConfirmSeconds = 3, -- End match, Reset and Kick need a second press within this time
 	InfoRefreshSeconds = 0.5, -- the Info tab's FPS, ping and player count
+	BotDebugRefreshSeconds = 0.25, -- the World tab's bot debug view: labels and target lines
 	-- Teleport targets besides the nests (X, Z on the park, see Pigeon Park Map).
 	Quarters = {
 		{ Name = "Plaza", X = 0, Z = 0 },

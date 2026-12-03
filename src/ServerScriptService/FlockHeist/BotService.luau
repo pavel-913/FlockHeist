@@ -13,7 +13,11 @@
 --             climb limits, stamina and flaps from Config.FlyLook, carry speed, Speed level, espresso and leaves
 --             as for a player, wall crashes (Config.Impact), land to bank. Turning reuses Hawk.turnToward.
 --             It flies straight when BotRoutes.clear says so, else along BotRoutes' waypoints; stuck for
---             StuckSeconds it re-routes through the nearest waypoint. It never teleports.
+--             StuckSeconds it re-routes through the nearest waypoint. It never teleports. Arriving (food, trophy,
+--             perch, nest) it slows within ArriveSlowRadius and sinks straight down within ArriveStopRadius; a carrier
+--             standing in its bank zone does not take off until the bank completes.
+--   Debug     Debug* attributes on its Folder (Banks, Raids, Pecks, Stuck, Target, TargetAt) feed the admin debug
+--             view and the soak test.
 --   Grabbing  it lands within the grab prompt's reach, holds for Config.grabSeconds, then grabs through the
 --             same CargoService path as the prompt. Loot too heavy for its Lift: it lets go.
 --   Jobs      Gather (food, home, land, bank), Raid (a trophy off another nest, home), Defend (home when
@@ -148,6 +152,11 @@ local function grounded(b): boolean
 	return not b.Flying and b.Root ~= nil
 end
 
+-- Soak-test and debug-view counters on the bot's Folder: Debug<what> (Banks, Raids, Pecks, Stuck), per server.
+local function count(b, what: string)
+	b.Bot:SetAttribute("Debug" .. what, (b.Bot:GetAttribute("Debug" .. what) or 0) + 1)
+end
+
 -- Flight (the server's FlightClient for one bot) -------------------------------
 
 local function startFlying(b)
@@ -238,11 +247,15 @@ local function stepFlight(b, dt: number, now: number)
 			b.Tired = false -- rested on the ground (the flap below refuses while Tired)
 		end
 		-- It rests until it has the stamina for a real flight, rather than hopping up and sinking straight back.
-		if b.WantFly and not dizzy and b.Stamina >= staminaMax(bot) * B.TakeOffShare then
+		-- A carrier standing in its nest's bank zone stays down until the bank completes (Config.Bank.LandSeconds).
+		local banking = bot:GetAttribute("Carrying") ~= nil and NestService.findBankNest(root.Position, { bot }) ~= nil
+		b.Resting = b.WantFly and (dizzy or banking or b.Stamina < staminaMax(bot) * B.TakeOffShare)
+		if b.WantFly and not b.Resting then
 			flap(b, now)
 		end
 		return
 	end
+	b.Resting = false
 	if b.Humanoid:GetState() ~= Enum.HumanoidStateType.Physics then
 		b.Humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 	end
@@ -252,11 +265,29 @@ local function stepFlight(b, dt: number, now: number)
 	local cruise = LK.CruiseSpeed * carry * speedBonus(bot)
 	local vel = b.Velocity
 	local goal = b.Path[1]
-	local landing = b.Land and #b.Path == 1
+	-- Arrival (Config.Bots.Arrive*): on the last leg to a landing spot and within ArriveSlowRadius of it (flat).
+	local spot = b.LandSpot
+	local toSpot = if spot then flat(spot - root.Position) else Vector3.zero
+	-- Only from above the spot: from below (a nest on a tower), arriving climbed it straight up under the nest's lip;
+	-- the powered flight's back-off climb brings it up first.
+	local arriving = b.Land and #b.Path == 1 and spot ~= nil and toSpot.Magnitude <= B.ArriveSlowRadius and root.Position.Y > spot.Y
+	local overSpot = arriving and toSpot.Magnitude <= B.ArriveStopRadius
 	if dizzy then
 		local ease = math.exp(-LK.GlideEase * dt)
 		vel = Vector3.new(vel.X * ease, math.max(vel.Y - F.Gravity * dt, -F.DizzySinkSpeed), vel.Z * ease)
-	elseif not goal or landing or b.Tired then
+	elseif arriving then
+		-- Hover in at ArriveSpeed, holding the approach height; over the spot, centre on it and sink straight down.
+		local horizontal, up
+		if overSpot then
+			horizontal = if toSpot.Magnitude > 0.1 then toSpot.Unit * math.min(B.ArriveSpeed, toSpot.Magnitude * 2) else Vector3.zero
+			up = -math.max(B.DescendSpeed, (root.Position.Y - goal.Y) * B.DescendCatchUp) -- quicker while high above
+		else
+			horizontal = toSpot.Unit * B.ArriveSpeed
+			up = math.clamp((goal.Y - root.Position.Y) * 2, -B.DescendSpeed, B.DescendSpeed)
+		end
+		vel = vel:Lerp(horizontal + Vector3.yAxis * up, 1 - math.exp(-B.ArriveEase * dt))
+		b.Stamina = math.min(staminaMax(bot), b.Stamina + LK.StaminaRegenAir * dt)
+	elseif not goal or b.Tired then
 		-- The no-input glide (Look scheme), turning toward the landing spot if there is one. A tired bird lets go
 		-- of the input too (as a player would), so it sinks, gets stamina back in the air and lands to rest.
 		local heading = if flat(vel).Magnitude > 1 then flat(vel).Unit else b.Facing
@@ -326,8 +357,10 @@ local function stepFlight(b, dt: number, now: number)
 	b.Aligner.CFrame = CFrame.lookAt(Vector3.zero, b.Facing) * CFrame.Angles(-lean, 0, 0)
 	b.Aligner.Enabled = now >= b.SpinUntil
 
-	-- Land when sinking onto something solid, as FlightClient's tryLanding.
-	if vel.Y <= 0 and now - b.LastFlap > 0.25 and groundBelow(b, F.LandCheckDistance) then
+	-- Land when sinking onto something solid, as FlightClient's tryLanding; arriving, only over the spot. Sinking onto
+	-- something the landing ray ignores (the food itself) also lands: it is pushing down but no longer moving down.
+	local blocked = overSpot and vel.Y < -B.DescendSpeed / 2 and root.AssemblyLinearVelocity.Y > -1
+	if vel.Y <= 0 and now - b.LastFlap > 0.25 and (not arriving or overSpot) and (blocked or groundBelow(b, F.LandCheckDistance)) then
 		stopFlying(b)
 	end
 end
@@ -400,6 +433,9 @@ end
 
 local function setGoal(b, goal: Vector3?, land: boolean?)
 	b.Land = land == true
+	if not b.Land then
+		b.LandSpot = nil
+	end
 	if not goal then
 		b.Goal, b.Path = nil, {}
 		return
@@ -410,6 +446,7 @@ local function setGoal(b, goal: Vector3?, land: boolean?)
 		return
 	end
 	b.Goal = goal
+	b.BackingOff = false
 	b.Path = BotRoutes.route(b.Root.Position, goal)
 	b.StuckPos, b.StuckAt = b.Root.Position, os.clock()
 end
@@ -439,22 +476,18 @@ local function landAt(b, spot: Vector3, radius: number, what: string): boolean
 	if not BotRoutes.clear(spot + Vector3.new(0, B.UnderRoofHeight, 0), above) then
 		above = spot + Vector3.new(0, B.UnderRoofHeight, 0)
 	end
-	local height = root.Position.Y - spot.Y
-	-- Glide in once the no-input glide would touch down on the spot from here: its sink takes height / sink
-	-- seconds at glide speed, and slowing from the current speed to glide speed carries it about
-	-- (speed - glide) / GlideEase further.
-	local glide = LK.GlideSpeed * ((b.Bot:GetAttribute("CarrySpeed") or 1))
-	local slowing = math.max(0, flat(b.Velocity).Magnitude - glide) / LK.GlideEase
-	local glideIn = #b.Path <= 1 and height > 0 and flat(spot - root.Position).Magnitude <= height * glide / LK.GlideSinkSpeed + slowing + B.LandRadius
-	setGoal(b, if glideIn then spot else above, glideIn)
-	setStep(b, (if glideIn then "Landing" else "To") .. what)
+	-- stepFlight's arrival does the rest: slow within ArriveSlowRadius of the spot, then straight down onto it.
+	b.LandSpot = spot
+	setGoal(b, above, true)
+	setStep(b, (if flat(spot - root.Position).Magnitude <= B.ArriveSlowRadius then "Landing" else "To") .. what)
 	return false
 end
 
 local function stepRoute(b, now: number)
 	local root = b.Root
-	-- A grounded bot whose job wants it in the air counts too: if it cannot take off, the stuck check says so.
-	if not b.Goal or (not b.Flying and not b.WantFly) then
+	-- A grounded bot whose job wants it in the air counts too: if it cannot take off, the stuck check says so. Resting
+	-- (for stamina, dizzy, or holding a bank) is waiting on purpose, not stuck.
+	if not b.Goal or (not b.Flying and (not b.WantFly or b.Resting)) then
 		b.StuckPos, b.StuckAt, b.StuckFlag = root.Position, now, false
 		return
 	end
@@ -474,6 +507,7 @@ local function stepRoute(b, now: number)
 		b.StuckPos, b.StuckAt, b.StuckFlag = root.Position, now, false
 	elseif now - b.StuckAt > B.StuckSeconds then
 		b.StuckAt, b.StuckFlag = now, true
+		count(b, "Stuck")
 		if not b.Flying then
 			-- On the ground and not taking off (tired, dizzy, caged): stand it up so the next flap starts clean.
 			b.Humanoid.PlatformStand = false
@@ -644,7 +678,13 @@ local function goGrab(b, part: BasePart, now: number): boolean
 	local root = b.Root
 	local reach = reachOf(part)
 	local trophy = part:GetAttribute("TrophyOwner")
-	if (root.Position - part.Position).Magnitude > reach or b.Flying then
+	local inReach = (root.Position - part.Position).Magnitude <= reach
+	if inReach and b.Flying and flat(part.Position - root.Position).Magnitude <= B.ArriveStopRadius then
+		-- Over it and in reach: let go of the air and drop. Sinking onto the food itself bounced it back up (the food
+		-- collides, and the landing ray ignores loot), so it never landed.
+		stopFlying(b)
+	end
+	if not inReach or b.Flying then
 		endHold(b)
 		landAt(b, part.Position, reach, "Food")
 		return true
@@ -671,9 +711,9 @@ end
 local function goHome(b)
 	local home = homeOf(b.Bot)
 	if home then
-		-- Inside the banking radius with room for the glide's error: landing at 7 studs used to take off again before
-		-- the 0.4 s land-to-bank (the old radius was NestRadius / 2).
-		landAt(b, home, Config.Raid.NestRadius - B.LandRadius, "Nest")
+		-- Aims for the centre of the bank zone (nest.Top); anywhere inside it counts, and stepFlight keeps a carrier
+		-- there until the bank completes.
+		landAt(b, home, Config.Raid.NestRadius, "Nest")
 	end
 end
 
@@ -688,6 +728,7 @@ local function peckAt(b, at: Vector3, now: number)
 		startFlying(b) -- the client's dash also takes off from the ground
 	end
 	CombatService.peck(bot)
+	count(b, "Pecks")
 	b.WindupUntil = now + Config.Combat.WindupSeconds
 	b.DashUntil = b.WindupUntil + Config.Combat.DashSeconds
 	b.DashDir = b.Facing
@@ -807,10 +848,14 @@ local function think(b, now: number)
 		local home = homeOf(bot)
 		if home and grounded(b) and (b.Root.Position - home).Magnitude <= Config.Raid.NestRadius + B.BankSlackStuds then
 			afterBank(b)
+			count(b, if b.CarriedTrophy then "Raids" else "Banks")
 		end
 		if b.Job ~= "Flee" then
 			finishJob(b)
 		end
+	end
+	if carrying and not b.WasCarrying then
+		b.CarriedTrophy = b.Target ~= nil and b.Target:GetAttribute("TrophyOwner") ~= nil
 	end
 	b.WasCarrying = carrying
 
@@ -880,6 +925,10 @@ local function think(b, now: number)
 		setStep(b, "Idle")
 	end
 	stepRoute(b, now)
+	-- For the admin debug view (AdminClient): where it is headed and what that is.
+	local thief = b.Job == "Defend" and b.JobData and b.JobData.Thief
+	bot:SetAttribute("DebugTargetAt", b.LandSpot or b.Goal)
+	bot:SetAttribute("DebugTarget", if b.Target then b.Target.Name elseif thief then thief.DisplayName elseif b.Goal then b.Job else nil)
 end
 
 -- Roster --------------------------------------------------------------------------------

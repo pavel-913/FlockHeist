@@ -9,6 +9,9 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-12-03 | Bots.Personalities.Coward.HomeRadius | 130 | 230 | Soak test: nests sit at the park edge, 0 to 2 foods within 130 studs (Nest6 none); Cowards banked 0 to 1 in 3.5 min. At 230 every nest has 6+ foods; Cowards banked 4 and 2 in 5 min |
+| 2026-12-03 | Bots.Enabled | false | true | 5-minute soak (6 bots, no player flying): 0 stuck events, every bot banked; full solo match ran without errors |
+| 2026-12-03 | Bots.ArriveSlowRadius, ArriveStopRadius, ArriveSpeed, DescendSpeed, DescendCatchUp, ArriveEase | (new) | 25, 6, 10, 8, 0.8, 4 | Pavel's arrival spec (25 and 6). Speeds are first guesses; soak showed no overshoot or circling |
 | 2026-12-02 | Hud.PopSparkle, PopSparkles, PopTrailEvery, PopSparkleSeconds | 6, 8, 0.03, 0.45 | 11, 12, 0.02, 0.6 | Reward pop sparkles were 4 to 8 px and shrank to nothing, invisible in the PC playtest captures; seen on the phone bank after the change |
 | 2026-12-02 | Cargo.GrabSecondsPerWeight, GrabMaxSeconds, GrabInstantBelow | food instant | 0.08 s per Weight, at most 1.0, under 0.15 instant | Pavel: heavier food takes longer to grab. Tested: fry instant, soda 0.16, hot dog 0.24 (ring filled in 0.24 s), pizza 0.48, cake 1.0 |
 | 2026-12-02 | Flight.SplatSeconds, SplatHopSpeed, SplatFeathers, SplatStarRate, SplatStarHeight | (new) | 1.0, 14, 10, 10, 1.5 | Pavel: a crash landing lies flat for 1 s. Tested: flat 0.4 s after touchdown, stood up 1.0 s after it |

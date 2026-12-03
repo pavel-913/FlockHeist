@@ -7,6 +7,12 @@ updated: 2026-12-02
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-03: Bots hover in to land, and place among players only for rewards
+
+**Decision:** Arriving at food, a trophy, a perch or its nest, a bot slows to a 10 studs/s hover within 25 studs and sinks straight down within 6, something a player's flight cannot do. A carrying bot in its bank zone never takes off before the bank completes. Players' place XP and Feathers use their rank among players only; bots still take podium places. Bots are on (`Config.Bots.Enabled = true`).
+**Why:** Bots flying the player's glide overshot food and circled; they never banked. The hover is landing assistance, not a speed, Lift or grab bonus. Ranking rewards among players means bots never cost a player XP.
+**Trade-off:** A sharp-eyed player can see bots hover. A player who finishes behind six bots still gets 1st-place rewards.
+
 ## 2026-12-03: Bots are birds that answer like Players
 
 **Decision:** A bot is a Luau table that answers what the services ask a Player (Birds.luau), so every rule (grab, Lift, carry, bank, Lock, heat, humans, hawk) runs the same code on bots; services loop `Birds.all()` where a rule is physical or about scoring. Bots ship **off** (`Config.Bots.Enabled = false`) until they can land and bank.

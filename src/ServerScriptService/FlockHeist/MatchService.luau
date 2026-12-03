@@ -239,9 +239,13 @@ local function endMatch()
 	local results = {}
 	local ranked = ranking()
 	local awards = assignAwards(ranked)
-	for rank, player in ranked do
+	local playerRank = 0 -- XP and Feathers by place among players only; bots still take podium places
+	for _, player in ranked do
 		local score = scoreOf(player)
-		local reward = api.Reward(player, rank, score)
+		if not Birds.isBot(player) then
+			playerRank += 1
+		end
+		local reward = api.Reward(player, playerRank, score)
 		table.insert(results, {
 			UserId = player.UserId,
 			Name = player.DisplayName,

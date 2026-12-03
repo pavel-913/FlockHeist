@@ -255,6 +255,103 @@ do
 			end
 		end)
 	end
+
+	-- Bot debug view: over each bot its personality, job, step and target (BotService's Debug* attributes on its
+	-- Folder), and a line to where it is headed. Local instances only, so only this admin sees them.
+	header(page, "Bot debug view (your screen only)")
+	local debugOn = false
+	local views = {} -- [bot Folder] = { Gui, Label, From, To, Beam }
+	local function clearViews()
+		for folder, view in views do
+			view.Gui:Destroy()
+			view.From:Destroy()
+			view.To:Destroy()
+			views[folder] = nil
+		end
+	end
+	local botsFolder = sharedFolder:WaitForChild("Bots")
+	local function refreshViews()
+		for folder, view in views do
+			if not folder.Parent then
+				view.Gui:Destroy()
+				view.From:Destroy()
+				view.To:Destroy()
+				views[folder] = nil
+			end
+		end
+		for _, folder in botsFolder:GetChildren() do
+			local ref = folder:FindFirstChild("Character")
+			local root = ref and ref.Value and ref.Value:FindFirstChild("HumanoidRootPart")
+			if not root then
+				continue
+			end
+			local view = views[folder]
+			if not view or view.From.Parent ~= root then
+				if view then
+					view.Gui:Destroy()
+					view.From:Destroy()
+					view.To:Destroy()
+				end
+				local gui = Instance.new("BillboardGui")
+				gui.Name = "BotDebug"
+				gui.Size = UDim2.fromOffset(220, 54)
+				gui.StudsOffset = Vector3.new(0, 4, 0)
+				gui.AlwaysOnTop = true
+				gui.Adornee = root
+				gui.Parent = player.PlayerGui
+				local label = Instance.new("TextLabel")
+				label.Size = UDim2.fromScale(1, 1)
+				label.BackgroundTransparency = 0.4
+				label.BackgroundColor3 = Color3.new(0, 0, 0)
+				label.TextColor3 = Color3.new(1, 1, 1)
+				label.Font = UIStyle.Font
+				label.TextScaled = true
+				label.Parent = gui
+				local from = Instance.new("Attachment")
+				from.Parent = root
+				local to = Instance.new("Attachment")
+				to.Parent = Workspace.Terrain
+				local beam = Instance.new("Beam")
+				beam.Attachment0, beam.Attachment1 = from, to
+				beam.FaceCamera = true
+				beam.Width0, beam.Width1 = 0.3, 0.3
+				beam.Color = ColorSequence.new(Color3.fromRGB(255, 221, 0))
+				beam.Parent = from
+				view = { Gui = gui, Label = label, From = from, To = to, Beam = beam }
+				views[folder] = view
+			end
+			local at = folder:GetAttribute("DebugTargetAt")
+			view.Beam.Enabled = at ~= nil
+			if at then
+				view.To.WorldPosition = at
+			end
+			view.Label.Text = string.format(
+				"%s %s  %s · %s\n-> %s\nbanks %d  raids %d  pecks %d  stuck %d",
+				folder:GetAttribute("DisplayName") or folder.Name, folder:GetAttribute("Personality") or "?", folder:GetAttribute("Job") or "-",
+				folder:GetAttribute("Step") or "-", folder:GetAttribute("DebugTarget") or "-",
+				folder:GetAttribute("DebugBanks") or 0, folder:GetAttribute("DebugRaids") or 0,
+				folder:GetAttribute("DebugPecks") or 0, folder:GetAttribute("DebugStuck") or 0
+			)
+		end
+	end
+	local debugButtons = grid(page, 2)
+	for _, on in { true, false } do
+		button(debugButtons, if on then "Show" else "Hide", function()
+			debugOn = on
+			if not on then
+				clearViews()
+			end
+			status.Text = if on then "Bot debug view on" else "Bot debug view off"
+		end)
+	end
+	task.spawn(function()
+		while true do
+			task.wait(Admin.BotDebugRefreshSeconds)
+			if debugOn then
+				refreshViews()
+			end
+		end
+	end)
 end
 
 -- Players
