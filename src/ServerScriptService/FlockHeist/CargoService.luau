@@ -9,7 +9,6 @@
 -- the cargo stable no matter how many birds hold it or how laggy they are.
 
 local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -19,10 +18,12 @@ local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
 local CargoQuirks = require(script.Parent:WaitForChild("CargoQuirks"))
 local HeatService = require(script.Parent:WaitForChild("HeatService"))
+local Birds = require(script.Parent:WaitForChild("Birds"))
 
 local CargoService = {}
 
 local cargos = {} -- every cargo record
+local byPart: { [BasePart]: any } = {} -- cargo record by its part, for bots (grab, holdBegin, holdEnd)
 local carrying = {} -- [Player] = cargo record they hold
 local Nests = nil -- NestService (raid experiment): where loot banks and who may raid
 local groundY = 0
@@ -40,7 +41,6 @@ end
 local canTakeTrophy = function(_raider: Player, _owner: Player): (boolean, string?)
 	return true, nil
 end
-local onTrophyTaken = function(_owner: Player, _part: BasePart, _thief: Player, _itemName: string) end
 local onLooseTaken = function(_point) end -- LootSpawner: a loose item left its spawn point
 
 -- x1 for normal loot; Golden and Rainbow multiply the payout and the trophy income.
@@ -291,6 +291,7 @@ local function removeCargo(cargo)
 	end
 	cargo.Thief = nil -- so a seagull that still holds it cannot send it home again
 	cargo.State = "Removed" -- dropped from the list on the next step
+	byPart[cargo.Part] = nil
 	cargo.Part:Destroy()
 end
 
@@ -308,6 +309,7 @@ local function resetHome(cargo)
 		removeCarrier(cargo, player)
 	end
 	cargo.Thief = nil
+	cargo.LeftSpot = false -- back on its spot: the next take heats again
 	if not trophy then
 		CargoQuirks.reset(cargo) -- a trophy keeps its slices and quality wherever it goes
 	end
@@ -465,12 +467,7 @@ local function tryGrab(cargo, player: Player)
 			notify(player, string.format("Nest %s: %ds", reason, math.ceil(left)))
 			return
 		end
-		if resting and player ~= trophy.Owner then
-			Nests.onRaidStarted(trophy.Nest, player)
-			onTrophyTaken(trophy.Owner, cargo.Part, player, cargo.Def.Name) -- the owner's "stolen" banner and tracking
-			-- Spec 4.4 and 4.7: the thief's toast (FlightClient points home while you carry).
-			notify(player, if Nests.hasRevenge(player, trophy.Owner) then "Revenge! Fly it home" else "Got it! Fly it home")
-		end
+		-- The owner's raid banner and the thief's toast wait for the real lift (stepCargo), so grab spam sends nothing.
 		if resting then
 			cargo.AwayFromNest = false -- lifted off its nest; it only counts as returned once it has left
 		end
@@ -484,11 +481,9 @@ local function tryGrab(cargo, player: Player)
 	updateLabel(cargo)
 	Sfx.play("Grab", cargo.Part)
 
-	-- Heat: taking a snack from a hand, or guarded food from its spot (not picking it up again after a drop).
+	-- Heat: taking a snack from a hand. Guarded food heats its carriers when it leaves its spot (stepCargo).
 	if cargo.InHand then
 		HeatService.add(player, Config.Heat.Gain.Snacker)
-	elseif cargo.Guard and not cargo.Thief and (cargo.Part.Position - cargo.Home.Position).Magnitude <= 1 then
-		HeatService.add(player, Config.Heat.Gain.Guarded)
 	end
 
 	local lift = totalLift(cargo)
@@ -518,6 +513,25 @@ local function tryGrab(cargo, player: Player)
 			-- A hint (white); the HUD shows it the first Config.Hud.HeavyHintTimes times, then the tag says it.
 			string.format("Too heavy: need %d Lift", cargo.Def.Weight - lift)
 		)
+	end
+end
+
+-- A bird holding a grab already counts as a thief to the guard: he is startled when the hold starts.
+local function holdBegan(cargo, player: Player)
+	if cargo.State ~= "Active" or carrying[player] or table.find(cargo.Holders, player) then
+		return
+	end
+	table.insert(cargo.Holders, player)
+	if cargo.InHand and cargo.Guard then
+		cargo.ShockedBy = player -- a snacker reacts now, not again when the snack is taken
+		onRobbed(cargo.Guard, player)
+	end
+end
+
+local function holdEnded(cargo, player: Player)
+	local index = table.find(cargo.Holders, player)
+	if index then
+		table.remove(cargo.Holders, index)
 	end
 end
 
@@ -595,6 +609,7 @@ function createCargo(entry, folder: Instance)
 		Source = entry.Source, -- the map entry this food spot respawns from
 		Loose = entry.Loose, -- LootSpawner's point: removed once banked or abandoned, never respawned
 		Taken = false, -- loose loot: lifted off its point (LootSpawner has replaced it)
+		LeftSpot = false, -- guarded food: lifted off its spot since it was last there (its heat is paid)
 		Reach = reach,
 		RopePoint = ropePoint,
 		Prompt = prompt,
@@ -610,23 +625,13 @@ function createCargo(entry, folder: Instance)
 	prompt.Triggered:Connect(function(player)
 		tryGrab(cargo, player)
 	end)
-	-- A bird holding a grab already counts as a thief to the guard: he is startled when the hold starts.
 	prompt.PromptButtonHoldBegan:Connect(function(player)
-		if cargo.State ~= "Active" or carrying[player] or table.find(cargo.Holders, player) then
-			return
-		end
-		table.insert(cargo.Holders, player)
-		if cargo.InHand and cargo.Guard then
-			cargo.ShockedBy = player -- a snacker reacts now, not again when the snack is taken
-			onRobbed(cargo.Guard, player)
-		end
+		holdBegan(cargo, player)
 	end)
 	prompt.PromptButtonHoldEnded:Connect(function(player)
-		local index = table.find(cargo.Holders, player)
-		if index then
-			table.remove(cargo.Holders, index)
-		end
+		holdEnded(cargo, player)
 	end)
+	byPart[part] = cargo
 
 	setRoll(cargo, if entry.Trophy then entry.Roll elseif entry.Rarity then nil else rollRarity())
 	CargoQuirks.reset(cargo)
@@ -747,6 +752,28 @@ local function stepCargo(cargo, dt: number, now: number)
 			cargo.Taken = true
 			onLooseTaken(cargo.Loose)
 		end
+		-- Heat: guarded food (not a snack) heats every bird holding it once, as it leaves its spot; failed grabs add none.
+		if cargo.Guard and not cargo.Holder and not cargo.LeftSpot then
+			cargo.LeftSpot = true
+			for _, player in cargo.Carriers do
+				HeatService.add(player, Config.Heat.Gain.Guarded)
+			end
+		end
+		-- A trophy really leaving its nest slot: one raid alert to the owner (naming the first thief) and each thief's toast.
+		local trophy = cargo.Trophy
+		if trophy and (part.Position - cargo.Home.Position).Magnitude <= Config.Cargo.AtHomeStuds then
+			local alerted = false
+			for _, player in cargo.Carriers do
+				if player ~= trophy.Owner then
+					if not alerted then
+						alerted = true
+						Nests.onRaidStarted(trophy.Nest, player, part, cargo.Def.Name)
+					end
+					-- Spec 4.4 and 4.7: the thief's toast (FlightClient points home while you carry).
+					notify(player, if Nests.hasRevenge(player, trophy.Owner) then "Revenge! Fly it home" else "Got it! Fly it home")
+				end
+			end
+		end
 	end
 
 	local sum = Vector3.zero
@@ -843,6 +870,31 @@ function CargoService.snatch(victim: Player, pecker: Player, dizzySeconds: numbe
 		tryGrab(cargo, pecker)
 	end
 	return cargo.Def.Name, carrying[pecker] == cargo
+end
+
+-- Bots (BotService) use the same paths as a player's grab prompt: start or stop holding the grab on this
+-- loot part, and the grab itself. BotService waits the hold time (Config.grabSeconds) and stays within the
+-- prompt's reach (Config.Cargo.GrabDistance + the loot's size), as the prompt makes a player do.
+function CargoService.holdBegin(player: Player, part: BasePart)
+	local cargo = byPart[part]
+	if cargo then
+		holdBegan(cargo, player)
+	end
+end
+
+function CargoService.holdEnd(player: Player, part: BasePart)
+	local cargo = byPart[part]
+	if cargo then
+		holdEnded(cargo, player)
+	end
+end
+
+function CargoService.grab(player: Player, part: BasePart)
+	local cargo = byPart[part]
+	if cargo then
+		holdEnded(cargo, player)
+		tryGrab(cargo, player)
+	end
 end
 
 function CargoService.isCarrying(player: Player): boolean
@@ -1045,7 +1097,6 @@ function CargoService.init(options)
 	payoutMultiplier = options.PayoutMultiplier or payoutMultiplier
 	gripHolds = options.GripHolds or gripHolds
 	canTakeTrophy = options.CanTakeTrophy or canTakeTrophy
-	onTrophyTaken = options.OnTrophyTaken or onTrophyTaken
 	onLooseTaken = options.OnLooseTaken or onLooseTaken
 	CargoQuirks.init({ Jolt = options.Jolt })
 
@@ -1053,7 +1104,7 @@ function CargoService.init(options)
 		spawnAt(entry)
 	end
 
-	Players.PlayerRemoving:Connect(function(player)
+	Birds.onRemoving(function(player)
 		CargoService.forceDrop(player)
 		carrying[player] = nil
 	end)

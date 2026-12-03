@@ -19,7 +19,7 @@
 -- Match state for clients lives as attributes on ReplicatedStorage.FlockHeist:
 --   MatchState ("Running" or "Intermission"), MatchEndsAt and NextMatchAt (server time), MatchLeader (UserId).
 
-local Players = game:GetService("Players")
+local Birds = require(script.Parent:WaitForChild("Birds"))
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -101,7 +101,7 @@ assert(median({}) == 0 and median({ 5 }) == 5 and median({ 1, 9, 3 }) == 3 and m
 -- Median of everyone's score except `exclude`; 0 with nobody else.
 local function medianScore(exclude: Player?): number
 	local scores = {}
-	for _, player in Players:GetPlayers() do
+	for _, player in Birds.all() do
 		if player ~= exclude then
 			table.insert(scores, scoreOf(player))
 		end
@@ -109,13 +109,17 @@ local function medianScore(exclude: Player?): number
 	return median(scores)
 end
 
--- Highest score first; equal scores by UserId, the same order MatchClient's leaderboard uses.
+-- Highest score first; equal scores: players before bots, then by UserId (the HUD's standings use this order).
 local function ranking(): { Player }
-	local list = Players:GetPlayers()
+	local list = Birds.all()
 	table.sort(list, function(a, b)
 		local sa, sb = scoreOf(a), scoreOf(b)
 		if sa ~= sb then
 			return sa > sb
+		end
+		local botA, botB = Birds.isBot(a), Birds.isBot(b)
+		if botA ~= botB then
+			return botB
 		end
 		return a.UserId < b.UserId
 	end)
@@ -134,7 +138,7 @@ local function updateLeader()
 	if best and not best.Parent then
 		best = nil
 	end
-	for _, player in Players:GetPlayers() do
+	for _, player in Birds.all() do
 		local score = scoreOf(player)
 		if score > bestScore then
 			best, bestScore = player, score
@@ -158,7 +162,7 @@ local function startMatch()
 	api.ResetWorld()
 	table.clear(actions)
 	table.clear(joinedThisMatch)
-	for _, player in Players:GetPlayers() do
+	for _, player in Birds.all() do
 		local score, crumbs = stat(player, "Score"), stat(player, "Crumbs")
 		if crumbs then
 			crumbs.Value = 0
@@ -248,6 +252,7 @@ local function endMatch()
 			FirstToday = reward.FirstToday,
 			Award = awards[player],
 			Saved = reward.Saved,
+			Bot = Birds.isBot(player) or nil, -- the results list marks bots
 		})
 	end
 	leader = nil
@@ -451,11 +456,8 @@ function MatchService.init(options)
 		api[key] = options[key] or api[key]
 	end
 
-	Players.PlayerAdded:Connect(onPlayerAdded)
-	for _, player in Players:GetPlayers() do
-		task.spawn(onPlayerAdded, player)
-	end
-	Players.PlayerRemoving:Connect(function(player)
+	Birds.onAdded(onPlayerAdded)
+	Birds.onRemoving(function(player)
 		actions[player] = nil
 	end)
 

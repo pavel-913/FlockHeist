@@ -7,6 +7,18 @@ updated: 2026-12-02
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-03: Bots are birds that answer like Players
+
+**Decision:** A bot is a Luau table that answers what the services ask a Player (Birds.luau), so every rule (grab, Lift, carry, bank, Lock, heat, humans, hawk) runs the same code on bots; services loop `Birds.all()` where a rule is physical or about scoring. Bots ship **off** (`Config.Bots.Enabled = false`) until they can land and bank.
+**Why:** The spec forbids hidden bonuses; one code path keeps bots honest and avoids a second rule set.
+**Trade-off:** Any Player-only call reachable by a bot errors only at runtime; Main decides bot vs player at every client-facing call. Ties rank players before bots.
+
+## 2026-12-03: One message per theft, sent when the trophy lifts
+
+**Decision:** TrophyTaken is removed; RaidAlert carries thief, part, seconds and item, and fires only when a resting trophy actually lifts (not on a grab). The per-nest alert cooldown is gone; only the Guardian alarm keeps one (`Config.Raid.AlarmCooldown` 8 s). Guarded-food heat is added once per item at the same lift.
+**Why:** Pavel: one message per theft, tappable to track; failed grabs should cost nothing.
+**Trade-off:** Two birds lifting and dropping a trophy at its slot can send one banner per real lift.
+
 ## 2026-12-03: The compass replaces the minimap and the edge pointers
 
 **Decision:** The minimap, its Config keys (`Hud.Minimap*`, `Match.MinimapRange`) and FlightClient's nest, raid and track edge arrows are deleted. A top-centre compass carries their markers ([[UI Polish Spec v2]] section 4).

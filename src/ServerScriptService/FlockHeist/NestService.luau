@@ -11,15 +11,15 @@
 --             The LockState player attribute tells the HUD Ready, Active, Recharging, TooFar or Off.
 --   Revenge   whoever raids your nest is marked for you (Config.Revenge): stealing back from them
 --             pays a bonus and ignores their post-raid shield.
---   Alert     the owner's Lock turns red and a pointer shows their nest when someone lifts a trophy off it
---             (the red "stolen" banner comes from CargoService's TrophyTaken).
+--   Alert     one RaidAlert per trophy lifted off the nest: the owner's banner (tappable to track it),
+--             red Lock and compass flash.
 --   Defend    the owner pecks raiders (CombatService) with a longer reach near their nest.
 --
 -- Trophies themselves are cargo records owned by CargoService; this module only keeps
 -- the nests, their slots and their timers.
 
 local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
+local Birds = require(script.Parent:WaitForChild("Birds"))
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -48,7 +48,7 @@ local api = {
 		return 0
 	end,
 	RemoveTrophies = function(_nest) end,
-	RaidAlert = function(_player: Player, _nestPosition: Vector3, _thief: Player?) end, -- thief: who lifted the trophy (nil for the Alarm)
+	RaidAlert = function(_player: Player, _nestPosition: Vector3, _thief: Player?, _part: BasePart?, _itemName: string?) end, -- thief, part, item: the lifted trophy (all nil for the Alarm)
 	MoveTrophies = function(_from, _to) end,
 	RevengeMark = function(_victim: Player, _raider: Player, _seconds: number) end,
 	OnRaided = function(_victim: Player, _thieves: { Player }, _value: number): number
@@ -188,8 +188,8 @@ local function createNest(spot, index: number, folder: Instance)
 		RaidShieldUntil = 0, -- post-raid shield; a revenge steal ignores it
 		LockedUntil = 0, -- the owner's Lock button; moves with the owner
 		Slots = {}, -- [slot index] = true while a trophy sits there
-		LastAlert = -math.huge,
 		Landed = {}, -- [Player] = true while that other bird stands on this nest (Guardian "Alarm")
+		LastAlarm = -math.huge, -- the last Guardian "Alarm" (Config.Raid.AlarmCooldown)
 		IncomeCarry = 0, -- fractional Crumbs not yet paid
 	}
 	table.insert(nests, nest)
@@ -213,7 +213,9 @@ end
 local function assign(player: Player)
 	local free = freeNests()
 	if #free == 0 then
-		api.Notify(player, "No free nest yet")
+		if #Birds.bots() == 0 then -- otherwise BotService gives this player a bot's spot in a moment
+			api.Notify(player, "No free nest yet")
+		end
 		return
 	end
 	local nest = free[math.random(#free)]
@@ -271,6 +273,7 @@ end
 -- Public API ---------------------------------------------------------------
 
 NestService.release = release
+NestService.assign = assign -- BotService: a player who found no free spot gets the one a bot just left
 
 function NestService.nestOf(player: Player)
 	return byPlayer[player]
@@ -287,7 +290,7 @@ function NestService.resetForMatch()
 	end
 	table.clear(lockReadyAt)
 	table.clear(revenge)
-	for _, player in Players:GetPlayers() do
+	for _, player in Birds.all() do
 		player:SetAttribute("LockedUntil", nil)
 		player:SetAttribute("LockReadyAt", nil)
 	end
@@ -429,15 +432,13 @@ function NestService.lock(player: Player)
 	updateLockState(player, now)
 end
 
--- Someone lifted a trophy off this nest: tell the owner, at most once per AlertCooldown.
-function NestService.onRaidStarted(nest, thief: Player)
+-- Someone lifted this trophy off this nest: tell the owner once per theft (no cooldown: each one is trackable).
+function NestService.onRaidStarted(nest, thief: Player, part: BasePart, itemName: string)
 	local owner = nest.Owner
-	local now = os.clock()
-	if not owner or owner == thief or now - nest.LastAlert < Config.Raid.AlertCooldown then
+	if not owner or owner == thief then
 		return
 	end
-	nest.LastAlert = now
-	api.RaidAlert(owner, nest.Top, thief) -- the red "stolen" banner comes from the TrophyTaken remote (CargoService)
+	api.RaidAlert(owner, nest.Top, thief, part, itemName)
 end
 
 -- A trophy from this nest was banked in someone else's nest: shield it for a while.
@@ -488,10 +489,7 @@ function NestService.init(options)
 		createNest(spot, index, folder)
 	end
 
-	Players.PlayerAdded:Connect(assign)
-	for _, player in Players:GetPlayers() do
-		assign(player)
-	end
+	Birds.onAdded(assign)
 
 	-- Guardian "Alarm": the moment another bird stands on a nest whose owner has the node, the owner's raid
 	-- alert fires (red Lock, compass flash), without waiting for a trophy to be lifted.
@@ -506,14 +504,16 @@ function NestService.init(options)
 			local owner = nest.Owner
 			local landed = {}
 			if owner and Config.skill(owner, "Guardian5") then
-				for _, player in Players:GetPlayers() do
+				for _, player in Birds.all() do
 					local character = player ~= owner and player.Character
 					local root = character and character:FindFirstChild("HumanoidRootPart")
 					local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 					-- Standing, not flying past: the client holds Physics while it flies.
 					if root and humanoid and humanoid:GetState() ~= Enum.HumanoidStateType.Physics and (root.Position - nest.Top).Magnitude <= Config.Raid.NestRadius then
 						landed[player] = true
-						if not nest.Landed[player] then
+						local now = os.clock()
+						if not nest.Landed[player] and now - nest.LastAlarm >= Config.Raid.AlarmCooldown then
+							nest.LastAlarm = now -- a bird hopping on the edge must not re-trigger it
 							api.RaidAlert(owner, nest.Top)
 						end
 					end
@@ -532,7 +532,7 @@ function NestService.init(options)
 		end
 		sinceLockState = 0
 		local now = os.clock()
-		for _, player in Players:GetPlayers() do
+		for _, player in Birds.all() do
 			updateLockState(player, now)
 		end
 	end)

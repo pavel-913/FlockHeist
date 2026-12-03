@@ -27,6 +27,7 @@ local Workspace = game:GetService("Workspace")
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
+local Birds = require(script.Parent:WaitForChild("Birds"))
 
 local Growth = Config.Growth
 
@@ -142,7 +143,7 @@ local function stepHovering()
 				end)
 			end
 		elseif now >= pigeon.ReadyAt then
-			for _, player in Players:GetPlayers() do
+			for _, player in Birds.all() do
 				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 				if root and (root.Position - part.Position).Magnitude <= Growth.ScatterGrabRadius and api.AddPigeons(player, 1) > 0 then
 					table.remove(hovering, index)
@@ -177,7 +178,7 @@ local function step()
 		end
 	end
 
-	for _, player in Players:GetPlayers() do
+	for _, player in Birds.all() do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if root then
@@ -284,7 +285,7 @@ function WildPigeons.onMatchStart()
 		pigeon.Part:Destroy()
 	end
 	table.clear(hovering)
-	for _, player in Players:GetPlayers() do
+	for _, player in Birds.all() do
 		player:SetAttribute("EspressoUntil", nil)
 	end
 end
@@ -327,7 +328,7 @@ function WildPigeons.init(options)
 	end
 	WildPigeons.onMatchStart() -- sets the world to the mode before the first match starts it again
 
-	Players.PlayerRemoving:Connect(function(player)
+	Birds.onRemoving(function(player)
 		cooldowns[player] = nil
 	end)
 	local elapsed = 0

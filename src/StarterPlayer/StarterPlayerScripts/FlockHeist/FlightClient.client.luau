@@ -1,5 +1,5 @@
 --!nonstrict
--- Flock Heist: flight controller, the action buttons, stamina ring, pointers and grab/drop.
+-- Flock Heist: flight controller, the action buttons, stamina ring and grab/drop.
 -- (Score, Upgrades, Lock, toasts and the feed are HudClient's.) Buttons from UIStyle.
 --
 -- Two schemes, Config.Flight.Scheme (Studio: Config.FlyLook.SwapKey swaps them mid-session):
@@ -142,7 +142,7 @@ local function jitter(): CFrame
 	return CFrame.Angles(0, math.sin(t * 1.7) * amount * 0.5, math.sin(t) * amount)
 end
 
--- HUD: pointers, action buttons, stamina ring, grab and drop ---------------
+-- HUD: action buttons, stamina ring, grab and drop -------------------------
 -- The information layer (score, Upgrades, Lock, toasts, feed, timer) is HudClient's.
 
 local C = UIStyle.Colors
@@ -157,37 +157,13 @@ pcall(function()
 	end)
 end)
 
--- The HUD root and its one UIScale belong to HudClient; the buttons and pointers live in it too.
+-- The HUD root and its one UIScale belong to HudClient; the buttons live in it too.
 local gui = player:WaitForChild("PlayerGui"):WaitForChild("FlockHeistHud")
 
--- Pointers: an icon with a small arrow turning toward the target, at the screen edge.
---   FoodArrow    the nearest food you can lift, in the guide's first step
---   NoseArrow    Explorer "Treasure nose"
--- One pointer at a time, in that order. The food pointer sits over the food when it is on screen. Your nest,
--- a raid on it and a tracked trophy are on the compass (MatchClient), which replaced their edge pointers.
-local function makeArrow(name: string, icon: string, color: Color3, onScreen: boolean)
-	local holder = Instance.new("Frame")
-	holder.Name = name
-	holder.BackgroundTransparency = 1
-	holder.Size = UDim2.fromOffset(H.Pointer, H.Pointer)
-	holder.AnchorPoint = Vector2.new(0.5, 0.5)
-	holder.Interactable = false
-	holder.Visible = false
-	holder.Parent = gui
-	UIStyle.iconView({ Icon = icon, Color = color, Size = UDim2.fromScale(1, 1), Parent = holder }) -- a Config.Icons name or an image
-	-- The arrow turns around the icon's centre: a holder the icon's size, rotated, with the arrow at its right edge.
-	local turn = Instance.new("Frame")
-	turn.Name = "Turn"
-	turn.BackgroundTransparency = 1
-	turn.Size = UDim2.fromScale(1, 1)
-	turn.Interactable = false
-	turn.Parent = holder
-	UIStyle.hudText({ Name = "Arrow", Text = "\u{25B6}", TextSize = H.SmallText, Color = color, Size = UDim2.fromOffset(14, 14), Position = UDim2.new(1, 6, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Parent = turn })
-	return { Label = holder, Arrow = turn, Target = nil :: Vector3?, Until = 0, OnScreen = onScreen }
-end
-local foodArrow = makeArrow("FoodArrow", "Pin", C.Yellow, true) -- yellow: a hint, never red
-local noseArrow = makeArrow("NoseArrow", UIStyle.Icons.Star, C.Yellow, false) -- Explorer "Treasure nose"
-local POINTERS = { foodArrow, noseArrow } -- priority order
+-- No edge pointers: the compass (MatchClient) shows everything. FlightClient publishes two targets for it as
+-- local attributes on the LocalPlayer, nil when there is none:
+--   HintTarget   (Vector3) the nearest food you can lift, in the guide's first step
+--   NoseTarget   (Vector3) Explorer "Treasure nose": the nearest Shiny-or-better item nobody holds
 
 -- Stamina ring beside the bird (Config.Hud.StaminaRing, offset to its side): 12 dots, hidden when full, red under 25%.
 local RING_DOTS = 12
@@ -817,9 +793,8 @@ end)
 -- Why this trophy can't be raided right now, if it can't (only a label: the server checks every grab).
 local function blockedReason(prompt: ProximityPrompt): string?
 	local ownerId = prompt.Parent and prompt.Parent:GetAttribute("TrophyOwner")
-	local owner = ownerId and ownerId ~= player.UserId and Players:GetPlayerByUserId(ownerId)
-	if not owner then
-		return nil
+	if not ownerId or ownerId == player.UserId then
+		return nil -- food, or your own trophy (the owner may be a bot: no Player lookup)
 	end
 	local left = math.ceil((player:GetAttribute(Config.raidCooldownAttribute(ownerId)) or 0) - Workspace:GetServerTimeNow())
 	if left > 0 and (revengeUntil[ownerId] or 0) < os.clock() then
@@ -1359,11 +1334,14 @@ remotes:WaitForChild("Swatted").OnClientEvent:Connect(function(fromPosition: Vec
 	root.AssemblyAngularVelocity = Vector3.new(0, K.SpinSpeed, 0)
 end)
 
--- Recovery window: one of your trophies left your nest. HudClient shows the red "stolen" banner; tapping it
--- sets a local TrackUntil attribute on the part (spec 4.5). From then on the part is highlighted; MatchClient
--- puts it on the compass.
+-- Recovery window: one of your trophies left your nest (RaidAlert with a part). HudClient's raid banner, when
+-- tapped, sets a local TrackUntil attribute on the part (spec 4.5). From then on the part is highlighted;
+-- MatchClient puts it on the compass.
 local stolen: { [BasePart]: boolean } = {}
-remotes:WaitForChild("TrophyTaken").OnClientEvent:Connect(function(part: BasePart, seconds: number)
+remotes:WaitForChild("RaidAlert").OnClientEvent:Connect(function(_nestPosition: Vector3, _thief: Player?, part: BasePart?, seconds: number?)
+	if not part or not seconds then
+		return -- the Guardian alarm: nothing to track
+	end
 	stolen[part] = true
 	task.delay(seconds, function()
 		stolen[part] = nil
@@ -1417,16 +1395,11 @@ end
 
 -- The guide's first step: the nearest food this bird can lift on its own.
 local function updateFoodPointer()
-	foodArrow.Target = nil
 	local root = bird.Root
 	local world = Workspace:FindFirstChild("FlockHeist")
 	local loot = world and world:FindFirstChild("Loot")
 	if player:GetAttribute("GuideStep") ~= 1 or not root or not loot or player:GetAttribute("Carrying") then
-		return
-	end
-	-- Tags first: the hint marker never sits on top of a world tag (FlightClient's or LabelClient's).
-	local worldTag = player.PlayerGui:FindFirstChild("WorldTag")
-	if tag.Enabled or (worldTag and worldTag.Enabled) then
+		player:SetAttribute("HintTarget", nil)
 		return
 	end
 	local lift = player:GetAttribute("Lift") or Config.Lift.Base
@@ -1440,10 +1413,7 @@ local function updateFoodPointer()
 			end
 		end
 	end
-	if best then
-		foodArrow.Target = best.Position
-		foodArrow.Until = math.huge
-	end
+	player:SetAttribute("HintTarget", best and best.Position) -- local: only this client's compass reads it
 end
 
 -- Explorer nodes, every Progress.ExplorerTickSeconds: "Keen eye" draws rolled loot's sparkles bigger on this
@@ -1455,11 +1425,11 @@ local function updateExplorer()
 		return
 	end
 	lastExplorer = now
-	noseArrow.Target = nil
 	local root = bird.Root
 	local world = Workspace:FindFirstChild("FlockHeist")
 	local loot = world and world:FindFirstChild("Loot")
 	if not root or not loot then
+		player:SetAttribute("NoseTarget", nil)
 		return
 	end
 	local size = Config.Rarity.SparkleSize * (Config.skill(player, "Explorer3") or 1)
@@ -1478,10 +1448,7 @@ local function updateExplorer()
 			end
 		end
 	end
-	if best then
-		noseArrow.Target = best.Position
-		noseArrow.Until = math.huge
-	end
+	player:SetAttribute("NoseTarget", best and best.Position) -- local: only this client's compass reads it
 end
 
 -- Revenge mark: a red target icon over the bird who raided you (no text). Made on your own client, so only
@@ -1508,49 +1475,6 @@ remotes:WaitForChild("RevengeMark").OnClientEvent:Connect(function(raider: Playe
 		marker:Destroy()
 	end)
 end)
-
--- Places a pointer at the screen edge, toward its target. Targets on screen hide the pointer, except the
--- guide's food pointer, which then sits over the food.
-local function updateArrow(arrow)
-	local holder = arrow.Label
-	local camera = Workspace.CurrentCamera
-	local target = arrow.Target
-	if not target or os.clock() > arrow.Until or not camera then
-		holder.Visible = false
-		return
-	end
-	local point = camera:WorldToViewportPoint(target)
-	local viewport = camera.ViewportSize
-	local onScreen = point.Z > 0 and point.X >= 0 and point.X <= viewport.X and point.Y >= 0 and point.Y <= viewport.Y
-	if onScreen and not arrow.OnScreen then
-		holder.Visible = false
-		return
-	end
-	-- Into HUD layout points: the HUD sits below the top bar inset and is drawn at its UIScale.
-	local scale = UIStyle.hudScale()
-	local inset = GuiService:GetGuiInset()
-	local size = gui.AbsoluteSize / scale
-	local centre = size / 2
-	local at = (Vector2.new(point.X, point.Y) - inset) / scale
-	if point.Z < 0 then
-		at = centre - (at - centre) -- behind the camera: flip so the pointer points the right way
-	end
-	local direction = at - centre
-	if direction.Magnitude < 1 then
-		direction = Vector2.new(0, 1)
-	end
-	if onScreen then
-		at -= Vector2.new(0, H.Pointer) -- over the food
-	else
-		local edge = H.PointerEdge
-		local reach = math.min((centre.X - edge) / math.max(math.abs(direction.X), 1e-3), (centre.Y - edge) / math.max(math.abs(direction.Y), 1e-3))
-		at = centre + direction * reach
-	end
-	holder.Position = UDim2.fromOffset(at.X, at.Y)
-	arrow.Arrow.Visible = not onScreen
-	arrow.Arrow.Rotation = math.deg(math.atan2(direction.Y, direction.X))
-	holder.Visible = true
-end
 
 -- Fizzing soda: a sideways shove while flying.
 remotes:WaitForChild("Jolt").OnClientEvent:Connect(function(push: Vector3)
@@ -1718,14 +1642,4 @@ RunService.RenderStepped:Connect(function(dt)
 	updateLandRing()
 	updateFoodPointer()
 	updateExplorer()
-	local shown = false
-	for _, arrow in POINTERS do
-		if shown then
-			arrow.Label.Visible = false -- one pointer at a time, highest priority first
-		else
-			updateArrow(arrow)
-			shown = arrow.Label.Visible
-		end
-	end
-	gui:SetAttribute("PointerShown", shown) -- HudClient hides the feed while a pointer shows
 end)

@@ -5,7 +5,8 @@
 --                 a level-up, an award), and a Continue button that opens the menu (MenuClient).
 --   Top centre    the compass (UI Polish Spec v2; it replaced the minimap), on HudClient's top bar strip: a line with
 --                 ticks and N, E, S, W turning with the camera; markers for your nest (with distance; red flash while
---                 raided), rares, the leader, the world event, a trophy you track (with distance) and a flock scatter.
+--                 raided), rares, the leader, the world event, a trophy you track (with distance), a flock scatter, and the two
+--                 markers FlightClient asks for: the first-match food hint and the Explorer Treasure nose.
 --
 -- Everything here only reads: match state comes from attributes on ReplicatedStorage.FlockHeist,
 -- scores from leaderstats.Score, and world things from CollectionService tags the server sets.
@@ -135,10 +136,10 @@ local function fitPanel(columns: number): number
 	return birdHeight
 end
 
--- A player's bird for the podium: a copy of their character, posed upright, facing the camera.
+-- A bird for the podium (a player's or a bot's, UIStyle.bird): a copy of its body, posed upright, facing the camera.
 local function birdView(userId: number, parent: Instance, size: Vector2): GuiObject
-	local player_ = Players:GetPlayerByUserId(userId)
-	local character = player_ and player_.Character
+	local bird = UIStyle.bird(userId)
+	local character = bird and bird.Character
 	if not character then
 		-- They left: the bird icon stands in.
 		return UIStyle.icon({ Image = I.Bird, Size = UDim2.fromOffset(size.X, size.Y), Parent = parent })
@@ -270,7 +271,7 @@ local function showResults(list)
 			rim.Color = C.Charcoal
 			rim.Thickness = 2
 			rim.Parent = plate
-			local name = UIStyle.label({ Name = "Name", Text = if you then "You" else entry.Name, TextSize = T.Body, Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 2), Parent = plate })
+			local name = UIStyle.label({ Name = "Name", Text = if you then "You" else UIStyle.birdName(entry.Name, entry.Bot), TextSize = T.Body, Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 2), Parent = plate })
 			name.TextTruncate = Enum.TextTruncate.AtEnd
 			local scoreRow = Instance.new("Frame")
 			scoreRow.BackgroundTransparency = 1
@@ -490,10 +491,10 @@ local function wrap(degrees: number): number
 	return (degrees + 180) % 360 - 180
 end
 
-local markers: { [Instance]: { Frame: Frame, Icon: ImageLabel, Distance: TextLabel, Side: number? } } = {}
+local markers: { [any]: { Frame: Frame, Icon: ImageLabel, Distance: TextLabel, Side: number? } } = {}
 
 -- A marker: its icon on a (normally clear) disc that turns red for the raid flash, and a distance under it.
-local function makeMarker(key: Instance, image: string?, z: number)
+local function makeMarker(key: any, image: string?, z: number)
 	local m = markers[key]
 	if m then
 		return m
@@ -563,7 +564,7 @@ local function updateCompass()
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local seen = {}
-	local function place(key: Instance, position: Vector3, image: string?, z: number, showDistance: boolean?)
+	local function place(key: any, position: Vector3, image: string?, z: number, showDistance: boolean?)
 		local m = makeMarker(key, image, z)
 		local from = if root then root.Position else camera.CFrame.Position
 		local offset = position - from
@@ -580,7 +581,8 @@ local function updateCompass()
 		m.Frame.Position = UDim2.new(0.5, x, 0, L.CompassLine)
 		m.Distance.Visible = showDistance == true
 		if showDistance then
-			m.Distance.Text = string.format("%dm", math.floor(Vector3.new(offset.X, 0, offset.Z).Magnitude + 0.5))
+			local metres = Vector3.new(offset.X, 0, offset.Z).Magnitude * L.MetresPerStud
+			m.Distance.Text = string.format("%d m", math.round(metres / L.MetresStep) * L.MetresStep)
 		end
 		seen[key] = true
 		return m
@@ -625,10 +627,21 @@ local function updateCompass()
 
 	-- The leader (not when it is you).
 	local leaderId = sharedFolder:GetAttribute("MatchLeader")
-	local leader = leaderId ~= player.UserId and leaderId and Players:GetPlayerByUserId(leaderId)
+	local leader = leaderId ~= player.UserId and UIStyle.bird(leaderId) -- a player or a bot
 	local leaderRoot = leader and leader.Character and leader.Character:FindFirstChild("HumanoidRootPart")
 	if leaderRoot then
-		place(leader, leaderRoot.Position, I.Crown, 4)
+		place(leader.Instance, leaderRoot.Position, I.Crown, 4)
+	end
+
+	-- FlightClient's local attributes on you: the nearest food in your first match (yellow pin) and the Explorer
+	-- Treasure nose item (star). They replaced FlightClient's edge arrows.
+	local hint = player:GetAttribute("HintTarget")
+	if typeof(hint) == "Vector3" then
+		place("HintTarget", hint, I.Pin, 6).Icon.ImageColor3 = C.Yellow
+	end
+	local nose = player:GetAttribute("NoseTarget")
+	if typeof(nose) == "Vector3" then
+		place("NoseTarget", nose, I.Star, 5)
 	end
 
 	for key, m in markers do

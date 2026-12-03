@@ -11,7 +11,7 @@
 -- It never targets a bird carrying nothing or in leaves (InLeaves), and waits CooldownSeconds between swoops.
 -- Like the humans, it never hurts a bird: it only takes the snack.
 
-local Players = game:GetService("Players")
+local Birds = require(script.Parent:WaitForChild("Birds"))
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -305,12 +305,9 @@ function SeagullService.init(options)
 			rolled[player] = nil -- a new carry gets a new roll
 		end)
 	end
-	Players.PlayerAdded:Connect(track)
-	for _, player in Players:GetPlayers() do
-		track(player)
-	end
+	Birds.onAdded(track)
 
-	Players.PlayerRemoving:Connect(function(player)
+	Birds.onRemoving(function(player)
 		joinedAt[player] = nil
 		rolled[player] = nil
 		if gull.Target == player and gull.State ~= "Flee" then

@@ -16,7 +16,7 @@
 --   Shield pecking ends the pecker's own join shield ("Shield dropped.").
 -- All numbers in Config.Combat. The client mirrors the cooldown from the PeckReadyAt attribute.
 
-local Players = game:GetService("Players")
+local Birds = require(script.Parent:WaitForChild("Birds"))
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -214,7 +214,7 @@ local function resolve(pecker: Player)
 	local beak = beakOf(root)
 	local reach = reachOf(pecker, root)
 	local any = false
-	for _, other in Players:GetPlayers() do
+	for _, other in Birds.all() do
 		local otherRoot = other ~= pecker and getRoot(other)
 		if otherRoot and (otherRoot.Position - beak).Magnitude <= reach and not joinShielded(other) then
 			any = true
@@ -332,7 +332,7 @@ end
 -- A new match: nobody is on a roll, and every bounty timer is gone.
 function CombatService.resetForMatch()
 	table.clear(bountyPaidAt)
-	for _, player in Players:GetPlayers() do
+	for _, player in Birds.all() do
 		breakStreak(player)
 	end
 end
@@ -348,11 +348,8 @@ function CombatService.init(options)
 			end)
 		end)
 	end
-	Players.PlayerAdded:Connect(track)
-	for _, player in Players:GetPlayers() do
-		track(player)
-	end
-	Players.PlayerRemoving:Connect(function(player)
+	Birds.onAdded(track)
+	Birds.onRemoving(function(player)
 		readyAt[player] = nil
 		bankTimes[player] = nil
 		onRoll[player] = nil

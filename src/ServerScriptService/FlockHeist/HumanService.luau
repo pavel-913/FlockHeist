@@ -23,7 +23,7 @@
 -- Heat (HeatService): the target's HeatLevel tunes the chase (startle, give-up time and distance). A guard
 -- who spots a Wanted bird whistles and every free human within Config.Heat.WhistleRadius joins the chase.
 
-local Players = game:GetService("Players")
+local Birds = require(script.Parent:WaitForChild("Birds"))
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
@@ -160,7 +160,7 @@ end
 local function targetsOf(human): { Player }
 	local targets = getGuardedCarriers(human.Id)
 	if human.Defends and sharedFolder:GetAttribute("GrowthMode") == "WildPigeons" then
-		for _, player in Players:GetPlayers() do
+		for _, player in Birds.all() do
 			local root = getRoot(player)
 			if root and not table.find(targets, player) and (root.Position - human.Defends).Magnitude <= Config.Human.DefendRadius then
 				table.insert(targets, player)
@@ -225,7 +225,7 @@ local function finishSwat(human, now: number)
 end
 
 local function birdNearby(human): boolean
-	for _, player in Players:GetPlayers() do
+	for _, player in Birds.all() do
 		local root = getRoot(player)
 		if root and (root.Position - human.Body.Position).Magnitude <= Config.Human.NoticeRadius then
 			return true

@@ -25,13 +25,15 @@ TIP_LEN = 0.1     # dark top-end band, measured along the stick
 
 # (bottom x, bottom y, height above rim, lean toward +X deg, lean toward +Y deg, yaw deg); front is -Y.
 # Height = top of the stick (highest vertex) minus rim height 1.2. Tallest 0.80 so overall height is exactly 2.0.
+ROW_Y = 0.15  # back/front row offset. 0.2 was tried: with the 5-6 deg lean the tops poke 0.031 past the 0.9 rim depth.
+# Heights spread evenly 0.40..0.80 in 0.05 steps; front row shortest.
 FRIES = {
     "fries_back": [   # back row + middle row (6 sticks)
-        (-0.25, 0.15, 0.62, -9, 6, 8), (0.00, 0.15, 0.80, 0, 5, -5), (0.25, 0.15, 0.58, 9, 6, 6),
-        (-0.25, 0.00, 0.50, -10, 0, -7), (0.03, 0.00, 0.72, 2, 0, 4), (0.25, 0.00, 0.68, 10, 0, -3),
+        (-0.25, ROW_Y, 0.65, -9, 6, 8), (0.00, ROW_Y, 0.80, 0, 5, -5), (0.25, ROW_Y, 0.60, 9, 6, 6),
+        (-0.25, 0.00, 0.55, -10, 0, -7), (0.03, 0.00, 0.75, 2, 0, 4), (0.25, 0.00, 0.70, 10, 0, -3),
     ],
     "fries_front": [  # front row (3 sticks)
-        (-0.25, -0.15, 0.45, -9, -6, 5), (0.00, -0.15, 0.40, 0, -5, -8), (0.25, -0.15, 0.52, 9, -6, 7),
+        (-0.25, -ROW_Y, 0.45, -9, -6, 5), (0.00, -ROW_Y, 0.40, 0, -5, -8), (0.25, -ROW_Y, 0.50, 9, -6, 7),
     ],
 }
 
@@ -150,6 +152,8 @@ print(f"CHECK bounds Roblox X={size.x:.3f} Y={size.z:.3f} Z={size.y:.3f} (spec 1
 print(f"CHECK min={tuple(round(c, 3) for c in lo)} max={tuple(round(c, 3) for c in hi)}")
 assert total <= 300 and len(parts) == 3
 assert sum(len(s) for s in FRIES.values()) == 9
+assert sorted(f[2] for s in FRIES.values() for f in s) == [round(0.40 + 0.05 * i, 2) for i in range(9)]
+assert max(-lo.x, hi.x) <= RIM_HW + 1e-4 and max(-lo.y, hi.y) <= RIM_HD + 1e-4  # fries inside the rim footprint
 assert size.x <= 1.25 + 1e-4 and size.y <= 0.9 + 1e-4 and abs(size.z - TOTAL_H) < 1e-4 and abs(lo.z) < 1e-6
 
 # --- save + export ---

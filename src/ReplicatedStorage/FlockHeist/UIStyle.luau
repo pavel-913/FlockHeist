@@ -11,6 +11,7 @@
 -- Sizes are phone points. UIStyle.attachScale grows a whole ScreenGui on bigger screens, so PC uses
 -- the same layout scaled up.
 
+local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local ConfigIcons = require(script.Parent:WaitForChild("Config")).Icons
@@ -930,7 +931,9 @@ UIStyle.Layout = {
 	CompassRaidMarker = 24, -- your house marker while it flashes on its red disc
 	CompassDistanceText = 12, -- under the nest and tracked-trophy markers
 	CompassDistanceGap = 2, -- between a marker and its distance
-	CompassDistanceWidth = 60, -- room for the distance text ("1234m") under a marker
+	CompassDistanceWidth = 60, -- room for the distance text ("1235 m") under a marker
+	MetresPerStud = 0.28, -- spec 4 "Distance": distances show in metres, converted from studs
+	MetresStep = 5, -- and rounded to the nearest 5
 	CompassBehindHold = 10, -- degrees: a marker this close to straight behind you stays on the end it was pinned to
 	CompassFlatMin = 0.1, -- below this flat length of the camera's look, the heading comes from its up vector
 	CompassLetterBox = 18, -- the box N, E, S and W sit in (CompassLetterText plus room for the outline)
@@ -939,6 +942,19 @@ UIStyle.Layout = {
 	HeatPip = 6,
 	HeatPipGap = 4,
 	HeatPulse = 0.15, -- Wanted: the pips grow by this share at the top of each beat (Config.Hud.RaidPulseSeconds)
+	HeatShowFrom = 20, -- spec 4 "Heat dots": no dot below this much heat, then one grey (Wary and Wanted come from Config.Heat.Levels)
+	-- Lock too far from your nest (spec 3): a small house on the dimmed button's bottom-right edge.
+	LockHouse = 16,
+	LockHouseAt = 0.85, -- its centre, as a share of the face (on the circle's edge at 45 degrees)
+	-- The event feed (spec 3): one dark pill per line.
+	FeedPill = 22, -- pill height
+	FeedPillGap = 4, -- between pills
+	-- PC: Roblox's chat window is narrowed to end Config.Hud.Gap left of the key row (spec 4 "PC bottom").
+	ChatMinWidthScale = 0.5, -- never narrower than this share of its default width
+	ChatWidthStep = 0.005, -- WidthScale is only rewritten when it is off by more than this
+	-- Bots (Difficulty spec 4): a bot mark beside a bot's name in the standings.
+	BotMarkWidth = 26, -- room for UIStyle.BotMark at BotMarkText
+	BotMarkText = 12,
 	-- Phone: the score group fades while Roblox's chat is open (spec 4, "Chat and the score").
 	ScoreFadePad = 4, -- room inside the fading group for the pills' outlines (it clips)
 	ScoreFadePadRight = 24, -- and for the score pill's pulse, which grows to the right
@@ -1005,6 +1021,66 @@ do
 	end
 	local first, last = UIStyle.keyRowOffset("Flap"), UIStyle.keyRowOffset("Lock")
 	selfCheck(first and last and math.abs(first.X + last.X) < 0.01, "UIStyle.keyRowOffset self-check")
+end
+
+-- Birds in the match (Difficulty spec 4): the players, then the server's bots in ReplicatedStorage.FlockHeist.Bots
+-- (one Folder each: attributes UserId, DisplayName, Bot; children leaderstats and Character, an ObjectValue).
+-- A bird: { UserId, DisplayName, Bot, Instance (the Player or the bot's Folder; both hold leaderstats), Player?, Character? }.
+UIStyle.BotMark = "bot" -- the mark beside a bot's name
+local function birdOf(source: Instance)
+	if source:IsA("Player") then
+		return { UserId = source.UserId, DisplayName = source.DisplayName, Bot = false, Instance = source, Player = source, Character = source.Character }
+	end
+	local body = source:FindFirstChild("Character")
+	return {
+		UserId = source:GetAttribute("UserId"),
+		DisplayName = source:GetAttribute("DisplayName") or source.Name,
+		Bot = true,
+		Instance = source,
+		Character = if body and body:IsA("ObjectValue") then body.Value else nil,
+	}
+end
+
+local function botFolders(): { Instance }
+	local bots = script.Parent:FindFirstChild("Bots")
+	local list = {}
+	for _, folder in if bots then bots:GetChildren() else {} do
+		if folder:IsA("Folder") and folder:GetAttribute("UserId") then
+			table.insert(list, folder)
+		end
+	end
+	return list
+end
+
+-- Every bird in the server, players first.
+function UIStyle.birds()
+	local list = {}
+	for _, p in Players:GetPlayers() do
+		table.insert(list, birdOf(p))
+	end
+	for _, folder in botFolders() do
+		table.insert(list, birdOf(folder))
+	end
+	return list
+end
+
+-- The bird with this UserId (a player's, or a bot's negative one), or nil.
+function UIStyle.bird(userId: number?)
+	local p = userId and Players:GetPlayerByUserId(userId)
+	if p then
+		return birdOf(p)
+	end
+	for _, folder in if userId then botFolders() else {} do
+		if folder:GetAttribute("UserId") == userId then
+			return birdOf(folder)
+		end
+	end
+	return nil
+end
+
+-- A name with the bot mark after it for a bot (where the mark has no room of its own: plates, world tags).
+function UIStyle.birdName(name: string, bot: boolean?): string
+	return if bot then string.format("%s (%s)", name, UIStyle.BotMark) else name
 end
 
 return UIStyle

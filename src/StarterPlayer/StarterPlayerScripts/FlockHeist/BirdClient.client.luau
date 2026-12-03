@@ -1,5 +1,5 @@
 --!nonstrict
--- BirdClient: animates every player's pigeon (PigeonModel) by code, colours its collar in its owner's nest
+-- BirdClient: animates every bird's pigeon (PigeonModel; players and bots) by code, colours its collar in its owner's nest
 -- colour (Config.Match.NestColors), and sets this player's camera distance to the bird's size.
 --
 -- Each bird's pose comes from what this client can see of it, so remote birds animate the same way:
@@ -32,9 +32,26 @@ local cameraScale = nil
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 
-local function nestColor(p: Player): Color3
+local botsFolder = sharedFolder:WaitForChild("Bots")
+
+-- Every bird on the map as { Who, Character, UserId }: each player, and each bot. A bot is its Folder in
+-- ReplicatedStorage.FlockHeist.Bots (the server's Birds module): a player's attributes, its body in the
+-- Character ObjectValue, its UserId as an attribute.
+local function everyBird()
+	local list = {}
+	for _, p in Players:GetPlayers() do
+		table.insert(list, { Who = p, Character = p.Character, UserId = p.UserId })
+	end
+	for _, bot in botsFolder:GetChildren() do
+		local ref = bot:FindFirstChild("Character")
+		table.insert(list, { Who = bot, Character = ref and ref.Value, UserId = bot:GetAttribute("UserId") })
+	end
+	return list
+end
+
+local function nestColor(userId: number): Color3
 	for _, nest in CollectionService:GetTagged("FlockHeistNest") do
-		if nest:GetAttribute("OwnerId") == p.UserId then
+		if nest:GetAttribute("OwnerId") == userId then
 			return Config.Match.NestColors[nest:GetAttribute("NestIndex")] or B.Colors.Body
 		end
 	end
@@ -104,8 +121,9 @@ RunService.PreSimulation:Connect(function()
 	local world = Workspace:FindFirstChild("FlockHeist")
 	table.insert(ignore, pigeons)
 	table.insert(ignore, world and world:FindFirstChild("Loot"))
-	for _, p in Players:GetPlayers() do
-		table.insert(ignore, p.Character)
+	local all = everyBird()
+	for _, bird in all do
+		table.insert(ignore, bird.Character)
 	end
 	rayParams.FilterDescendantsInstances = ignore
 
@@ -115,8 +133,9 @@ RunService.PreSimulation:Connect(function()
 		end
 	end
 
-	for _, p in Players:GetPlayers() do
-		local character = p.Character
+	for _, bird in all do
+		local p = bird.Who
+		local character = bird.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if not humanoid or not root or humanoid.Health <= 0 then
@@ -141,7 +160,7 @@ RunService.PreSimulation:Connect(function()
 		PigeonModel.pose(b.Joints, poseFor(humanoid, root, b, t, scale), scale)
 
 		local collar = character:FindFirstChild("Collar")
-		local color = p:GetAttribute("Collar") or nestColor(p) -- a bought collar colour (Config.Cosmetics), else the nest's
+		local color = p:GetAttribute("Collar") or nestColor(bird.UserId) -- a bought collar colour (Config.Cosmetics), else the nest's
 		if collar and collar.Color ~= color then
 			collar.Color = color
 		end

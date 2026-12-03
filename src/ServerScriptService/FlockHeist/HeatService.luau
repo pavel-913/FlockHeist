@@ -9,7 +9,7 @@
 -- Gains come from CargoService (grabbing guarded food or a snack) and HumanService (a swat). Raids and pecks
 -- add nothing: heat is about the humans. Cooling runs here, read from the Carrying and InLeaves attributes.
 
-local Players = game:GetService("Players")
+local Birds = require(script.Parent:WaitForChild("Birds"))
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -87,7 +87,7 @@ end
 function HeatService.resetForMatch()
 	table.clear(lastChased)
 	table.clear(warned)
-	for _, player in Players:GetPlayers() do
+	for _, player in Birds.all() do
 		set(player, 0)
 	end
 end
@@ -95,13 +95,10 @@ end
 function HeatService.init(options)
 	notify = options.Notify or notify
 
-	Players.PlayerAdded:Connect(function(player)
+	Birds.onAdded(function(player)
 		set(player, 0)
 	end)
-	for _, player in Players:GetPlayers() do
-		set(player, 0)
-	end
-	Players.PlayerRemoving:Connect(function(player)
+	Birds.onRemoving(function(player)
 		heat[player] = nil
 		lastChased[player] = nil
 		warned[player] = nil

@@ -29,7 +29,7 @@ local folder = Instance.new("Folder")
 folder.Name = "Pigeons"
 folder.Parent = Workspace
 
-local flocks: { [Player]: { Pigeons: { any }, Count: number } } = {}
+local flocks: { [Instance]: { Pigeons: { any }, Count: number } } = {}
 local leaving = {} -- scattered pigeons flying off: the pigeon, plus its Velocity and Until
 local wild: { [BasePart]: { any } } = {} -- each perch's drawn wild pigeons
 
@@ -118,14 +118,14 @@ local function slot(root: CFrame, index: number, t: number): CFrame
 	return root * CFrame.new(side * row * spacing, 1 + bob, row * spacing)
 end
 
-local function stepFlock(p: Player, dt: number, t: number)
+local function stepFlock(p: Instance, character: Model?, dt: number, t: number)
 	local flock = flocks[p]
 	if not flock then
 		flock = { Pigeons = {}, Count = 0 }
 		flocks[p] = flock
 	end
 	local count = math.max(0, (p:GetAttribute("LiftLevel") or 1) - 1)
-	local character = p.Character
+	-- (character: a player's Character, or a bot's body from its Character ObjectValue)
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local pigeons = flock.Pigeons
 
@@ -156,7 +156,7 @@ local function stepFlock(p: Player, dt: number, t: number)
 	end
 end
 
-local function clear(p: Player)
+local function clear(p: Instance)
 	local flock = flocks[p]
 	if flock then
 		for _, pigeon in flock.Pigeons do
@@ -167,6 +167,10 @@ local function clear(p: Player)
 end
 
 Players.PlayerRemoving:Connect(clear)
+-- Bots: each is a Folder in ReplicatedStorage.FlockHeist.Bots with a player's attributes (LiftLevel) and its
+-- body in the Character ObjectValue.
+local botsFolder = sharedFolder:WaitForChild("Bots")
+botsFolder.ChildRemoved:Connect(clear)
 
 -- Scattered pigeons hovering where a bird was hit (WildPigeons.onScattered on the server).
 local hoverFolder = Workspace:WaitForChild("ScatteredPigeons")
@@ -206,7 +210,11 @@ end
 RunService.RenderStepped:Connect(function(dt)
 	local t = os.clock()
 	for _, p in Players:GetPlayers() do
-		stepFlock(p, dt, t)
+		stepFlock(p, p.Character, dt, t)
+	end
+	for _, bot in botsFolder:GetChildren() do
+		local ref = bot:FindFirstChild("Character")
+		stepFlock(bot, ref and ref.Value, dt, t)
 	end
 	stepWild(t)
 	stepHovering(t)

@@ -165,8 +165,8 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 	local tagBird, birdDistance = nil, L.BirdNameDistance
-	for _, other in Players:GetPlayers() do
-		local head = other ~= player and other.Character and other.Character:FindFirstChild("Head")
+	for _, other in UIStyle.birds() do -- players and bots
+		local head = other.Player ~= player and other.Character and other.Character:FindFirstChild("Head")
 		local humanoid = other.Character and other.Character:FindFirstChildOfClass("Humanoid")
 		if humanoid and humanoid.DisplayDistanceType ~= Enum.HumanoidDisplayDistanceType.None then
 			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None -- a local change: our own tag replaces it
@@ -184,8 +184,8 @@ RunService.RenderStepped:Connect(function()
 		tagNest, tagBird = nil, nil
 	elseif tagNest then
 		local ownerId = tagNest:GetAttribute("OwnerId")
-		local owner = ownerId and Players:GetPlayerByUserId(ownerId)
-		tagText.Text = if owner then owner.DisplayName elseif ownerId then "Someone" else string.format("Free spot x%.3g", tagNest:GetAttribute("Multiplier") or 1)
+		local owner = UIStyle.bird(ownerId) -- a player or a bot
+		tagText.Text = if owner then UIStyle.birdName(owner.DisplayName, owner.Bot) elseif ownerId then "Someone" else string.format("Free spot x%.3g", tagNest:GetAttribute("Multiplier") or 1)
 		local icon = if owner then nestLocked(tagNest, now) else nil
 		tagIcon.Image = icon or ""
 		tagIcon.Visible = icon ~= nil
@@ -195,7 +195,7 @@ RunService.RenderStepped:Connect(function()
 		tag.Enabled = true
 		tagBird = nil
 	elseif tagBird then
-		tagText.Text = tagBird.DisplayName
+		tagText.Text = UIStyle.birdName(tagBird.DisplayName, tagBird.Bot)
 		tagIcon.Visible = false
 		tag.Adornee = tagBird.Character.Head
 		tag.StudsOffset = Vector3.new(0, L.NameHeight, 0)
@@ -204,11 +204,11 @@ RunService.RenderStepped:Connect(function()
 	end
 
 	-- The crown (MatchService sets MatchLeader).
-	local leader = Players:GetPlayerByUserId(sharedFolder:GetAttribute("MatchLeader") or 0)
+	local leader = UIStyle.bird(sharedFolder:GetAttribute("MatchLeader")) -- a player or a bot
 	local leaderHead = leader and leader.Character and leader.Character:FindFirstChild("Head")
 	crown.Adornee = leaderHead
 	crown.Enabled = leaderHead ~= nil
-	crown.AlwaysOnTop = leader ~= nil and leader:GetAttribute("InLeaves") == true -- leaves must not hide the leader
+	crown.AlwaysOnTop = leader ~= nil and leader.Instance:GetAttribute("InLeaves") == true -- leaves must not hide the leader
 	if leaderHead then
 		UIStyle.worldFit(crownGroup, crownScale, (leaderHead.Position - eye).Magnitude, L.NestMarkerDistance)
 	end

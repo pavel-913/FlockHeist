@@ -7,7 +7,7 @@
 --
 -- Raid Rating and its bands were dropped in match mode: matches reset everyone (see Decisions).
 
-local Players = game:GetService("Players")
+local Birds = require(script.Parent:WaitForChild("Birds"))
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -68,7 +68,7 @@ end
 -- A new match: every repeat-raid timer is gone, and so are the prompt-label attributes.
 function RaidFairness.resetForMatch()
 	table.clear(lastRaid)
-	for _, player in Players:GetPlayers() do
+	for _, player in Birds.all() do
 		for name in player:GetAttributes() do
 			if string.sub(name, 1, 13) == "RaidCooldown_" then
 				player:SetAttribute(name, nil)
@@ -81,7 +81,7 @@ function RaidFairness.init(options)
 	for key in api do
 		api[key] = options[key] or api[key]
 	end
-	Players.PlayerRemoving:Connect(function(player)
+	Birds.onRemoving(function(player)
 		lastRaid[player] = nil
 	end)
 end

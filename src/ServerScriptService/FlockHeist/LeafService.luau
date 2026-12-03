@@ -11,7 +11,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
-local Players = game:GetService("Players")
+local Birds = require(script.Parent:WaitForChild("Birds"))
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -81,7 +81,7 @@ end
 
 local function check()
 	local now = os.clock()
-	for _, player in Players:GetPlayers() do
+	for _, player in Birds.all() do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local inside = root ~= nil and LeafService.inLeaves(root.Position)
@@ -104,7 +104,7 @@ function LeafService.init()
 			check()
 		end
 	end)
-	Players.PlayerRemoving:Connect(function(player)
+	Birds.onRemoving(function(player)
 		lastEffect[player] = nil
 	end)
 end

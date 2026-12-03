@@ -16,7 +16,7 @@
 -- Like the seagull it is an anchored server part; the target and catch logic follow SeagullService.
 
 local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
+local Birds = require(script.Parent:WaitForChild("Birds"))
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -82,7 +82,7 @@ end
 
 local function pickTarget(from: Vector3): Player?
 	local best, bestScore, bestWanted = nil, math.huge, false
-	for _, player in Players:GetPlayers() do
+	for _, player in Birds.all() do
 		local root = huntable(player)
 		if root then
 			local score = (root.Position - from).Magnitude - (if api.IsCarrying(player) then Config.Timeline.Hawk.CarrierBonus else 0)
@@ -102,7 +102,7 @@ local function refreshQuery()
 		table.insert(ignore, hawk.Body)
 		table.insert(ignore, hawk.Shadow)
 	end
-	for _, player in Players:GetPlayers() do
+	for _, player in Birds.all() do
 		if player.Character then
 			table.insert(ignore, player.Character)
 		end

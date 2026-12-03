@@ -187,6 +187,7 @@ Config.Growth = {
 
 Config.Cargo = {
 	GrabDistance = 12, -- how close you must be to grab
+	AtHomeStuds = 1, -- a trophy lifted within this distance of its slot was taken off the nest (the owner's raid alert)
 	TrophyHoldSeconds = 0.6, -- grabbing someone else's trophy takes a hold this long
 	-- Food: hold time = Weight x GrabSecondsPerWeight, at most GrabMaxSeconds; under GrabInstantBelow it is instant.
 	GrabSecondsPerWeight = 0.08,
@@ -257,6 +258,75 @@ function Config.heatLevel(heat: number)
 	end
 	return result
 end
+
+-- Bots (BotService, BotBrain, BotRoutes): rivals for a lone player. Spec: docs/01 Design/Difficulty - Heat,
+-- Reach and Bots.md, section 4. They follow every player rule (Lift, carry speed, grab time, land to bank,
+-- lock near their nest, heat, humans, hawk, stamina, flight speeds from Config.FlyLook): no hidden bonuses.
+-- They earn no XP or Feathers and never count for quests. Beatable, a little silly, worth robbing.
+Config.Bots = {
+	Enabled = false, -- off until bots can land and bank (2026-12-03 playtests: they never banked)
+	FillTo = 6, -- birds per server: with fewer players, bots fill up to this. A joining player replaces a bot at the next match start
+	FirstUserId = -1000, -- bots get UserIds counting down from here (Studio test players use -1, -2, ...)
+	Names = { "Pidge", "Gary", "Crumbs McGee", "Sir Flaps", "Beaky", "Nugget", "Waddles", "Professor Coo", "Breadley", "Squabsworth" },
+	Lineup = { "Greedy", "Opportunist", "Coward", "Greedy", "Opportunist", "Coward" }, -- the 1st, 2nd, ... bot's personality
+	-- Gather/Raid/Defend: the chance of each job when a bot picks a new one (Raid only when some nest can be raided).
+	--   FleeChance   a danger (chasing human, hawk, peck) makes it flee this often; otherwise it carries on
+	--   LockChance   locks its nest after a bank this often (it must be near the nest, like a player)
+	--   AnswerRaid   its nest is raided: it drops what it is doing to defend this often
+	--   HomeRadius   gathers only within this many studs of its nest (nil: anywhere)
+	--   ValueReach   how far loot is worth flying to: score = Value / (1 + distance / ValueReach)
+	--   HidesInLeaves  flees into the nearest leaves (Canopy) and waits there
+	Personalities = {
+		Greedy = { Gather = 0.8, Raid = 0.05, Defend = 0.15, FleeChance = 0.5, LockChance = 0.1, AnswerRaid = 0.3, ValueReach = 250 },
+		Opportunist = { Gather = 0.5, Raid = 0.4, Defend = 0.1, FleeChance = 1, LockChance = 0.3, AnswerRaid = 0.5, ValueReach = 80 },
+		Coward = { Gather = 0.7, Raid = 0, Defend = 0.3, FleeChance = 1, LockChance = 1, AnswerRaid = 0.9, ValueReach = 80, HomeRadius = 130, HidesInLeaves = true },
+	},
+	-- Keeping them beatable
+	ReactMin = 0.5, -- seconds before a bot acts on a new job or a danger (random between these)
+	ReactMax = 1.2,
+	WrongFoodChance = 0.15, -- picks a random food instead of the best one (it may be too heavy: it lets go)
+	DefendGiveUpMin = 4, -- chasing a raider: gives up after this many seconds (random between these)
+	DefendGiveUpMax = 12,
+	-- Jobs
+	ThinkSeconds = 0.2, -- how often each bot looks around
+	PerchChance = 0.3, -- after a job, a short rest this often (on a wild pigeon perch in WildPigeons growth, else its nest)
+	PerchMinSeconds = 3,
+	PerchMaxSeconds = 8,
+	GuardSeconds = 10, -- Defend with no raider about: sits on its nest this long
+	FleeSeconds = 4, -- flies away from the danger this long
+	HideSeconds = 6, -- a bird that hides in leaves stays this long
+	FleeDistance = 60, -- studs: where it flees to, away from the danger
+	JobGiveUpSeconds = 45, -- a job not done by then is dropped
+	BadLootSeconds = 30, -- loot it could not lift is ignored this long
+	OwnerFarStuds = 80, -- the Opportunist raids only nests whose owner is at least this far from home
+	HumanDangerStuds = 30, -- a human chasing the bot this close is a danger
+	HawkDangerStuds = 60, -- a hawk stalking, warning or diving this close (flat) is a danger
+	BuyChance = 0.7, -- Shop growth: after a bank, buys a Lift level when it can afford one
+	-- Flying. Speeds, climb, stamina and flaps come from Config.FlyLook and Config.Flight, as for a player.
+	TurnRateDegrees = 150, -- degrees/s the heading can turn (Hawk.turnToward)
+	FlapBelowStuds = 8, -- flaps when its target is this far above it (and it has the stamina)
+	FlapReserveShare = 0.5, -- ...but only while its stamina is above this share of max (flap spam grounded bots)
+	TakeOffShare = 0.9, -- on the ground it rests until its stamina is back to this share of max, then takes off
+	ClimbBackOffShare = 0.9, -- a target too steep above to climb to (less run than this x what the climb limit needs):
+	ClimbRunShare = 1.2, -- it flies away, climbing, until it has this x the run it needs, then turns in
+	UnderRoofHeight = 1.5, -- food with something overhead: it comes in this high over the food instead of ApproachHeight
+	ApproachHeight = 6, -- comes in this far above loot or its nest, then drops onto it
+	LandRadius = 2.5, -- drops when this close (flat) to the spot under it
+	GrabMargin = 2, -- stays this far inside the grab prompt's reach (Cargo.GrabDistance + the loot's size)
+	MinClearance = 6, -- never sinks closer to the ground than this, except to land
+	-- Waypoints (BotRoutes), made at server start from the map points Greybox reads
+	CruiseHeight = 35, -- waypoints over the loot points and quarter centres sit this high over the lawn
+	NestApproach = 10, -- a nest's waypoint is this far above its top
+	NodeMergeStuds = 25, -- waypoints closer than this are one
+	MaxLinkStuds = 200, -- longest straight link between two waypoints
+	RouteRadius = 2.5, -- the sphere a link or a straight flight must clear (the bird with room to spare)
+	SightTries = 8, -- waypoints tried, nearest first, when looking for one in sight
+	IgnoreRefreshSeconds = 1, -- how often the waypoint checks' ignore list (loot, humans, birds) is rebuilt
+	BankSlackStuds = 2, -- carrying stopped this close past Raid.NestRadius while standing: it banked (lock, buy Lift)
+	ClearCheckSeconds = 0.5, -- how often a bot on waypoints checks if it can fly straight to its target
+	StuckSeconds = 3, -- moved less than StuckStuds in this long: re-route through the nearest waypoint
+	StuckStuds = 4,
+}
 
 -- Snackers: park visitors who stroll around the picnic lawn holding food you can snatch.
 Config.Snacker = {
@@ -373,14 +443,13 @@ Config.Raid = {
 	JoinProtectSeconds = 60, -- a nest is safe this long after its owner joins
 	RaidProtectSeconds = 20, -- and this long after each successful raid on it
 	AlertSeconds = 5, -- how long the raid alert shows (red Lock, compass flash)
-	AlertCooldown = 8, -- at most one raid alert per nest this often
+	AlarmCooldown = 8, -- Guardian "Alarm": at most one per nest this often (a real theft always alerts)
 	MoveCooldown = 60, -- seconds between "Move nest here" uses (the first move is free)
 	TestStartTrophies = 3, -- unused in match mode (trophies belong to the match). Open-world aid: must be 0 before any public release
 
 	-- Losing stings, not ruins. The repeat-raid lock is Config.Match.RepeatRaidSeconds.
 	InsuranceShare = 0.25, -- the victim gets this share of a stolen trophy's Value when it is banked
 	RecoverySeconds = 60, -- the victim can track a trophy this long after it leaves their nest
-	StolenBannerSeconds = 6, -- the red "Burger stolen! Tap to track" banner stays this long (a tap starts tracking)
 }
 
 -- The in-match HUD: a quiet layer (outlined text, no plates, no lips). Sizes are points at scale 1.0 on a
@@ -445,7 +514,6 @@ Config.Hud = {
 	ScoreTickSeconds = 0.4, -- the score counts up this long after a pop arrives
 	ToastSeconds = 2.5,
 	ToastMinWidth = 160, -- the toast chip narrows to keep clear of the compass and panels, never below this
-	FeedRow = 18,
 	FeedWidth = 240,
 	-- Action buttons. Phone: the thumb arc bottom right (UIStyle.ThumbArc), Dive left of Peck in the Classic scheme.
 	-- PC: round keycaps in the centred key row (UIStyle.KeyRow).
@@ -469,8 +537,6 @@ Config.Hud = {
 	LockRingDots = 40, -- denser than RingDots so it reads as one line
 	LockRingDot = 4,
 	ActionIconShare = 0.5, -- icon size as a share of the button
-	Pointer = 30, -- own-nest, raid, tracking and food pointer icon
-	PointerEdge = 34, -- pointers sit this far in from the screen edge
 	StaminaRing = 24, -- the stamina ring beside the bird (pixels); hidden when full, red under 25%
 	StaminaDot = 4,
 	StaminaOffset = Vector3.new(3.2, 0.6, 0), -- studs right of and above the bird's centre, so it sits beside it

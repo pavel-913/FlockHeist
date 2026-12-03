@@ -21,6 +21,7 @@ local RunService = game:GetService("RunService")
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
+local Birds = require(script.Parent:WaitForChild("Birds"))
 
 local PestControl = {}
 
@@ -169,7 +170,7 @@ local function fireNet(from: Vector3, aim: Vector3)
 		position += velocity * dt
 		velocity -= Vector3.new(0, tuning.NetGravity * dt, 0)
 		net.CFrame = CFrame.lookAt(position, position + velocity) * CFrame.Angles(0, os.clock() * 6, 0)
-		for _, player in Players:GetPlayers() do
+		for _, player in Birds.all() do
 			local root = rootOf(player)
 			if root then
 				-- The closest the net passed to the bird this frame.
@@ -224,7 +225,7 @@ local function pickBird(nestTop: Vector3): BasePart?
 		return leaderRoot
 	end
 	local best, bestDistance = nil, range
-	for _, player in Players:GetPlayers() do
+	for _, player in Birds.all() do
 		local root = rootOf(player)
 		local distance = root and (root.Position - nestTop).Magnitude
 		if distance and distance <= bestDistance then

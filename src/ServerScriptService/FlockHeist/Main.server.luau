@@ -35,6 +35,8 @@ local BirdService = require(script.Parent:WaitForChild("BirdService"))
 local LootSpawner = require(script.Parent:WaitForChild("LootSpawner"))
 local ProgressService = require(script.Parent:WaitForChild("ProgressService"))
 local HeatService = require(script.Parent:WaitForChild("HeatService"))
+local Birds = require(script.Parent:WaitForChild("Birds"))
+local BotService = require(script.Parent:WaitForChild("BotService"))
 
 BirdService.init() -- first: players spawn as pigeons
 
@@ -73,7 +75,9 @@ peckRemote.Name = "Peck" -- client -> server: peck (R or the Peck button); the s
 peckRemote.Parent = remotes
 
 local raidAlertRemote = Instance.new("RemoteEvent")
-raidAlertRemote.Name = "RaidAlert" -- server -> client: your nest at this position is being raided (by this thief, or nil)
+-- server -> owner, once per theft: (nestPosition, thief?, part?, seconds?, itemName?). A lifted trophy sends all five
+-- (tap the banner to track `part` for `seconds`); the Guardian "Alarm" sends only the position.
+raidAlertRemote.Name = "RaidAlert"
 raidAlertRemote.Parent = remotes
 
 local lockNestRemote = Instance.new("RemoteEvent")
@@ -87,10 +91,6 @@ revengeMarkRemote.Parent = remotes
 local buyStatRemote = Instance.new("RemoteEvent")
 buyStatRemote.Name = "BuyStat" -- client -> server: buy one level of this stat (Upgrades panel)
 buyStatRemote.Parent = remotes
-
-local trophyTakenRemote = Instance.new("RemoteEvent")
-trophyTakenRemote.Name = "TrophyTaken" -- server -> owner: this trophy left your nest (seconds, thief, item name): the red banner; tapping it tracks the trophy
-trophyTakenRemote.Parent = remotes
 
 local matchResultsRemote = Instance.new("RemoteEvent")
 matchResultsRemote.Name = "MatchResults" -- server -> every client: the ranking at the end of a match (podium, results)
@@ -111,8 +111,18 @@ countdownRemote.Parent = remotes
 remotes.Parent = sharedFolder
 
 local function notify(player: Player, text: string, kind: string?, icon: string?)
-	if player.Parent then
+	if player.Parent and not Birds.isBot(player) then -- a bot has no screen
 		notifyRemote:FireClient(player, text, kind, icon)
+	end
+end
+
+-- Thrown away from `from` (a swat, peck or hawk), times an optional scale: the player's client does it, a bot's
+-- body is flown by the server.
+local function knockback(player: Player, from: Vector3, scale: number?)
+	if Birds.isBot(player) then
+		BotService.knockback(player, from, scale)
+	elseif player.Parent then
+		swattedRemote:FireClient(player, from, scale)
 	end
 end
 
@@ -144,13 +154,10 @@ local function onPlayerAdded(player: Player)
 		lift.Value = player:GetAttribute("Lift") or Config.Lift.Base
 	end)
 
-	stats.Parent = player
+	stats.Parent = Birds.holder(player)
 end
 
-Players.PlayerAdded:Connect(onPlayerAdded)
-for _, player in Players:GetPlayers() do
-	onPlayerAdded(player)
-end
+Birds.onAdded(onPlayerAdded) -- players and bots
 
 -- World --------------------------------------------------------------------
 
@@ -198,7 +205,9 @@ CargoService.init({
 		MatchService.onBanked(carriers, def.Weight, value)
 		if MatchService.isRunning() then
 			for _, player in carriers do
-				ProgressService.addQuest(player, "Banks", 1)
+				if not Birds.isBot(player) then -- bots' results never count for quests
+					ProgressService.addQuest(player, "Banks", 1)
+				end
 			end
 		end
 		CombatService.onBanked(carriers, value) -- after the payout, so a roll started now pays from the next bank
@@ -214,16 +223,13 @@ CargoService.init({
 	end,
 	GripHolds = StatService.gripHolds,
 	CanTakeTrophy = RaidFairness.check,
-	OnTrophyTaken = function(owner: Player, part: BasePart, thief: Player, itemName: string)
-		-- Thief "Soft feet": the owner hears of it a little later (the raid alert too, below).
-		task.delay(Config.skill(thief, "Thief3") or 0, function()
-			if owner.Parent and part.Parent then
-				trophyTakenRemote:FireClient(owner, part, Config.Raid.RecoverySeconds, thief, itemName)
-			end
-		end)
-	end,
 	Jolt = function(player: Player, push: Vector3)
-		joltRemote:FireClient(player, push * (Config.skill(player, "Hauler5") or 1)) -- "Big wings": a weaker fizz jet
+		push *= Config.skill(player, "Hauler5") or 1 -- "Big wings": a weaker fizz jet
+		if Birds.isBot(player) then
+			BotService.push(player, push)
+		elseif player.Parent then
+			joltRemote:FireClient(player, push)
+		end
 	end,
 })
 
@@ -241,13 +247,17 @@ NestService.init({
 	RemoveTrophies = CargoService.removeTrophies,
 	MoveTrophies = CargoService.moveNestTrophies,
 	RevengeMark = function(victim: Player, raider: Player, seconds: number)
-		revengeMarkRemote:FireClient(victim, raider, seconds)
+		if not Birds.isBot(victim) and victim.Parent then -- a bot's own mark is NestService's revenge table
+			revengeMarkRemote:FireClient(victim, Birds.wire(raider), seconds)
+		end
 	end,
 	OnRaided = function(victim: Player, thieves: { Player }, value: number): number
 		MatchService.onRaided(victim, thieves)
 		if MatchService.isRunning() then
 			for _, thief in thieves do
-				ProgressService.addQuest(thief, "Raids", 1)
+				if not Birds.isBot(thief) then
+					ProgressService.addQuest(thief, "Raids", 1)
+				end
 			end
 		end
 		-- Leader bounty, before the crown can move. Golden Hour doubles it (Crumbs for banking a stolen trophy).
@@ -255,10 +265,15 @@ NestService.init({
 		feed(string.format("%s raided %s's nest!", thieves[1].DisplayName, victim.DisplayName))
 		return RaidFairness.onRaided(victim, thieves, value)
 	end,
-	RaidAlert = function(player: Player, nestPosition: Vector3, thief: Player?)
+	RaidAlert = function(player: Player, nestPosition: Vector3, thief: Player?, part: BasePart?, itemName: string?)
+		-- Thief "Soft feet": the owner hears of a real raid a little later.
 		task.delay(thief and Config.skill(thief, "Thief3") or 0, function()
-			if player.Parent then
-				raidAlertRemote:FireClient(player, nestPosition, thief)
+			if Birds.isBot(player) then
+				BotService.onRaidAlert(player, thief) -- the owner is a bot: it may come home to defend
+			elseif player.Parent then
+				local live = if part and part.Parent then part else nil -- banked or gone during the delay: not trackable
+				local seconds = if live then Config.Raid.RecoverySeconds else nil
+				raidAlertRemote:FireClient(player, nestPosition, thief and Birds.wire(thief), live, seconds, itemName)
 			end
 		end)
 	end,
@@ -269,7 +284,7 @@ CombatService.init({
 	Snatch = CargoService.snatch,
 	Feed = feed,
 	Knockback = function(player: Player, from: Vector3, scale: number)
-		swattedRemote:FireClient(player, from, scale)
+		knockback(player, from, scale)
 	end,
 	Notify = notify,
 	IsLeader = function(player: Player): boolean
@@ -338,7 +353,7 @@ WorldEvents.init({
 	Catch = function(player: Player, from: Vector3) -- the hawk caught a bird: loot drops (no Grip), part of the flock scatters, it tumbles
 		local dropped = CargoService.forceDrop(player, Config.Timeline.Hawk.StunSeconds)
 		local scattered = scatterPigeons(player)
-		swattedRemote:FireClient(player, from, Config.Timeline.Hawk.KnockbackScale)
+		knockback(player, from, Config.Timeline.Hawk.KnockbackScale)
 		local character = player.Character
 		Sfx.play("Dizzy", character and character:FindFirstChild("HumanoidRootPart"))
 		notify(player, (if dropped then "Caught by the hawk! Loot dropped" else "Caught by the hawk!") .. scattered, "Danger", "Warning")
@@ -381,8 +396,14 @@ MatchTimeline.init({
 	end,
 })
 
+-- Before MatchService.init: the first match starts inside it and fills the server with bots.
+BotService.init({
+	Layout = layout,
+})
+
 MatchService.init({
 	ResetWorld = function()
+		BotService.fill() -- first: bots join or leave (Config.Bots.FillTo), so the resets below include them
 		CargoService.resetForMatch() -- before the nests, so no trophy is left on a cleared slot
 		LootSpawner.resetForMatch()
 		NestService.resetForMatch()
@@ -407,8 +428,15 @@ MatchService.init({
 		StatService.setLevels(player, {})
 	end,
 	NestOf = NestService.nestOf,
-	Reward = ProgressService.reward,
-	EnterMatch = ProgressService.onMatchStart,
+	Reward = function(player: Player, rank: number, score: number)
+		if Birds.isBot(player) then
+			return { Xp = 0, Feathers = 0, Saved = false } -- bots earn no XP or Feathers
+		end
+		return ProgressService.reward(player, rank, score)
+	end,
+	EnterMatch = function(player: Player): boolean
+		return Birds.isBot(player) or ProgressService.onMatchStart(player) -- bots have no menu
+	end,
 	AllReady = ProgressService.allReady,
 	Notify = notify,
 	NotifyAll = notifyAll,
@@ -453,7 +481,7 @@ HumanService.init({
 		local dropped = CargoService.forceDrop(player, Config.Human.DizzySeconds, true) -- Grip applies to human swats only
 		local scattered = scatterPigeons(player)
 		CombatService.onSwatted(player) -- and breaks any streak
-		swattedRemote:FireClient(player, human.Body.Position)
+		knockback(player, human.Body.Position)
 		local character = player.Character
 		Sfx.play("Dizzy", character and character:FindFirstChild("HumanoidRootPart"))
 		local text = if dropped then "Swatted! Loot dropped" elseif CargoService.isCarrying(player) then "Swatted! Grip held" else "Swatted!"
