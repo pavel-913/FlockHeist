@@ -81,13 +81,14 @@ local function huntable(player: Player): BasePart?
 end
 
 local function pickTarget(from: Vector3): Player?
-	local best, bestScore = nil, math.huge
+	local best, bestScore, bestWanted = nil, math.huge, false
 	for _, player in Players:GetPlayers() do
 		local root = huntable(player)
 		if root then
 			local score = (root.Position - from).Magnitude - (if api.IsCarrying(player) then Config.Timeline.Hawk.CarrierBonus else 0)
-			if score < bestScore then
-				best, bestScore = player, score
+			local wanted = player:GetAttribute("HeatLevel") == "Wanted" -- Wanted birds first (HeatService)
+			if (wanted and not bestWanted) or (wanted == bestWanted and score < bestScore) then
+				best, bestScore, bestWanted = player, score, wanted
 			end
 		end
 	end
@@ -295,7 +296,7 @@ local function makeBody(): (BasePart, BasePart)
 	weld.Part0 = body
 	weld.Part1 = beak
 	weld.Parent = beak
-	body:SetAttribute("MapIcon", "Warning") -- the minimap shows it while it hunts (MatchClient)
+	body:SetAttribute("MapIcon", "Warning") -- the compass shows it while it hunts (MatchClient)
 	CollectionService:AddTag(body, "FlockHeistMapEvent")
 	body.Parent = layout.Root
 

@@ -12,7 +12,7 @@
 --             ScatterHoverSeconds: any bird flying through one recruits it (after ScatterGrabDelay, the owner
 --             too). Leftovers land on the nearest perch (WildPigeons) or fly away (Shop). Each hovering pigeon is
 --             an invisible part in Workspace.ScatteredPigeons (PigeonClient draws it); a big scatter tags its
---             feather-burst part FlockHeistScatter for the minimap.
+--             feather-burst part FlockHeistScatter for the compass.
 --   Espresso  parts in Workspace.GrowthSpots.EspressoCups. Flying within EspressoRadius grabs one: EspressoSeconds of
 --             speed (EspressoUntil attribute, applied by FlightClient). It comes back after EspressoRespawnSeconds.
 -- In Shop mode perches are empty and cups hidden. All numbers: Config.Growth.
@@ -225,7 +225,7 @@ local function invisiblePart(name: string, at: Vector3): Part
 end
 
 -- `count` pigeons scattered from `player`'s flock (StatService already took the Lift): they hover where the bird
--- was hit, with a feather burst and a squawk. A big scatter is toasted to everyone else and marked on the minimap.
+-- was hit, with a feather burst and a squawk. A big scatter is toasted to everyone else and marked on the compass.
 function WildPigeons.onScattered(player: Player, count: number)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if count <= 0 or not root then
@@ -259,7 +259,7 @@ function WildPigeons.onScattered(player: Player, count: number)
 	Debris:AddItem(burst, Growth.ScatterHoverSeconds)
 
 	if count >= Growth.ScatterBigCount or api.IsLeader(player) then
-		CollectionService:AddTag(burst, "FlockHeistScatter") -- the minimap marks it while the pigeons hover
+		CollectionService:AddTag(burst, "FlockHeistScatter") -- the compass marks it while the pigeons hover
 		for _, other in Players:GetPlayers() do
 			if other ~= player then
 				api.Notify(other, player.DisplayName .. "'s flock scattered!", "Reward", "Bird")

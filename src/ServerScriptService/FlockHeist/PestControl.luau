@@ -104,7 +104,7 @@ local function makeExterminator(at: Vector3): Model
 	man:PivotTo(CFrame.new(at + Vector3.new(0, 3, 0)))
 	man.Parent = folder
 	man.HumanoidRootPart:SetNetworkOwner(nil) -- the server walks him
-	man.HumanoidRootPart:SetAttribute("MapIcon", "Warning") -- the minimap shows him (MatchClient)
+	man.HumanoidRootPart:SetAttribute("MapIcon", "Warning") -- the compass shows him (MatchClient)
 	CollectionService:AddTag(man.HumanoidRootPart, "FlockHeistMapEvent")
 	return man
 end

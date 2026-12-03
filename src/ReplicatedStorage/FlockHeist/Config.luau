@@ -175,7 +175,7 @@ Config.Growth = {
 	ScatterSpread = 5, -- studs: hovering pigeons spread this far around the spot
 	ScatterGrabRadius = 6, -- studs: any bird this close to a hovering pigeon recruits it
 	ScatterGrabDelay = 1, -- seconds before anyone (the owner too) can grab them back
-	ScatterBigCount = 3, -- this many scatter (or the leader's flock): toast for everyone and a minimap marker
+	ScatterBigCount = 3, -- this many scatter (or the leader's flock): toast for everyone and a compass marker
 	ScatterFeathers = 30, -- particles in the feather burst
 	EspressoRadius = 6, -- studs from a cup to grab it
 	EspressoSeconds = 15, -- how long the speed lasts
@@ -221,7 +221,42 @@ Config.Human = {
 	CalmSeconds = 6, -- after giving up a chase, a human ignores theft this long
 	DefendRadius = 30, -- WildPigeons growth: the Guard chases any bird this close to the bandstand's centre, thief or not
 	ShoutSeconds = 1.5, -- how long a speech bubble stays up
+	UpSwingReach = 8, -- guards only (not snackers): the swat also reaches a column this far above the top of the head (~17 studs off the ground)
 }
+
+-- Heat (HeatService): how much the humans want a bird gone, 0 to Max, per bird, reset at match start.
+-- Spec: docs/01 Design/Difficulty - Heat, Reach and Bots.md, section 2.
+Config.Heat = {
+	Max = 100,
+	Gain = {
+		Guarded = 20, -- grab food a guard watches (cart, cafe, picnic, cake) from its spot
+		Snacker = 15, -- snatch a snack out of a snacker's hand
+		Swatted = 10, -- a human's swat lands
+	},
+	CoolPerSecond = 4, -- heat lost per second while carrying nothing and not chased
+	CoolDelay = 3, -- seconds since a human last chased you before cooling starts
+	LeafCoolMultiplier = 2, -- cools this much faster while InLeaves
+	WhistleRadius = 60, -- Wanted: every free human this close to the guard who spots you joins the chase
+	WantedToast = "The park is after you!", -- the first time a bird reaches Wanted in a match
+	-- From the lowest. A bird is at the last level whose From its (whole) heat has reached. Missing fields
+	-- fall back to Config.Human. GiveUpSeconds applies to guards only; snackers keep Config.Snacker's.
+	Levels = {
+		{ Name = "Calm", From = 0 },
+		{ Name = "Wary", From = 40, StartleSeconds = 0.5, GiveUpSeconds = 12, GiveUpDistance = 120 },
+		{ Name = "Wanted", From = 70, StartleSeconds = 0.5, GiveUpSeconds = 12, GiveUpDistance = 120 }, -- plus the whistle; the hawk and seagull pick you first
+	},
+}
+
+-- The Config.Heat.Levels entry for this much heat. Works on the server and the client.
+function Config.heatLevel(heat: number)
+	local result = Config.Heat.Levels[1]
+	for _, level in Config.Heat.Levels do
+		if heat >= level.From then
+			result = level
+		end
+	end
+	return result
+end
 
 -- Snackers: park visitors who stroll around the picnic lawn holding food you can snatch.
 Config.Snacker = {
@@ -241,6 +276,7 @@ Config.Shouts = {
 	GiveUp = { "Fine, keep it...", "Ugh, birds!", "Next time, bird!", "I need a nap.", "Too fast for me!" },
 	Robbed = { "MY LUNCH!", "HEY!", "NOT AGAIN!", "That was mine!", "Rude!" },
 	Rain = { "It's pouring!", "Run for cover!", "My hair!", "Rain, rain, go away!", "Not my shoes!" },
+	Whistle = { "Everyone, after that bird!", "It's that bird again!", "Help me catch it!", "Stop that pigeon!" },
 }
 
 -- Free Creator Store sounds. Volume is kept low; these play a lot.
@@ -259,6 +295,7 @@ Config.Sounds = {
 	Tick = { Id = "rbxassetid://134410911353980", Volume = 0.6 }, -- "clock tick" by (official) soul fighters
 	Crown = { Id = "rbxassetid://93661952952602", Volume = 0.5 }, -- "Ding SFX" by PrazerOsvaldo
 	Rustle = { Id = "rbxassetid://9114518386", Volume = 0.5 }, -- "Foliage Movement 4 (SFX)" by ProSoundEffects
+	Whistle = { Id = "", Volume = 0.5 }, -- Wanted: a guard's whistle. shortcut: no asset yet (plays silent); main session picks a free Creator Store whistle
 }
 
 -- Hiding in leaves (LeafService): a bird whose root is inside a Canopy box (trees, hedges) is InLeaves.
@@ -335,7 +372,7 @@ Config.Raid = {
 	TrophiesPerRing = 6, -- after this many, the next ring stacks higher
 	JoinProtectSeconds = 60, -- a nest is safe this long after its owner joins
 	RaidProtectSeconds = 20, -- and this long after each successful raid on it
-	AlertSeconds = 5, -- how long the raid arrow points at your nest
+	AlertSeconds = 5, -- how long the raid alert shows (red Lock, compass flash)
 	AlertCooldown = 8, -- at most one raid alert per nest this often
 	MoveCooldown = 60, -- seconds between "Move nest here" uses (the first move is free)
 	TestStartTrophies = 3, -- unused in match mode (trophies belong to the match). Open-world aid: must be 0 before any public release
@@ -385,7 +422,7 @@ Config.Hud = {
 	HitArea = 44, -- every touch target is at least this big, even when the visible button is smaller
 	RoundOpacity = 0.55, -- charcoal fill of every round HUD button at rest
 	Badge = 18, -- spendable Crumbs on the Upgrades button's top-right corner
-	AdminButton = 32, -- the admin gear, under the minimap
+	AdminButton = 32, -- the admin gear, under the compass
 	RingDots = 24, -- the Lock button's draining/filling ring (dense enough to read as one ring)
 	RingDot = 3,
 	PulseScale = 1.25, -- Upgrades' one pulse when something becomes affordable
@@ -407,11 +444,7 @@ Config.Hud = {
 	PopNestDistance = 30, -- studs: the pop rises from your nest when you are this close to it, else from you
 	ScoreTickSeconds = 0.4, -- the score counts up this long after a pop arrives
 	ToastSeconds = 2.5,
-	ToastMinWidth = 160, -- the toast chip narrows to keep clear of the minimap and panels, never below this
-	MinimapTouch = 112, -- round
-	MinimapMouse = 128,
-	MinimapOpacity = 0.75,
-	MinimapOutline = 2, -- white rim
+	ToastMinWidth = 160, -- the toast chip narrows to keep clear of the compass and panels, never below this
 	FeedRow = 18,
 	FeedWidth = 240,
 	-- Action buttons. Phone: the thumb arc bottom right (UIStyle.ThumbArc), Dive left of Peck in the Classic scheme.
@@ -640,8 +673,7 @@ Config.Match = {
 	PigeonSpacing = 2.6, -- studs between pigeons in the V
 	PigeonFollow = 6, -- how tightly pigeons follow (higher = stiffer)
 	PigeonScatterSeconds = 2, -- a scattered pigeon flies off this long, then disappears
-	MinimapRange = 260, -- studs from the centre to the rim
-	NestColors = { -- owner colour per nest spot, in Greybox's nest order (HUD minimap)
+	NestColors = { -- owner colour per nest spot, in Greybox's nest order (bird colour, nest markers)
 		Color3.fromRGB(230, 80, 80),
 		Color3.fromRGB(80, 150, 240),
 		Color3.fromRGB(90, 200, 100),

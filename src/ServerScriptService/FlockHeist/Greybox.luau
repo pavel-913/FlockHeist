@@ -12,7 +12,6 @@
 --   BreadSpot                             where the Bread Lady scatters bread
 --   BreadLadyPath (Order)                 where she walks in from (1) and out to (2)
 -- Snackers stroll the circle drawn by Map.Paths.PathLoop (its centre and width).
--- The minimap outlines parts tagged FlockHeistMapShape (MapRound attribute for round ones).
 
 local Workspace = game:GetService("Workspace")
 

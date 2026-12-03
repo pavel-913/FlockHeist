@@ -67,7 +67,7 @@ end
 local function breadLady(id: number)
 	local tuning = Config.Timeline.BreadLady
 	lady = makeLady(path[1])
-	lady:SetAttribute("MapIcon", "Bread piece") -- the minimap shows her while she is out (MatchClient)
+	lady:SetAttribute("MapIcon", "Bread piece") -- the compass shows her while she is out (MatchClient)
 	CollectionService:AddTag(lady, "FlockHeistMapEvent")
 	api.Announce("The Bread Lady is coming to the bench! Free bread!", "Reward", "Bread piece")
 	task.spawn(function()

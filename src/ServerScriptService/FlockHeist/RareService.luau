@@ -2,7 +2,7 @@
 -- RareService (raid experiment): announced rare spawns.
 --
 -- When MatchTimeline says so (Config.Timeline), a one-off Golden or Rainbow copy of a food spot's
--- loot appears beside it, with a server-wide announcement; it shows as a star on everyone's minimap.
+-- loot appears beside it, with a server-wide announcement; it shows as a star on everyone's compass.
 -- The rarity multiplies the payout when banked and the income as a trophy, and it stays with the
 -- trophy through raids. CargoService owns the cargo; this module picks the spot and announces it.
 

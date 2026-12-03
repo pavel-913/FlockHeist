@@ -167,7 +167,7 @@ local RUN = {
 		sharedFolder:SetAttribute("CalmOver", true) -- Order Up and the seagull may start
 	end,
 	Rare = function()
-		api.SpawnRare() -- RareService toasts it to everyone; the minimap shows a star
+		api.SpawnRare() -- RareService toasts it to everyone; the compass shows a star
 	end,
 	MidRare = function()
 		api.SpawnRare()

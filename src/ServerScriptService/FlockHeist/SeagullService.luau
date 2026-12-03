@@ -128,14 +128,15 @@ local function eligible(player: Player, now: number): boolean
 end
 
 local function pickTarget(): Player?
-	local best, bestDistance = nil, math.huge
+	local best, bestDistance, bestWanted = nil, math.huge, false
 	local now = os.clock()
 	for _, player in api.GetAirborneCarriers() do
 		local root = getRoot(player)
 		if root and not player:GetAttribute("InLeaves") and eligible(player, now) then -- leaves hide a bird
 			local distance = (root.Position - gull.Body.Position).Magnitude
-			if distance < bestDistance then
-				best, bestDistance = player, distance
+			local wanted = player:GetAttribute("HeatLevel") == "Wanted" -- Wanted birds first (HeatService)
+			if (wanted and not bestWanted) or (wanted == bestWanted and distance < bestDistance) then
+				best, bestDistance, bestWanted = player, distance, wanted
 			end
 		end
 	end

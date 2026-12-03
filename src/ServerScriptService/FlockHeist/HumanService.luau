@@ -17,7 +17,11 @@
 --               theft and squawks, so the food they guard is up for grabs.
 --
 -- Humans never hurt birds. A swat makes the bird drop its loot and leaves it dizzy.
--- They cannot fly, so altitude is safety: grab, then climb.
+-- They cannot fly, but guards (not snackers) swing upwards: a swat reaches Config.Human.UpSwingReach above
+-- the head, so hovering just over guarded food is not safe. Grab, then climb.
+--
+-- Heat (HeatService): the target's HeatLevel tunes the chase (startle, give-up time and distance). A guard
+-- who spots a Wanted bird whistles and every free human within Config.Heat.WhistleRadius joins the chase.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,8 +32,33 @@ local Workspace = game:GetService("Workspace")
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
+local HeatService = require(script.Parent:WaitForChild("HeatService"))
 
 local HumanService = {}
+
+-- True if a swat reaches a bird at `offset` from the top of the body. Every human reaches SwatRange around
+-- that point; an upward swinger also reaches a column SwatRange wide, from there to UpSwingReach above
+-- the top of the head (`headTop` studs above the body).
+function HumanService.reaches(offset: Vector3, headTop: number, upward: boolean): boolean
+	local tuning = Config.Human
+	if offset.Magnitude <= tuning.SwatRange then
+		return true
+	end
+	return upward
+		and offset.Y >= 0
+		and offset.Y <= headTop + tuning.UpSwingReach
+		and Vector3.new(offset.X, 0, offset.Z).Magnitude <= tuning.SwatRange
+end
+
+do -- self-check: the upward swing reaches higher than the plain swat, but no higher than UpSwingReach
+	local top = 2 + Config.Human.UpSwingReach
+	local range = Config.Human.SwatRange
+	assert(HumanService.reaches(Vector3.new(0, range, 0), 2, false), "reach: plain swat")
+	assert(HumanService.reaches(Vector3.new(0, top - 0.1, 0), 2, true), "reach: upward swing")
+	assert(not HumanService.reaches(Vector3.new(0, top + 0.1, 0), 2, true), "reach: above the swing")
+	assert(not HumanService.reaches(Vector3.new(range + 0.1, top - 0.1, 0), 2, true), "reach: beside the swing")
+	assert(not HumanService.reaches(Vector3.new(0, range + 0.1, 0), 2, false), "reach: snackers swing up")
+end
 
 local humans = {}
 local shelters: { Vector3 } = {} -- Greybox's rain shelters
@@ -88,6 +117,7 @@ local function setState(human, state: string, target: Player?)
 	end
 	human.State = state
 	human.Target = target
+	human.Joined = nil -- whistle(): set after this for a human who joins a Wanted chase
 	human.Body:SetAttribute("TargetId", if target then target.UserId else nil) -- clients: who is being chased
 	human.StateSince = os.clock()
 	human.Body:SetAttribute("State", state) -- visible in the Explorer and to playtest checks
@@ -95,6 +125,19 @@ end
 
 local function headPosition(human): Vector3
 	return human.Body.Position + Vector3.new(0, human.Body.Size.Y / 2, 0)
+end
+
+local function inReach(human, root: BasePart): boolean
+	return HumanService.reaches(root.Position - headPosition(human), human.HeadTop, human.Loop == nil) -- snackers flail, guards swing up
+end
+
+-- The Config.Heat.Levels entry of this bird; its fields override Config.Human's.
+local function heatOf(player: Player)
+	return Config.heatLevel(player:GetAttribute("Heat") or 0)
+end
+
+local function startleFor(player: Player): number
+	return heatOf(player).StartleSeconds or Config.Human.StartleSeconds
 end
 
 -- Slides the human along the ground toward `goal`. Returns true on arrival.
@@ -149,7 +192,7 @@ local function startSwat(human, target: Player, root: BasePart, now: number)
 	if now - human.LastSwat < Config.Human.SwatCooldown then
 		return
 	end
-	if (root.Position - headPosition(human)).Magnitude > Config.Human.SwatRange then
+	if not inReach(human, root) then
 		return
 	end
 	human.WindupUntil = now + Config.Human.SwatWindupSeconds
@@ -169,9 +212,10 @@ local function finishSwat(human, now: number)
 	human.Body.CFrame = human.Upright
 	human.LastSwat = now -- a miss still costs the full cooldown
 	local root = target and getRoot(target)
-	if root and (root.Position - headPosition(human)).Magnitude <= Config.Human.SwatRange then
+	if root and inReach(human, root) then
 		Sfx.play("SwatHit", human.Body)
 		shout(human, "Swat")
+		HeatService.add(target, Config.Heat.Gain.Swatted)
 		swat(target, human)
 	else
 		Sfx.play("SwatMiss", human.Body)
@@ -190,6 +234,21 @@ local function birdNearby(human): boolean
 	return false
 end
 
+-- Wanted: the guard who spotted `target` whistles; every human nearby who is not busy joins the chase.
+local function whistle(guard, target: Player, now: number)
+	Sfx.play("Whistle", guard.Body)
+	shout(guard, "Whistle")
+	for _, human in humans do
+		local free = (human.State == "Idle" or human.State == "Return" or human.State == "Walk") and now >= human.CalmUntil
+		if human ~= guard and free and (human.Body.Position - guard.Body.Position).Magnitude <= Config.Heat.WhistleRadius then
+			setState(human, "Chase", target)
+			human.Joined = target -- keeps chasing this bird even though it holds none of his food
+			human.StartleUntil = now + startleFor(target)
+			setMark(human, "!")
+		end
+	end
+end
+
 local function stepHuman(human, dt: number, now: number)
 	local tuning = Config.Human
 	local elapsed = now - human.StateSince
@@ -205,9 +264,12 @@ local function stepHuman(human, dt: number, now: number)
 			local thief = pickTarget(human)
 			if thief then
 				setState(human, "Chase", thief)
-				human.StartleUntil = now + tuning.StartleSeconds
+				human.StartleUntil = now + startleFor(thief)
 				setMark(human, "!")
 				shout(human, "Spot")
+				if not human.Loop and heatOf(thief).Name == "Wanted" then
+					whistle(human, thief, now)
+				end
 				return
 			end
 		end
@@ -238,7 +300,7 @@ local function stepHuman(human, dt: number, now: number)
 		if elapsed >= snacker.FlailSeconds then
 			human.Body.CFrame = human.FlailBase
 			setState(human, "Chase", human.Target)
-			human.StartleUntil = now + tuning.StartleSeconds -- same rules as every other chase
+			human.StartleUntil = now + startleFor(human.Target) -- same rules as every other chase
 			setMark(human, "!")
 			return
 		end
@@ -265,7 +327,7 @@ local function stepHuman(human, dt: number, now: number)
 		-- Their target dropped the loot (or left): go after whoever still has it.
 		local stillThief = false
 		if target then
-			stillThief = table.find(targetsOf(human), target) ~= nil
+			stillThief = target == human.Joined or table.find(targetsOf(human), target) ~= nil
 		end
 		if not stillThief then
 			target = pickTarget(human)
@@ -282,6 +344,7 @@ local function stepHuman(human, dt: number, now: number)
 			setState(human, "Return")
 			return
 		end
+		HeatService.onChased(target) -- no cooling while a human is after you
 
 		if now < human.StartleUntil then
 			setMark(human, "!")
@@ -296,7 +359,9 @@ local function stepHuman(human, dt: number, now: number)
 		end
 
 		local distance = (root.Position - human.Body.Position).Magnitude
-		if elapsed > human.GiveUpSeconds or distance > tuning.GiveUpDistance then
+		local heat = heatOf(target)
+		local giveUpSeconds = if human.Loop then human.GiveUpSeconds else heat.GiveUpSeconds or human.GiveUpSeconds
+		if elapsed > giveUpSeconds or distance > (heat.GiveUpDistance or tuning.GiveUpDistance) then
 			human.CalmUntil = now + tuning.CalmSeconds
 			shout(human, "GiveUp")
 			setState(human, "Return")
@@ -376,6 +441,8 @@ local function createHuman(post, folder: Instance, groundY: number)
 		BubbleText = bubbleText,
 		BubbleToken = 0,
 		Post = body.Position,
+		HeadTop = head.Position.Y + head.Size.Y / 2 - (body.Position.Y + size.Y / 2), -- top of the head above the body (inReach)
+		Joined = nil, -- whistle(): the Wanted bird this human chases without guarding its food
 		Defends = post.Defends, -- the Guard only: the bandstand he defends (targetsOf)
 		State = if snacker then "Walk" else "Idle",
 		Target = nil,

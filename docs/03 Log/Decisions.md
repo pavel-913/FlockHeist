@@ -7,6 +7,18 @@ updated: 2026-12-02
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-03: The compass replaces the minimap and the edge pointers
+
+**Decision:** The minimap, its Config keys (`Hud.Minimap*`, `Match.MinimapRange`) and FlightClient's nest, raid and track edge arrows are deleted. A top-centre compass carries their markers ([[UI Polish Spec v2]] section 4).
+**Why:** Pavel's redesign: one strip shows direction and every marker, and frees the top right for the timer and standings.
+**Trade-off:** No overhead view of the park. Bringing the minimap back means restoring it from git (commit before 2026-12-03).
+
+## 2026-12-03: Heat makes humans escalate; guards swing upwards
+
+**Decision:** Every bird has server-owned heat (HeatService); Wary and Wanted make humans react faster and chase longer, and Wanted calls in nearby humans and the hawk and seagull. Guards reach 8 studs above their heads, so hovering low over guarded food is no longer safe ([[Difficulty - Heat, Reach and Bots]] sections 2 and 3).
+**Why:** The match felt easy: hovering just out of reach and repeated grabs had no cost.
+**Trade-off:** Judgement calls not in the spec: snackers keep their 4 s chase; re-picking dropped food adds no heat; each failed grab of heavy guarded food at its spot adds +20 again; the seagull's random attack roll can still skip a Wanted bird. All change in HumanService, CargoService or SeagullService if the playtest disagrees.
+
 ## 2026-12-02: Lock only near your own nest, and only for resting trophies
 
 **Decision:** The Lock works only within `Config.Lock.Range` (40 studs) of your own nest, lasts 45 s (recharge 90 s), and blocks only grabs of trophies resting on the nest. It no longer knocks a lifted trophy loose, and dropped trophies lying away from the nest are not covered. The server publishes the button state as the `LockState` player attribute (Ready, Active, Recharging, TooFar, Off).

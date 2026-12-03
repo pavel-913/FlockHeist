@@ -161,12 +161,10 @@ end)
 local gui = player:WaitForChild("PlayerGui"):WaitForChild("FlockHeistHud")
 
 -- Pointers: an icon with a small arrow turning toward the target, at the screen edge.
---   TrackArrow   the thief carrying your trophy, after you tap the "stolen" toast (spec 4.6)
---   RaidArrow    your nest while it is being raided
---   NestArrow    your nest while you carry something (spec 4.4 and the first-minute guide)
 --   FoodArrow    the nearest food you can lift, in the guide's first step
--- One pointer at a time, in that order. All but the food pointer show only while their target is off
--- screen; the food pointer sits over the food when it is on screen. Rare spawns are on the minimap.
+--   NoseArrow    Explorer "Treasure nose"
+-- One pointer at a time, in that order. The food pointer sits over the food when it is on screen. Your nest,
+-- a raid on it and a tracked trophy are on the compass (MatchClient), which replaced their edge pointers.
 local function makeArrow(name: string, icon: string, color: Color3, onScreen: boolean)
 	local holder = Instance.new("Frame")
 	holder.Name = name
@@ -185,14 +183,11 @@ local function makeArrow(name: string, icon: string, color: Color3, onScreen: bo
 	turn.Interactable = false
 	turn.Parent = holder
 	UIStyle.hudText({ Name = "Arrow", Text = "\u{25B6}", TextSize = H.SmallText, Color = color, Size = UDim2.fromOffset(14, 14), Position = UDim2.new(1, 6, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Parent = turn })
-	return { Label = holder, Arrow = turn, Target = nil :: Vector3?, Part = nil :: BasePart?, Until = 0, OnScreen = onScreen }
+	return { Label = holder, Arrow = turn, Target = nil :: Vector3?, Until = 0, OnScreen = onScreen }
 end
-local trackArrow = makeArrow("TrackArrow", UIStyle.Icons.Target, C.Red, false)
-local raidArrow = makeArrow("RaidArrow", UIStyle.Icons.Warning, C.Red, false)
-local nestArrow = makeArrow("NestArrow", "Nest", C.Green, false)
 local foodArrow = makeArrow("FoodArrow", "Pin", C.Yellow, true) -- yellow: a hint, never red
 local noseArrow = makeArrow("NoseArrow", UIStyle.Icons.Star, C.Yellow, false) -- Explorer "Treasure nose"
-local POINTERS = { trackArrow, raidArrow, nestArrow, foodArrow, noseArrow } -- priority order
+local POINTERS = { foodArrow, noseArrow } -- priority order
 
 -- Stamina ring beside the bird (Config.Hud.StaminaRing, offset to its side): 12 dots, hidden when full, red under 25%.
 local RING_DOTS = 12
@@ -1364,14 +1359,9 @@ remotes:WaitForChild("Swatted").OnClientEvent:Connect(function(fromPosition: Vec
 	root.AssemblyAngularVelocity = Vector3.new(0, K.SpinSpeed, 0)
 end)
 
-remotes:WaitForChild("RaidAlert").OnClientEvent:Connect(function(nestPosition: Vector3)
-	raidArrow.Target = nestPosition
-	raidArrow.Until = os.clock() + Config.Raid.AlertSeconds
-end)
-
 -- Recovery window: one of your trophies left your nest. HudClient shows the red "stolen" banner; tapping it
--- sets a local TrackUntil attribute on the part (spec 4.5). From then on the part is highlighted and the
--- tracking pointer follows it; MatchClient puts a target on the minimap.
+-- sets a local TrackUntil attribute on the part (spec 4.5). From then on the part is highlighted; MatchClient
+-- puts it on the compass.
 local stolen: { [BasePart]: boolean } = {}
 remotes:WaitForChild("TrophyTaken").OnClientEvent:Connect(function(part: BasePart, seconds: number)
 	stolen[part] = true
@@ -1382,7 +1372,6 @@ end)
 
 local function updateTracking()
 	local now = os.clock()
-	trackArrow.Part = nil
 	for part in stolen do
 		local untilTime = part:GetAttribute("TrackUntil")
 		local tracking = part.Parent ~= nil and untilTime ~= nil and untilTime > now
@@ -1397,10 +1386,6 @@ local function updateTracking()
 		elseif glow and not tracking then
 			glow:Destroy()
 		end
-		if tracking then
-			trackArrow.Part = part
-			trackArrow.Until = untilTime
-		end
 	end
 end
 
@@ -1414,9 +1399,8 @@ landRing.Color3 = UIStyle.Colors.Yellow
 landRing.Visible = false
 landRing.Parent = player:WaitForChild("PlayerGui")
 
--- Your own nest, while you carry something and are not already there.
-local function updateNestPointer()
-	nestArrow.Target = nil
+-- The land ring on your own nest, while you carry something.
+local function updateLandRing()
 	landRing.Visible = false
 	if not player:GetAttribute("Carrying") then
 		return
@@ -1427,11 +1411,6 @@ local function updateNestPointer()
 			landRing.CFrame = CFrame.new(0, nest.Size.Y / 2 + 0.15, 0) * CFrame.Angles(math.rad(90), 0, 0) -- the axis is Z: lay it flat
 			landRing.Transparency = 0.3 + 0.25 * math.sin(os.clock() * 5)
 			landRing.Visible = true
-			local root = bird.Root
-			if root and (root.Position - nest.Position).Magnitude > Config.Raid.NestRadius * 2 then
-				nestArrow.Target = nest.Position
-				nestArrow.Until = math.huge
-			end
 		end
 	end
 end
@@ -1535,8 +1514,7 @@ end)
 local function updateArrow(arrow)
 	local holder = arrow.Label
 	local camera = Workspace.CurrentCamera
-	local part = arrow.Part
-	local target = if part then (if part.Parent then part.Position else nil) else arrow.Target
+	local target = arrow.Target
 	if not target or os.clock() > arrow.Until or not camera then
 		holder.Visible = false
 		return
@@ -1737,7 +1715,7 @@ RunService.RenderStepped:Connect(function(dt)
 	updateControls()
 	updateFeel(dt)
 	updateTracking()
-	updateNestPointer()
+	updateLandRing()
 	updateFoodPointer()
 	updateExplorer()
 	local shown = false

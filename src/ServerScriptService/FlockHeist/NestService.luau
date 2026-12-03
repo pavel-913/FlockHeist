@@ -124,7 +124,7 @@ local function setOwner(nest, player: Player?)
 	nest.Part.Color = if player then OWNED_COLOR else EMPTY_COLOR
 	nest.MovePrompt.Enabled = player == nil -- only free spots can be moved into
 	nest.IncomeCarry = 0
-	nest.Part:SetAttribute("OwnerId", if player then player.UserId else nil) -- for the minimap
+	nest.Part:SetAttribute("OwnerId", if player then player.UserId else nil) -- for the compass and nest markers
 	if player then
 		player:SetAttribute("LockOff", (allLocksOff or lockOff[player]) ~= nil or nil) -- joining during Golden Hour
 		byPlayer[player] = nest
@@ -146,7 +146,7 @@ local function createNest(spot, index: number, folder: Instance)
 	part.Color = EMPTY_COLOR
 	part.Material = Enum.Material.WoodPlanks
 	part.TopSurface = Enum.SurfaceType.Smooth
-	part:SetAttribute("NestIndex", index) -- picks the owner colour on the minimap and the nest marker
+	part:SetAttribute("NestIndex", index) -- picks the owner colour on the bird and the nest marker
 	part:SetAttribute("Multiplier", multiplier) -- a free spot's tag shows it
 	CollectionService:AddTag(part, "FlockHeistNest")
 	part.Parent = folder
@@ -494,7 +494,7 @@ function NestService.init(options)
 	end
 
 	-- Guardian "Alarm": the moment another bird stands on a nest whose owner has the node, the owner's raid
-	-- alert fires (pointer, red Lock, minimap flash), without waiting for a trophy to be lifted.
+	-- alert fires (red Lock, compass flash), without waiting for a trophy to be lifted.
 	local sinceAlarm = 0
 	RunService.Heartbeat:Connect(function(dt)
 		sinceAlarm += dt

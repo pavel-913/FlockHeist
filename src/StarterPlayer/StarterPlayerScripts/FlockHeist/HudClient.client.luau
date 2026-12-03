@@ -3,21 +3,21 @@
 -- white text with a thin dark outline), thin white line icons, colour only for state (yellow = tap me / affordable /
 -- reward, red = danger).
 -- It owns the HUD root, the ScreenGui "FlockHeistHud" with the one UIScale (UIStyle.attachHudScale);
--- FlightClient (action buttons, pointers) and MatchClient (minimap) put their pieces in it too.
+-- FlightClient (action buttons, pointers) puts its pieces in it too; MatchClient puts the compass on the top bar strip.
 --
--- Layout v4 (UI Polish Spec v2, part 1):
+-- Layout v4 (UI Polish Spec v2):
 --   Top left     the score pill (score and crumb, green income under them), Order Up under it, the event feed under
---                that. A bank's reward pop flies into the score (FlockHeistPop).
+--                that; on a phone the group fades while chat is open. A bank's reward pop flies into the score.
 --   Top right    the timer pill, the standings pill under it (top 3, crown on first, "You" in yellow as a 4th row when
---                you are lower; tap for the full list), both left of the minimap (MatchClient), which stays put.
---   Top centre   one toast pill (danger > reward > hint; danger has a red outline and stays while a human is still
---                chasing you; the "<item> stolen! Tap to track" toast can be tapped, spec 4.5; the guide's hint when
---                the slot is free). Too wide for the gap between the top groups, it drops under them.
+--                you are lower; tap for the full list), on the right margin.
+--   Top centre   the compass (MatchClient); one toast pill under it (danger > reward > hint; danger has a red outline
+--                and stays while a human is still chasing you; the "<item> stolen! Tap to track" toast can be tapped;
+--                the guide's hint when the slot is free). Too wide for the gap between the top groups, it drops under them.
 --   Phone, bottom left: Upgrades (no ring; Crumbs badge, yellow when something is affordable) and Lock (teal ring:
 --                full when ready, draining while protected, filling while recharging; red and pulsing while you are
---                raided), right of the move stick.
+--                raided; faint while too far from your nest to lock), right of the move stick.
 --   PC, bottom centre: U Upgrades and L Lock as round keycaps with labels at the end of the key row
---                (UIStyle.keyRowOffset); chat keeps the bottom left.
+--                (UIStyle.keyRowOffset); PC chat keeps the bottom left.
 --
 -- The Upgrades panel is a menu: it keeps the chunky look and lives in its own ScreenGui, FlockHeistMenu.
 
@@ -27,6 +27,7 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -42,23 +43,35 @@ local C = UIStyle.Colors
 local S = UIStyle.Size
 local T = UIStyle.TextSize
 local H = Config.Hud
+local L = UIStyle.Layout
 
 local touch = UIStyle.isTouch()
+
+-- Spec 4 "Chat and the score": on PC Roblox's chat window goes to the bottom left (its default is top left, where the
+-- score column hangs) and the key row is centred, so the bottom left is the chat's alone. On a phone the bottom left is
+-- the move stick: chat keeps its default top left, opens only when tapped, and the score group fades meanwhile
+-- (update()). Guarded: some places have no TextChatService chat.
+local chatWindow = nil
+local function placeChat()
+	if chatWindow then
+		chatWindow.VerticalAlignment = if touch then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom
+		chatWindow.HorizontalAlignment = Enum.HorizontalAlignment.Left
+	end
+end
+task.spawn(pcall, function()
+	local found = game:GetService("TextChatService"):WaitForChild("ChatWindowConfiguration", 10) -- may replicate a moment after us
+	if found and found:IsA("ChatWindowConfiguration") then
+		chatWindow = found
+		placeChat()
+	end
+end)
+
 -- Follows the device (a touch laptop, or Studio's emulator), so the layout switches with it.
 pcall(function()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
 		touch = UIStyle.isTouch()
+		placeChat()
 	end)
-end)
-
--- Roblox's chat window goes to the bottom left (its default is top left, where the score column hangs); on PC the key
--- row is centred, so the bottom left stays the chat's alone. Guarded: some places have no TextChatService chat.
-task.spawn(pcall, function()
-	local chatWindow = game:GetService("TextChatService"):WaitForChild("ChatWindowConfiguration", 10) -- may replicate a moment after us
-	if chatWindow and chatWindow:IsA("ChatWindowConfiguration") then
-		chatWindow.VerticalAlignment = Enum.VerticalAlignment.Bottom
-		chatWindow.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	end
 end)
 
 -- The HUD is designed for landscape only; phones may not turn to portrait.
@@ -66,7 +79,7 @@ player:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.Land
 -- Roblox's health bar is off (birds are never hurt); MatchClient turns the player list off, FlightClient the jump
 -- button (JumpHeight 0).
 pcall(function()
-	game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
 end)
 
 local gui = Instance.new("ScreenGui")
@@ -99,14 +112,23 @@ strip.Size = UDim2.fromScale(1, 1)
 strip.Parent = topbar
 
 -- A column hanging from the strip: its first pill is centred on the strip, the rest stack under it H.Gap apart.
-local function column(name: string, firstHeight: number, right: boolean): Frame
-	local f = Instance.new("Frame")
+-- The left one is a CanvasGroup so it can fade as one while phone chat is open; its padding keeps the pills' outlines
+-- and the score's pulse inside it (a CanvasGroup clips), and its position takes the padding back.
+local FADE_PAD, FADE_PAD_RIGHT = L.ScoreFadePad, L.ScoreFadePadRight
+local function column(name: string, firstHeight: number, right: boolean): GuiObject
+	local f = Instance.new(if right then "Frame" else "CanvasGroup")
 	f.Name = name
 	f.BackgroundTransparency = 1
 	f.AutomaticSize = Enum.AutomaticSize.XY
 	f.AnchorPoint = Vector2.new(if right then 1 else 0, 0)
-	f.Position = UDim2.new(0, H.Margin, 0.5, -firstHeight / 2) -- update() places the right one
+	f.Position = if right then UDim2.new(1, -H.Margin, 0.5, -firstHeight / 2) else UDim2.new(0, H.Margin - FADE_PAD, 0.5, -firstHeight / 2 - FADE_PAD)
 	f.Parent = strip
+	if not right then
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft, pad.PaddingTop, pad.PaddingBottom = UDim.new(0, FADE_PAD), UDim.new(0, FADE_PAD), UDim.new(0, FADE_PAD)
+		pad.PaddingRight = UDim.new(0, FADE_PAD_RIGHT)
+		pad.Parent = f
+	end
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Padding = UDim.new(0, H.Gap)
@@ -231,9 +253,59 @@ UIStyle.crumb({ Name = "Crumb", Size = UDim2.fromOffset(H.ChipIcon, H.ChipIcon),
 local incomeLabel = chipText({ Name = "Income", TextSize = H.ScoreIncomeText, LayoutOrder = 2, Parent = scoreColumn })
 incomeLabel.Size = UDim2.fromOffset(0, H.ScoreIncomeText + 2)
 
+-- Heat (Difficulty doc section 2, "On screen"): three small pips in the score pill, right of the score, filling from
+-- the bottom by the server's HeatLevel (the place in Config.Heat.Levels): none when Calm, yellow when Wary, all red and
+-- pulsing (update()) when Wanted.
+local heatColumn = Instance.new("Frame")
+heatColumn.Name = "Heat"
+heatColumn.BackgroundTransparency = 1
+heatColumn.AutomaticSize = Enum.AutomaticSize.XY
+heatColumn.LayoutOrder = 2
+heatColumn.Interactable = false
+heatColumn.Parent = scorePill
+local heatLayout = Instance.new("UIListLayout")
+heatLayout.SortOrder = Enum.SortOrder.LayoutOrder
+heatLayout.Padding = UDim.new(0, L.HeatPipGap)
+heatLayout.Parent = heatColumn
+local heatPulse = pulse(heatColumn)
+local heatPips = {}
+for index = 1, L.HeatPips do
+	local pip = Instance.new("Frame")
+	pip.Name = "Pip" .. index
+	pip.Size = UDim2.fromOffset(L.HeatPip, L.HeatPip)
+	pip.BackgroundTransparency = 1
+	pip.LayoutOrder = L.HeatPips - index -- pip 1 at the bottom
+	pip.Parent = heatColumn
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = pip
+	local rim = Instance.new("UIStroke")
+	rim.Color = C.White
+	rim.Transparency = H.PillOutlineTransparency
+	rim.Thickness = H.PillOutline
+	rim.Parent = pip
+	heatPips[index] = pip
+end
+local function showHeat()
+	local levels = Config.Heat.Levels
+	local place = 1
+	for index, def in levels do
+		if def.Name == player:GetAttribute("HeatLevel") then
+			place = index
+		end
+	end
+	local lit = math.round((place - 1) / math.max(#levels - 1, 1) * L.HeatPips)
+	local color = if place == #levels then C.Red else C.Yellow
+	for index, pip in heatPips do
+		pip.BackgroundColor3 = color
+		pip.BackgroundTransparency = if index <= lit then 0 else 1
+	end
+end
+player:GetAttributeChangedSignal("HeatLevel"):Connect(showHeat)
+showHeat()
+
 -- Standings, under the timer: the top 3 (crown on the match leader), and "You" in yellow as a 4th row when you are
 -- lower. Tap or click it for the full list (UIStyle.Layout.StandingsMaxRows), which closes by itself.
-local L = UIStyle.Layout
 local standings = UIStyle.infoChip({ ClassName = "TextButton", Name = "Standings", Size = UDim2.fromOffset(L.StandingsWidth, 0), LayoutOrder = 2, Parent = rightColumn })
 standings:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, L.ListCorner) -- fwjelaa-ignore: findfirstchild-chain (infoChip always makes it)
 local standingRows = {}
@@ -694,6 +766,9 @@ local TOAST_ICON = { Danger = UIStyle.Icons.Warning, Reward = "Crumb" } -- "Crum
 -- argument at each call site if a toast ever lands in the wrong colour.
 -- Red is only for danger: being raided (and a stolen trophy, sent as its own toast). Everything else is white.
 local DANGER_WORDS = { "raided you" }
+-- The raid banner (spec v2 section 3), from RaidAlert while the raid is happening.
+local RAID_TEXT = "%s is raiding your nest!"
+local RAID_TEXT_NO_THIEF = "Your nest is being raided!" -- the Guardian alarm sends no thief
 local REWARD_WORDS = { "got it", "revenge", "snatched", "shutdown", "bounty", "on a roll", "level %d", "catch%-up", "stole a", "raided a", "%+%d" }
 -- Hints that show only their first few times (the tag on the item says it after that).
 local LIMITED_HINTS = { ["too heavy"] = H.HeavyHintTimes }
@@ -762,6 +837,7 @@ end
 
 local function display(item)
 	showing = item
+	item.ShownAt = os.clock() -- push() works out a cut-in toast's time left from it
 	showToken += 1
 	local token = showToken
 	local image = item.Icon or TOAST_ICON[item.Kind]
@@ -821,6 +897,17 @@ local function push(item)
 		display(item) -- the guide's hint gives way to anything; update() brings it back
 	elseif PRIORITY[item.Kind] > PRIORITY[showing.Kind] then
 		display(item) -- danger cuts in; what was showing is dropped
+	elseif item.Action and not showing.Action and item.Kind == showing.Kind then
+		-- A tappable toast (the "stolen! Tap to track" one, whose window is already running) cuts in over a plain one of
+		-- the same kind (the raid banner); the plain one comes back after it for the time it had left. It has no Action,
+		-- so it can never cut in again itself.
+		local left = (showing.Seconds or H.ToastSeconds) - (os.clock() - (showing.ShownAt or os.clock()))
+		if left > 0 then
+			local back = table.clone(showing)
+			back.Seconds = left
+			enqueue(back)
+		end
+		display(item)
 	else
 		enqueue(item)
 	end
@@ -978,8 +1065,10 @@ remotes:WaitForChild("Notify").OnClientEvent:Connect(function(message: string, k
 	local headline = string.match(message, "^(.-)\n") or message
 	local banked = string.match(headline, "^%+(%d+) Crumbs")
 	if banked then
-		rewardPop(tonumber(banked) :: number) -- the pop is the reward: no toast
-		return
+		rewardPop(tonumber(banked) :: number)
+		if not string.find(headline, "%(x%d+%)") then
+			return -- the pop is the reward: no toast, unless an Order Up multiplied it ("(x3)"), which only the toast says
+		end
 	end
 	for start, times in LIMITED_HINTS do
 		if string.find(string.lower(headline), start, 1, true) == 1 then
@@ -994,7 +1083,7 @@ remotes:WaitForChild("Notify").OnClientEvent:Connect(function(message: string, k
 end)
 
 -- Spec 4.5: one of your trophies was lifted off your nest. A red toast; tapping it starts tracking
--- (FlightClient's pointer and highlight, MatchClient's minimap target read the part's TrackUntil).
+-- (FlightClient's highlight and MatchClient's compass marker read the part's TrackUntil).
 remotes:WaitForChild("TrophyTaken").OnClientEvent:Connect(function(part: BasePart, seconds: number, thief: Player?, itemName: string?)
 	local takenAt = os.clock()
 	push({
@@ -1005,6 +1094,16 @@ remotes:WaitForChild("TrophyTaken").OnClientEvent:Connect(function(part: BasePar
 		Action = function()
 			part:SetAttribute("TrackUntil", takenAt + seconds) -- a local attribute: only this client sees it
 		end,
+	})
+end)
+
+-- Spec v2 section 3: the danger banner while your nest is being raided (red outline and warning icon, under the
+-- compass); MatchClient flashes the compass's house at the same time.
+remotes:WaitForChild("RaidAlert").OnClientEvent:Connect(function(_nestPosition: Vector3, thief: Player?)
+	push({
+		Kind = "Danger",
+		Headline = if thief then string.format(RAID_TEXT, thief.DisplayName) else RAID_TEXT_NO_THIEF,
+		Seconds = Config.Raid.AlertSeconds,
 	})
 end)
 
@@ -1040,6 +1139,7 @@ local function setStanding(row, index: number, p: Player, leaderId: number?)
 end
 
 local wasAffordable = false
+local chatOpen, chatCheckedAt = false, 0
 
 local function update(dt: number)
 	local now = Workspace:GetServerTimeNow()
@@ -1048,6 +1148,8 @@ local function update(dt: number)
 
 	-- Score: green income (yellow in guide step 5.4).
 	scoreLabel.Text = commas(scoreShown(dt))
+	local levels = Config.Heat.Levels
+	heatPulse.Scale = if player:GetAttribute("HeatLevel") == levels[#levels].Name then 1 + L.HeatPulse * math.abs(math.sin(os.clock() * math.pi / H.RaidPulseSeconds)) else 1
 	local income = player:GetAttribute("Income") or 0
 	incomeLabel.Text = string.format("+%s/s", if income < 10 then string.format("%.1f", income) else tostring(math.floor(income)))
 	incomeLabel.TextColor3 = if player:GetAttribute("GuideStep") == 4 then C.Yellow else C.Green
@@ -1056,11 +1158,18 @@ local function update(dt: number)
 		strip.Position = UDim2.fromOffset(inset.Min.X / topScale.Scale, inset.Min.Y / topScale.Scale)
 		strip.Size = UDim2.fromOffset(inset.Width / topScale.Scale, inset.Height / topScale.Scale)
 	end
-	-- Top right: the timer and standings end H.Gap left of the minimap, which keeps the corner.
 	local view = gui.AbsoluteSize / scale
-	local ts = math.max(topScale.Scale, 0.01)
-	local rightX = gui.AbsolutePosition.X + (view.X - H.Margin - UIStyle.minimapSize() - H.Gap) * scale
-	rightColumn.Position = UDim2.new(0, (rightX - strip.AbsolutePosition.X) / ts, 0.5, -H.ChipHeight / 2)
+
+	-- Phone: the score group fades out while Roblox's chat is open over it, and back when it closes.
+	if os.clock() - chatCheckedAt >= L.ChatCheckSeconds then
+		chatCheckedAt = os.clock()
+		local ok, active = pcall(StarterGui.GetCore, StarterGui, "ChatActive")
+		local open = touch and ok and active == true
+		if open ~= chatOpen then
+			chatOpen = open
+			TweenService:Create(leftColumn, TweenInfo.new(L.ScoreFadeSeconds), { GroupTransparency = if open then 1 else 0 }):Play()
+		end
+	end
 
 	-- Standings: the top 3 and you; the full list while opened. Shut during the countdown (toast slot).
 	local hype = player.PlayerGui:FindFirstChild("FlockHeistHype")
@@ -1134,7 +1243,8 @@ local function update(dt: number)
 
 	-- Lock: dark face, white padlock (PC: the key), no text. Ready: a full teal ring. Active (protected): teal padlock,
 	-- the ring drains. Recharging: the teal ring fills (dots), the padlock dimmed. Raided: red ring, pulsing. Off (Golden
-	-- Hour): grey. The "too far from nest" state comes in batch 2.
+	-- Hour): grey. Too far from your nest (the server's LockState "TooFar"; the button would only say "Fly home"): no
+	-- teal, a faint white ring and a dimmed padlock.
 	local lockedFor = (player:GetAttribute("LockedUntil") or 0) - now
 	local readyIn = (player:GetAttribute("LockReadyAt") or 0) - now
 	local off = player:GetAttribute("LockOff")
@@ -1147,7 +1257,7 @@ local function update(dt: number)
 	lockPop.Scale = 1
 	face.BackgroundColor3, face.BackgroundTransparency = C.Charcoal, 1 - H.RoundOpacity
 	lockGlyph(C.White, 0)
-	lock.Rim.Enabled = true
+	lock.Rim.Enabled, lock.Rim.Transparency = true, 0
 	if os.clock() < raidUntil and lockedFor <= 0 and readyIn <= 0 and not off then
 		lock.Rim.Color = C.Red
 		lockPop.Scale = 1 + 0.15 * math.abs(math.sin(os.clock() * math.pi / H.RaidPulseSeconds))
@@ -1164,6 +1274,11 @@ local function update(dt: number)
 		lock.Rim.Enabled = false
 		lockGlyph(C.White, 0.5)
 		setLockRing(1 - readyIn / Config.Lock.RechargeSeconds, H.LockRing)
+	elseif player:GetAttribute("LockState") == "TooFar" then
+		lock.Rim.Color = C.White
+		lock.Rim.Transparency = H.PillOutlineTransparency
+		lockGlyph(C.White, 0.5)
+		setLockRing(0, C.White)
 	else
 		lock.Rim.Color = H.LockRing
 		setLockRing(0, C.White)
@@ -1215,10 +1330,12 @@ local function update(dt: number)
 		orderRow.Visible = false
 	end
 
-	-- The toast, screen-centred. High slot: H.Margin under the top bar, between the left column (score, Order Up) and
-	-- the standings. When its text needs more room than that, the low slot: H.Gap under both columns, between the
-	-- Upgrades panel (when open) and the minimap. It narrows (the text truncates) to keep clear of them.
+	-- The toast, screen-centred. High slot: H.Gap under the compass (MatchClient), between the left column (score, Order
+	-- Up) and the standings. When its text needs more room than that, the low slot: H.Gap under both columns, from the
+	-- Upgrades panel (when open) to the right margin. It narrows (the text truncates) to keep clear of them.
 	local scoreBox, standingsBox = box(scorePill, scale), box(standings, scale)
+	local compass = strip:FindFirstChild("Compass")
+	local highY = if compass then box(compass, scale).Max.Y + H.Gap else H.Margin
 	local leftBottom = if orderRow.Visible then box(orderRow, scale).Max.Y else scoreBox.Max.Y
 	local leftEdge = if orderRow.Visible then math.max(scoreBox.Max.X, box(orderRow, scale).Max.X) else scoreBox.Max.X
 	local lowLeft = H.Margin
@@ -1234,11 +1351,11 @@ local function update(dt: number)
 		local iconRoom = if toastIcon.Visible or toastCrumb.Visible then TOAST_ICON_SIZE + 4 else 0
 		local need = TextService:GetTextSize(toastText.Text, toastText.TextSize, toastText.Font, Vector2.new(math.huge, math.huge)).X + iconRoom + 2 * H.ChipPadding
 		if need <= highRoom then
-			toastFrame.Position = UDim2.new(0.5, 0, 0, H.Margin)
+			toastFrame.Position = UDim2.new(0.5, 0, 0, highY)
 			toastMaxWidth = math.max(H.ToastMinWidth, highRoom)
 		else
 			toastFrame.Position = UDim2.new(0.5, 0, 0, math.max(leftBottom, standingsBox.Max.Y) + H.Gap)
-			toastMaxWidth = math.max(H.ToastMinWidth, room(lowLeft, H.Margin + UIStyle.minimapSize()))
+			toastMaxWidth = math.max(H.ToastMinWidth, room(lowLeft, H.Margin))
 		end
 		layoutToast()
 	end

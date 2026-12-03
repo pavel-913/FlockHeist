@@ -18,6 +18,7 @@ local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
 local CargoQuirks = require(script.Parent:WaitForChild("CargoQuirks"))
+local HeatService = require(script.Parent:WaitForChild("HeatService"))
 
 local CargoService = {}
 
@@ -402,6 +403,7 @@ local function bank(cargo, nest)
 		return
 	end
 
+	setRoll(cargo, nil) -- the hidden original must not sparkle or glow while it waits (its respawn rolls again)
 	local part = cargo.Part
 	part.Anchored = true
 	part.CanCollide = false
@@ -482,6 +484,13 @@ local function tryGrab(cargo, player: Player)
 	updateLabel(cargo)
 	Sfx.play("Grab", cargo.Part)
 
+	-- Heat: taking a snack from a hand, or guarded food from its spot (not picking it up again after a drop).
+	if cargo.InHand then
+		HeatService.add(player, Config.Heat.Gain.Snacker)
+	elseif cargo.Guard and not cargo.Thief and (cargo.Part.Position - cargo.Home.Position).Magnitude <= 1 then
+		HeatService.add(player, Config.Heat.Gain.Guarded)
+	end
+
 	local lift = totalLift(cargo)
 	local wasHeld = cargo.InHand or cargo.Thief ~= nil
 	if cargo.Thief then
@@ -540,7 +549,7 @@ function createCargo(entry, folder: Instance)
 	if entry.Rarity then
 		dressRare(part, entry.Rarity)
 		if entry.OneOff then
-			CollectionService:AddTag(part, "FlockHeistRare") -- the minimap shows loose rare spawns
+			CollectionService:AddTag(part, "FlockHeistRare") -- the compass shows loose rare spawns
 		end
 	end
 	part.CanCollide = entry.Holder == nil -- birds must not bump into food held overhead
@@ -548,7 +557,7 @@ function createCargo(entry, folder: Instance)
 	part:SetAttribute("Weight", def.Weight)
 	if entry.Trophy then
 		part:SetAttribute("TrophyOwner", entry.Trophy.Owner.UserId) -- lets the client label raid prompts
-		CollectionService:AddTag(part, "FlockHeistTrophy") -- the minimap finds your stolen trophy
+		CollectionService:AddTag(part, "FlockHeistTrophy") -- the compass finds your stolen trophy
 	end
 
 	local ropePoint = Instance.new("Attachment")

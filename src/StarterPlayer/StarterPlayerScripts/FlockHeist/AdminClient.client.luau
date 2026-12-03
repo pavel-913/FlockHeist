@@ -1,7 +1,7 @@
 --!nonstrict
 -- AdminClient: the admin panel for running playtests (AdminService is the server side and checks every action).
 -- Only admins get the FlockHeistAdmin ScreenGui (the Admin Panel v3 look); for everyone else this script just waits.
--- F2 on PC, the gear button under the minimap on phone. Its pages are rebuilt here from v3's own parts (tab,
+-- F2 on PC, and the gear button under the standings. Its pages are rebuilt here from v3's own parts (tab,
 -- header, green and red button, key/value row), so the look stays v3's. Numbers: Config.Admin.
 
 local Players = game:GetService("Players")
@@ -436,25 +436,30 @@ UserInputService.InputBegan:Connect(function(input)
 		toggle()
 	end
 end)
--- Phone: a gear button H.Gap under the minimap, its face left-aligned with the minimap's left edge, so it stays clear
--- of the thumb arc's Grab button (right edge on the margin) and of the standings left of the minimap.
--- It stays in this ScreenGui (so it still shows over the results screen) at the HUD's scale.
-if UIStyle.isTouch() then
+-- Spec 4 "Everywhere": a small gear button H.Gap under the standings (HudClient's top bar), its face right-aligned with
+-- them, on phone and PC (F2 still works on PC). It stays in this ScreenGui (so it still shows over the results screen)
+-- at the HUD's scale.
+do
 	local H = Config.Hud
 	local gear = UIStyle.roundButton({ Name = "AdminButton", Size = H.AdminButton, Line = "Gear", Parent = gui })
 	local gearScale = Instance.new("UIScale")
 	gearScale.Parent = gear.Button
 	gear.Button.Activated:Connect(toggle)
+	local standings: GuiObject? = nil -- found once, looked for again only if it goes
 	RunService.RenderStepped:Connect(function()
-		local hud = player.PlayerGui:FindFirstChild("FlockHeistHud")
-		local map = hud and hud:FindFirstChild("Minimap")
-		if not map then
+		if not standings or not standings.Parent then
+			local topbar = player.PlayerGui:FindFirstChild("FlockHeistTopbar")
+			standings = topbar and topbar:FindFirstChild("Standings", true)
+		end
+		gear.Button.Visible = standings ~= nil and standings.Visible and standings.AbsoluteSize.X > 0
+		if not gear.Button.Visible then
 			return
 		end
 		local scale = UIStyle.hudScale()
 		gearScale.Scale = scale
 		local inset = (math.max(H.AdminButton, H.HitArea) - H.AdminButton) / 2 * scale -- hit area beyond the face
-		local at = map.AbsolutePosition - gui.AbsolutePosition
-		gear.Button.Position = UDim2.fromOffset(at.X - inset, at.Y + map.AbsoluteSize.Y + H.Gap * scale - inset)
+		local hit = math.max(H.AdminButton, H.HitArea) * scale
+		local at = standings.AbsolutePosition + standings.AbsoluteSize - gui.AbsolutePosition -- its bottom-right corner
+		gear.Button.Position = UDim2.fromOffset(at.X + inset - hit, at.Y + H.Gap * scale - inset)
 	end)
 end

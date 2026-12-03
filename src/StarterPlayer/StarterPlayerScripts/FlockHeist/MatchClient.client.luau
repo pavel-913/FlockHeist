@@ -3,9 +3,9 @@
 --
 --   Centre        at match end: the results screen: the top three birds on a podium, your rewards (XP, Feathers,
 --                 a level-up, an award), and a Continue button that opens the menu (MenuClient).
---   Top right     a round minimap (in the HUD root) that turns with the camera: faint outlines of the landmarks (tree,
---                 bandstand, cafe, cart, the path loop), free nest spots, you, your nest, other nests in owner colours,
---                 the crown, rare spawns, and a trophy you track (its local TrackUntil attribute, after the "stolen" banner).
+--   Top centre    the compass (UI Polish Spec v2; it replaced the minimap), on HudClient's top bar strip: a line with
+--                 ticks and N, E, S, W turning with the camera; markers for your nest (with distance; red flash while
+--                 raided), rares, the leader, the world event, a trophy you track (with distance) and a flock scatter.
 --
 -- Everything here only reads: match state comes from attributes on ReplicatedStorage.FlockHeist,
 -- scores from leaderstats.Score, and world things from CollectionService tags the server sets.
@@ -23,13 +23,12 @@ local Config = require(sharedFolder:WaitForChild("Config"))
 local UIStyle = require(sharedFolder:WaitForChild("UIStyle"))
 local remotes = sharedFolder:WaitForChild("Remotes")
 
-local tuning = Config.Match
 local C = UIStyle.Colors
 local S = UIStyle.Size
 local T = UIStyle.TextSize
 local I = UIStyle.Icons
 
--- Roblox's player list sits top right on PC, over the minimap; our leaderboard replaces it.
+-- Roblox's player list sits top right on PC, over the timer and standings; the standings replace it.
 game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 
 local gui = Instance.new("ScreenGui")
@@ -428,76 +427,94 @@ sharedFolder:GetAttributeChangedSignal("MatchState"):Connect(function()
 	end
 end)
 
--- Minimap ------------------------------------------------------------------
+-- Compass ------------------------------------------------------------------
+-- UI Polish Spec v2, section 4: it replaces the minimap. Top centre, screen-centred on the top bar strip (HudClient's
+-- FlockHeistTopbar, so it shares the HUD scale and hides with the top bar), between the score pill and the timer
+-- column. A thin line with ticks and N, E, S, W turning with the camera (UIStyle.Layout.CompassDegrees end to end).
+-- Markers float on the line; markers out of range are pinned to its ends. HudClient puts the toast under it.
 
--- Round, UIStyle.minimapSize() points, in the HUD root (HudClient's ScreenGui and its one UIScale).
 local H = Config.Hud
-local map = Instance.new("CanvasGroup") -- a CanvasGroup clips its children to the round corner
-map.Name = "Minimap"
-map.Size = UDim2.fromOffset(UIStyle.minimapSize(), UIStyle.minimapSize())
-map.Position = UDim2.new(1, -H.Margin, 0, H.Margin) -- top right; AdminClient puts the admin gear under it
-map.AnchorPoint = Vector2.new(1, 0)
-map.BackgroundColor3 = Color3.fromRGB(60, 110, 60)
-map.BackgroundTransparency = 1 - H.MinimapOpacity
-map.Interactable = false
-map.Parent = player.PlayerGui:WaitForChild("FlockHeistHud")
-corner(map, UDim.new(1, 0))
-local rim = Instance.new("UIStroke")
-rim.Thickness = H.MinimapOutline
-rim.Color = C.White
-rim.Parent = map
+local L = UIStyle.Layout
+local topbar = player.PlayerGui:WaitForChild("FlockHeistTopbar")
+local strip = topbar:WaitForChild("Strip")
+local topScale = topbar:WaitForChild("UIScale") :: UIScale
+local hud = player.PlayerGui:WaitForChild("FlockHeistHud") -- the toast is centred on it; so is the compass
 
-local me = UIStyle.label({ Name = "Me", Text = "\u{25B2}", TextSize = T.Label, Color = C.White, Outlined = true, Size = UDim2.fromOffset(18, 18), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = map })
-me.ZIndex = 5
+local compass = Instance.new("Frame")
+compass.Name = "Compass"
+compass.BackgroundTransparency = 1
+compass.AnchorPoint = Vector2.new(0.5, 0)
+compass.Size = UDim2.fromOffset(L.CompassWidth, L.CompassHeight)
+compass.Interactable = false
+compass.Parent = strip
 
-local blips: { [Instance]: GuiObject } = {}
+-- A white bar with a thin charcoal outline: the line and its ticks.
+local function bar(name: string, size: UDim2): Frame
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Size = size
+	f.BackgroundColor3 = C.White
+	f.BorderSizePixel = 0
+	f.Interactable = false
+	local s = Instance.new("UIStroke")
+	s.Color = C.Charcoal
+	s.Thickness = 1
+	s.Transparency = L.CompassOutlineTransparency
+	s.Parent = f
+	f.Parent = compass
+	return f
+end
+bar("Line", UDim2.new(1, 0, 0, L.CompassStroke)).Position = UDim2.new(0.5, 0, 0, L.CompassLine)
 
--- A blip is an icon (image) or, for other birds' nests, a dot in the owner's colour.
-local function makeBlip(key: Instance, image: string?, color: Color3, size: number, z: number): GuiObject
-	local blip = blips[key]
-	if blip then
-		return blip
-	end
-	if image then
-		blip = UIStyle.icon({ Image = image, Size = UDim2.fromOffset(size, size), Parent = map })
+-- Ticks every CompassTickEvery degrees (bearing: 0 = north = -Z, 90 = east = +X); the four letters take the ticks'
+-- place at 0, 90, 180 and 270.
+local LETTERS = { [0] = "N", [90] = "E", [180] = "S", [270] = "W" }
+local ticks: { { Angle: number, Frame: GuiObject } } = {}
+for angle = 0, 359, L.CompassTickEvery do
+	local mark
+	if LETTERS[angle] then
+		mark = UIStyle.chipText({ Name = LETTERS[angle], Text = LETTERS[angle], TextSize = L.CompassLetterText, Size = UDim2.fromOffset(L.CompassLetterBox, L.CompassLetterBox), AnchorPoint = Vector2.new(0.5, 0.5), Parent = compass })
+		mark.ZIndex = 2
 	else
-		blip = Instance.new("Frame")
-		blip.Size = UDim2.fromOffset(size, size)
-		blip.BackgroundColor3 = color
-		blip.Parent = map
-		corner(blip, UDim.new(0.5, 0))
+		mark = bar("Tick" .. angle, UDim2.fromOffset(L.CompassStroke, if angle % 45 == 0 then L.CompassTickLong else L.CompassTick))
 	end
-	blip.ZIndex = z
-	blip.AnchorPoint = Vector2.new(0.5, 0.5)
-	blips[key] = blip
-	return blip
+	table.insert(ticks, { Angle = angle, Frame = mark })
 end
 
--- Landmark outlines (parts Greybox tags FlockHeistMapShape): faint, under everything else, turned with the
--- camera like the rest of the map. Made once per part.
-local MIN_SHAPE = 4 -- points: small landmarks stay visible
-local shapes: { [BasePart]: Frame } = {}
-local function shapeFor(part: BasePart): Frame
-	local shape = shapes[part]
-	if shape then
-		return shape
+local function bearing(v: Vector3): number
+	return math.deg(math.atan2(v.X, -v.Z))
+end
+
+local function wrap(degrees: number): number
+	return (degrees + 180) % 360 - 180
+end
+
+local markers: { [Instance]: { Frame: Frame, Icon: ImageLabel, Distance: TextLabel, Side: number? } } = {}
+
+-- A marker: its icon on a (normally clear) disc that turns red for the raid flash, and a distance under it.
+local function makeMarker(key: Instance, image: string?, z: number)
+	local m = markers[key]
+	if m then
+		return m
 	end
-	shape = Instance.new("Frame")
-	shape.Name = "Shape_" .. part.Name
-	shape.AnchorPoint = Vector2.new(0.5, 0.5)
-	shape.BackgroundTransparency = 1
-	shape.ZIndex = 1
-	shape.Parent = map
-	if part:GetAttribute("MapRound") then
-		corner(shape, UDim.new(1, 0))
-	end
-	local line = Instance.new("UIStroke")
-	line.Color = C.White
-	line.Transparency = 0.55
-	line.Thickness = 1
-	line.Parent = shape
-	shapes[part] = shape
-	return shape
+	local holder = Instance.new("Frame")
+	holder.Name = "Marker"
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Size = UDim2.fromOffset(L.CompassMarker, L.CompassMarker)
+	holder.BackgroundColor3 = C.Red
+	holder.BackgroundTransparency = 1
+	holder.ZIndex = z
+	holder.Interactable = false
+	holder.Parent = compass
+	corner(holder, UDim.new(1, 0))
+	local icon = UIStyle.icon({ Image = image, Size = UDim2.fromScale(1, 1), Parent = holder })
+	icon.ZIndex = z
+	local distance = UIStyle.chipText({ Name = "Distance", TextSize = L.CompassDistanceText, Size = UDim2.fromOffset(L.CompassDistanceWidth, L.CompassDistanceText), Position = UDim2.new(0.5, 0, 1, L.CompassDistanceGap), AnchorPoint = Vector2.new(0.5, 0), Parent = holder, Visible = false })
+	distance.ZIndex = z
+	m = { Frame = holder, Icon = icon, Distance = distance }
+	markers[key] = m
+	return m
 end
 
 local raidUntil = 0
@@ -505,115 +522,121 @@ remotes:WaitForChild("RaidAlert").OnClientEvent:Connect(function()
 	raidUntil = os.clock() + Config.Raid.AlertSeconds
 end)
 
-local function updateMap()
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
+-- Width: at most CompassWidth, centred on the screen, H.Gap clear of the score pill and the timer column.
+local function layoutCompass(): number
+	local scale = math.max(topScale.Scale, 0.01)
+	local centre = hud.AbsolutePosition.X + hud.AbsoluteSize.X / 2
+	local width = L.CompassWidth
+	local left = strip:FindFirstChild("TopLeft")
+	local score = left and left:FindFirstChild("ScorePill", true)
+	local right = strip:FindFirstChild("TopRight")
+	if score and right then
+		local room = math.min(centre - (score.AbsolutePosition.X + score.AbsoluteSize.X), right.AbsolutePosition.X - centre) / scale - H.Gap
+		width = math.clamp(2 * room, L.CompassMinWidth, L.CompassWidth)
+	end
+	compass.Size = UDim2.fromOffset(math.floor(width), L.CompassHeight)
+	compass.Position = UDim2.new(0, (centre - strip.AbsolutePosition.X) / scale, 0.5, -L.CompassLine) -- the line level with the top pills' centres
+	return width
+end
+
+local function updateCompass()
+	local width = layoutCompass()
 	local camera = Workspace.CurrentCamera
-	if not root or not camera then
+	if not camera then
 		return
 	end
+	local half = width / 2
+	local span = L.CompassDegrees / 2
+	-- Looking nearly straight down (or up) the flat look vector is tiny and wobbles: the camera's up vector (down) or
+	-- its reverse (up) points the way the screen's top faces instead.
 	local look = camera.CFrame.LookVector
-	local forward = Vector3.new(look.X, 0, look.Z)
-	if forward.Magnitude < 0.01 then
-		forward = Vector3.new(0, 0, -1)
+	if Vector3.new(look.X, 0, look.Z).Magnitude < L.CompassFlatMin then
+		look = if look.Y < 0 then camera.CFrame.UpVector else -camera.CFrame.UpVector
 	end
-	forward = forward.Unit
-	local right = Vector3.new(-forward.Z, 0, forward.X)
-	local size = UIStyle.minimapSize() -- follows the device (touch or mouse)
-	map.Size = UDim2.fromOffset(size, size)
-	local radius = size / 2
-	local scale = radius / tuning.MinimapRange
-	local center = root.Position
-
-	-- Your own heading, relative to the camera (the map is turned so "up" is where the camera looks).
-	local facing = root.CFrame.LookVector
-	me.Rotation = math.deg(math.atan2(facing:Dot(right), facing:Dot(forward)))
-
-	for _, part in CollectionService:GetTagged("FlockHeistMapShape") do
-		local shape = shapeFor(part)
-		local offset = part.Position - center
-		shape.Position = UDim2.new(0.5, offset:Dot(right) * scale, 0.5, -offset:Dot(forward) * scale)
-		shape.Size = UDim2.fromOffset(math.max(MIN_SHAPE, part.Size.X * scale), math.max(MIN_SHAPE, part.Size.Z * scale))
-		local axis = part.CFrame.RightVector -- the part's X axis, as the map shows it
-		shape.Rotation = math.deg(math.atan2(-axis:Dot(forward), axis:Dot(right)))
+	local heading = bearing(look)
+	for _, tick in ticks do
+		local delta = wrap(tick.Angle - heading)
+		tick.Frame.Visible = math.abs(delta) <= span
+		tick.Frame.Position = UDim2.new(0.5, delta / span * half, 0, L.CompassLine)
 	end
 
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local seen = {}
-	local function place(key: Instance, position: Vector3, image: string?, color: Color3, size: number, z: number)
-		local blip = makeBlip(key, image, color, size, z)
-		local offset = position - center
-		local x, y = offset:Dot(right) * scale, -offset:Dot(forward) * scale
-		local length = math.sqrt(x * x + y * y)
-		local edge = radius - size / 2 - 2
-		if length > edge then -- pinned to the rim, so far things still show their direction
-			x, y = x / length * edge, y / length * edge
+	local function place(key: Instance, position: Vector3, image: string?, z: number, showDistance: boolean?)
+		local m = makeMarker(key, image, z)
+		local from = if root then root.Position else camera.CFrame.Position
+		local offset = position - from
+		local edge = half - L.CompassMarker / 2
+		local delta = wrap(bearing(offset) - heading)
+		-- Straight behind you the sign of delta flips with every small turn: keep the side it was pinned to.
+		if m.Side and math.abs(delta) > 180 - L.CompassBehindHold then
+			delta = m.Side * math.abs(delta)
 		end
-		blip.Position = UDim2.new(0.5, x, 0.5, y)
+		if delta ~= 0 then
+			m.Side = math.sign(delta)
+		end
+		local x = math.clamp(delta / span * half, -edge, edge) -- pinned to the ends
+		m.Frame.Position = UDim2.new(0.5, x, 0, L.CompassLine)
+		m.Distance.Visible = showDistance == true
+		if showDistance then
+			m.Distance.Text = string.format("%dm", math.floor(Vector3.new(offset.X, 0, offset.Z).Magnitude + 0.5))
+		end
 		seen[key] = true
+		return m
 	end
 
+	-- Your nest: the house with its distance; it flashes on a red disc while you are raided.
 	for _, nest in CollectionService:GetTagged("FlockHeistNest") do
-		local ownerId = nest:GetAttribute("OwnerId")
-		if ownerId then
-			if ownerId == player.UserId then
-				place(nest, nest.Position, I.House, C.White, 22, 3)
-				-- Version D: your house flashes red while you are raided (the red danger toast shows meanwhile).
-				local flash = os.clock() < raidUntil and math.sin(os.clock() * math.pi / Config.Hud.RaidPulseSeconds) > 0
-				local house = blips[nest] :: ImageLabel
-				if not house:FindFirstChildOfClass("UICorner") then
-					corner(house, UDim.new(0.5, 0))
-					house.BackgroundColor3 = C.Red -- a red disc behind the (green) house icon
-				end
-				house.BackgroundTransparency = if flash then 0 else 1
-				house.Size = UDim2.fromOffset(if flash then 26 else 22, if flash then 26 else 22)
-			else
-				place(nest, nest.Position, nil, tuning.NestColors[nest:GetAttribute("NestIndex")] or C.White, 10, 2)
-			end
-		else
-			place(nest, nest.Position, nil, C.Grey, 6, 2) -- a free nest spot
+		if nest:GetAttribute("OwnerId") == player.UserId then
+			local m = place(nest, nest.Position, I.House, 3, true)
+			local flash = os.clock() < raidUntil and math.sin(os.clock() * math.pi / H.RaidPulseSeconds) > 0
+			local size = if flash then L.CompassRaidMarker else L.CompassMarker
+			m.Frame.BackgroundTransparency = if flash then 0 else 1
+			m.Frame.Size = UDim2.fromOffset(size, size)
 		end
 	end
 
+	-- Loose rares (hidden ones are already taken).
 	for _, part in CollectionService:GetTagged("FlockHeistRare") do
 		if part.Transparency < 1 then
-			place(part, part.Position, I.Star, C.Yellow, 18, 4)
+			place(part, part.Position, I.Star, 4)
 		end
 	end
 
 	-- A big flock scatter (WildPigeons.onScattered): free pigeons hover there for a few seconds.
 	for _, part in CollectionService:GetTagged("FlockHeistScatter") do
-		place(part, part.Position, I.Bird, C.Yellow, 18, 4)
+		place(part, part.Position, I.Bird, 4)
 	end
 
-	-- Match event actors (hawk, Bread Lady, exterminator): their MapIcon while they are out.
+	-- The active world event's actor (hawk, Bread Lady, exterminator): its MapIcon while it is out.
 	for _, part in CollectionService:GetTagged("FlockHeistMapEvent") do
 		local name = part:GetAttribute("MapIcon")
-		place(part, part.Position, name and (I[name] or UIStyle.FoodIcons[name]), C.Red, 20, 5)
+		place(part, part.Position, name and (I[name] or UIStyle.FoodIcons[name]), 5)
 	end
 
-	-- A trophy you chose to track (spec 4.6): the target marker.
+	-- A stolen trophy you chose to track (its local TrackUntil attribute, after the "stolen" toast), with its distance.
 	local now = os.clock()
 	for _, part in CollectionService:GetTagged("FlockHeistTrophy") do
 		if (part:GetAttribute("TrackUntil") or 0) > now then
-			place(part, part.Position, I.Target, C.Red, 22, 6)
+			place(part, part.Position, I.Target, 6, true)
 		end
 	end
 
+	-- The leader (not when it is you).
 	local leaderId = sharedFolder:GetAttribute("MatchLeader")
-	local leader = leaderId and Players:GetPlayerByUserId(leaderId)
+	local leader = leaderId ~= player.UserId and leaderId and Players:GetPlayerByUserId(leaderId)
 	local leaderRoot = leader and leader.Character and leader.Character:FindFirstChild("HumanoidRootPart")
 	if leaderRoot then
-		place(leader, leaderRoot.Position, I.Crown, C.Yellow, 20, 4)
+		place(leader, leaderRoot.Position, I.Crown, 4)
 	end
 
-	for key, blip in blips do
+	for key, m in markers do
 		if not seen[key] then
-			blip:Destroy()
-			blips[key] = nil
+			m.Frame:Destroy()
+			markers[key] = nil
 		end
 	end
 end
 
-RunService.RenderStepped:Connect(function()
-	updateMap()
-end)
+RunService.RenderStepped:Connect(updateCompass)

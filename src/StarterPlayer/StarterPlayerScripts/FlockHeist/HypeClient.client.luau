@@ -65,7 +65,7 @@ gui.Name = "FlockHeistHype"
 gui.ResetOnSpawn = false
 gui.DisplayOrder = 5 -- above the HUD
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-UIStyle.attachScale(gui)
+local guiScale = UIStyle.attachScale(gui)
 
 local C = UIStyle.Colors
 local POP = TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
@@ -94,12 +94,26 @@ local function plate(name: string, size: UDim2, y: number, radius: UDim): (Canva
 	return group, pop
 end
 
--- Countdown: a small round badge with the seconds, top centre. Toasts wait while it shows (HudClient), so
--- it takes their slot; any lower and it covers the bird on a 280-point-tall phone. Red for the last three.
+-- Countdown: a small round badge with the seconds, top centre, Config.Hud.Gap under the compass (MatchClient).
+-- Toasts wait while it shows (HudClient), so it takes their slot; any lower and it covers the bird on a
+-- 280-point-tall phone. Red for the last three.
 local countdown, countdownPop = plate("Countdown", UDim2.fromOffset(56, 56), 0, UDim.new(1, 0))
 countdown.AnchorPoint = Vector2.new(0.5, 0)
-countdown.Position = UDim2.new(0.5, 0, 0, UIStyle.Size.Margin)
 local countdownText = UIStyle.label({ Name = "Text", TextSize = 32, Size = UDim2.fromScale(1, 1), Parent = countdown })
+
+-- Under the compass when it exists; the top margin otherwise. Screen pixels into this gui's layout points.
+local function placeCountdown()
+	local topbar = Players.LocalPlayer.PlayerGui:FindFirstChild("FlockHeistTopbar")
+	local strip = topbar and topbar:FindFirstChild("Strip")
+	local compass = strip and strip:FindFirstChild("Compass")
+	local compassGui = compass and compass:FindFirstAncestorOfClass("ScreenGui")
+	if compass and compass:IsA("GuiObject") and compass.AbsoluteSize.Y > 0 and compassGui and compassGui.Enabled then
+		local bottom = (compass.AbsolutePosition.Y + compass.AbsoluteSize.Y - gui.AbsolutePosition.Y) / guiScale.Scale
+		countdown.Position = UDim2.new(0.5, 0, 0, bottom + Config.Hud.Gap)
+	else
+		countdown.Position = UDim2.new(0.5, 0, 0, UIStyle.Size.Margin)
+	end
+end
 
 remotes:WaitForChild("Countdown").OnClientEvent:Connect(function(endsAt: number)
 	local shown = nil
@@ -110,6 +124,7 @@ remotes:WaitForChild("Countdown").OnClientEvent:Connect(function(endsAt: number)
 		end
 		if left ~= shown then
 			shown = left
+			placeCountdown() -- each tick: the compass moves if the screen turns or resizes
 			countdownText.Text = tostring(left)
 			local last = left <= 3
 			countdown.BackgroundColor3 = if last then C.Red else C.Yellow

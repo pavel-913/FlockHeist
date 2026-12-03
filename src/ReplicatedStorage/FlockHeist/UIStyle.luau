@@ -146,7 +146,6 @@ UIStyle.Size = {
 	Action = 60, -- Dive, Squawk, Peck, Grab, Drop
 	Flap = 80, -- the largest button
 	GrabHeight = 52, -- Grab/Drop, above Flap: short enough to stay under the timer on a 360-point phone
-	Minimap = 80, -- the minimap is this many points square (the timer sits under it, Order Up beside the timer)
 	Timer = 28, -- height of the timer chip
 }
 
@@ -860,11 +859,6 @@ function UIStyle.pill(text: string, face: GuiObject, height: number): (Frame, Te
 	return pill, label
 end
 
--- The minimap's size for this screen.
-function UIStyle.minimapSize(): number
-	return if UIStyle.isTouch() then Hud.MinimapTouch else Hud.MinimapMouse
-end
-
 -- A round HUD button: a circle (`Size` points, charcoal at Config.Hud.RoundOpacity, a coloured ring) inside a
 -- transparent hit area at least Config.Hud.HitArea square. props: Size, Line (a line icon name) or Icon (an
 -- image), Rim (ring thickness, default Hud.ActionOutline; 0 = no ring), RimColor (default white), Name, Position,
@@ -920,6 +914,36 @@ UIStyle.Layout = {
 	ListCorner = 16, -- the standings is a list on a pill, too tall to be a capsule
 	KeyText = 18, -- PC: the key on a round keycap
 	KeyTextLong = 12, -- PC: "Space"
+	-- The compass (spec section 4, top centre; MatchClient). The spec gives no sizes: these are first guesses.
+	CompassWidth = 360, -- at most; it narrows to stay clear of the score pill and the timer column
+	CompassMinWidth = 160, -- never narrower (on a very small screen it may then touch its neighbours)
+	CompassDegrees = 160, -- how much of the horizon the compass spans, end to end
+	CompassLine = 10, -- the line's height from the compass top (half a marker, so markers fit above it)
+	CompassHeight = 36, -- line, markers and the distance under them
+	CompassStroke = 2, -- line and tick thickness
+	CompassTickEvery = 15, -- degrees between ticks; N, E, S, W replace the ticks at 0, 90, 180, 270
+	CompassTick = 8, -- tick length, across the line
+	CompassTickLong = 12, -- at NE, SE, SW, NW
+	CompassOutlineTransparency = 0.4, -- the line's thin charcoal outline, so it reads on sky and on grass
+	CompassLetterText = 14,
+	CompassMarker = 20, -- marker icon size
+	CompassRaidMarker = 24, -- your house marker while it flashes on its red disc
+	CompassDistanceText = 12, -- under the nest and tracked-trophy markers
+	CompassDistanceGap = 2, -- between a marker and its distance
+	CompassDistanceWidth = 60, -- room for the distance text ("1234m") under a marker
+	CompassBehindHold = 10, -- degrees: a marker this close to straight behind you stays on the end it was pinned to
+	CompassFlatMin = 0.1, -- below this flat length of the camera's look, the heading comes from its up vector
+	CompassLetterBox = 18, -- the box N, E, S and W sit in (CompassLetterText plus room for the outline)
+	-- Heat (Difficulty doc section 2): three pips in the score pill, filling from the bottom.
+	HeatPips = 3,
+	HeatPip = 6,
+	HeatPipGap = 4,
+	HeatPulse = 0.15, -- Wanted: the pips grow by this share at the top of each beat (Config.Hud.RaidPulseSeconds)
+	-- Phone: the score group fades while Roblox's chat is open (spec 4, "Chat and the score").
+	ScoreFadePad = 4, -- room inside the fading group for the pills' outlines (it clips)
+	ScoreFadePadRight = 24, -- and for the score pill's pulse, which grows to the right
+	ScoreFadeSeconds = 0.2,
+	ChatCheckSeconds = 0.25, -- how often the HUD asks Roblox whether chat is open
 }
 
 -- PC: one centred row of round keycaps on the bottom margin, labels under them. Each script places its own

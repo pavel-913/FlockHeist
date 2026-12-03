@@ -10,7 +10,7 @@ local Sfx = {}
 
 function Sfx.play(name: string, parent: Instance?)
 	local def = Config.Sounds[name]
-	if not def or not parent then
+	if not def or def.Id == "" or not parent then -- an empty Id is a sound not picked yet
 		return
 	end
 	local sound = Instance.new("Sound")

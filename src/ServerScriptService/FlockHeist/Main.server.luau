@@ -34,6 +34,7 @@ local AdminService = require(script.Parent:WaitForChild("AdminService"))
 local BirdService = require(script.Parent:WaitForChild("BirdService"))
 local LootSpawner = require(script.Parent:WaitForChild("LootSpawner"))
 local ProgressService = require(script.Parent:WaitForChild("ProgressService"))
+local HeatService = require(script.Parent:WaitForChild("HeatService"))
 
 BirdService.init() -- first: players spawn as pigeons
 
@@ -72,7 +73,7 @@ peckRemote.Name = "Peck" -- client -> server: peck (R or the Peck button); the s
 peckRemote.Parent = remotes
 
 local raidAlertRemote = Instance.new("RemoteEvent")
-raidAlertRemote.Name = "RaidAlert" -- server -> client: your nest at this position is being raided
+raidAlertRemote.Name = "RaidAlert" -- server -> client: your nest at this position is being raided (by this thief, or nil)
 raidAlertRemote.Parent = remotes
 
 local lockNestRemote = Instance.new("RemoteEvent")
@@ -257,7 +258,7 @@ NestService.init({
 	RaidAlert = function(player: Player, nestPosition: Vector3, thief: Player?)
 		task.delay(thief and Config.skill(thief, "Thief3") or 0, function()
 			if player.Parent then
-				raidAlertRemote:FireClient(player, nestPosition)
+				raidAlertRemote:FireClient(player, nestPosition, thief)
 			end
 		end)
 	end,
@@ -387,6 +388,7 @@ MatchService.init({
 		NestService.resetForMatch()
 		RaidFairness.resetForMatch()
 		CombatService.resetForMatch()
+		HeatService.resetForMatch() -- every bird starts the match Calm
 	end,
 	OnMatchStart = function()
 		WildPigeons.onMatchStart() -- the growth mode switches here (/growth)
@@ -426,6 +428,10 @@ end)
 
 AdminService.init({
 	Layout = layout,
+	Notify = notify,
+})
+
+HeatService.init({
 	Notify = notify,
 })
 
