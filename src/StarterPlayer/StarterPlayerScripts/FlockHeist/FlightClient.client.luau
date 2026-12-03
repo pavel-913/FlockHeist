@@ -466,6 +466,9 @@ local function step(dt: number)
 
 	if not bird.Flying then
 		bird.Stamina = math.min(staminaMax(), bird.Stamina + F.StaminaRegenGround * dt)
+		if bird.Stamina >= staminaMax() * LK.TiredRecoverShare then
+			bird.Tired = false -- rested on the ground; stepLook only clears it in the air, and flap() refuses while Tired
+		end
 		-- Space / Flap on the ground: a tap hops; holding it, or pressing again mid-hop, takes off (flap()).
 		local held = humanoid.Jump or bird.FlapHeld == true
 		local now = os.clock()
