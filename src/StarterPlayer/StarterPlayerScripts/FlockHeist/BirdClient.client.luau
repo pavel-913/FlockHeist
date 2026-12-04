@@ -3,7 +3,7 @@
 -- colour (Config.Match.NestColors), and sets this player's camera distance to the bird's size.
 --
 -- Each bird's pose comes from what this client can see of it, so remote birds animate the same way:
---   tumble    the body spins (a wall crash): wings flail, legs up
+--   tumble    the body spins in the air (a wall crash, a swat): wings flail, legs up
 --   splat     Physics state, on the ground, still (FlightClient's crash landing): belly down, wings flat out
 --   flap      upward speed jumped this frame (a flap), or climbing: wing beats
 --   dive      sinking fast: wings swept back
@@ -82,7 +82,8 @@ local function poseFor(humanoid: Humanoid, root: BasePart, b, t: number, scale: 
 	end
 	b.VY = v.Y
 
-	if root.AssemblyAngularVelocity.Magnitude > B.TumbleSpin then
+	-- Only in the air: a walking bird turning fast (a camera whip) spins as fast as a tumble.
+	if (physics or not grounded) and root.AssemblyAngularVelocity.Magnitude > B.TumbleSpin then
 		return { Raise = 0.8 * math.sin(t * 28), Sweep = 0.5 + 0.4 * math.sin(t * 17), Twist = 0.5 * math.sin(t * 23), Leg = -0.8, HeadDown = -0.4 }
 	end
 	if physics and grounded and v.Magnitude < 3 then

@@ -380,6 +380,14 @@ Config.Sounds = {
 	Whistle = { Id = "", Volume = 0.5 }, -- Wanted: a guard's whistle. shortcut: no asset yet (plays silent); main session picks a free Creator Store whistle
 }
 
+-- Background music (MusicClient): one looping track in the between-matches menu, another in the park.
+-- Roblox-licensed APM Music tracks from the Creator Store: free to use in any Roblox experience.
+Config.Music = {
+	Menu = { Id = "rbxassetid://1839712282", Volume = 0.25 }, -- "Easy Smile" by APMOfficial
+	Match = { Id = "rbxassetid://1842283117", Volume = 0.18 }, -- "Jolly Pranks" by APMOfficial
+	FadeSeconds = 1.5, -- crossfade when the menu opens or closes
+}
+
 -- Hiding in leaves (LeafService): a bird whose root is inside a Canopy box (trees, hedges) is InLeaves.
 -- Flight speed there is Config.Flight.LeafSpeed. The hawk and the seagull cannot target it, and the hawk's
 -- dive pulls up from Canopy boxes like from a roof. Humans and pecks ignore leaves.
