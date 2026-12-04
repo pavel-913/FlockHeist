@@ -3,14 +3,16 @@
 -- every action.
 --
 --   Shows     while the server's InMenu player attribute is set (on joining the game, and after the results). The HUD and the touch controls hide meanwhile; the bird has no character, so the menu
---             puts a pigeon of your own on a perch in the park and points the camera at it.
+--             puts a pigeon of your own on a perch in the park (idling: head bob, a peck now and then) and points
+--             the camera at it.
 --   Hub       the first screen, UI Kit v1 (UIStyle.Kit, UIStyle.Lobby): logo, profile, Shop/Bird/Skills,
 --             Records/Invite, daily quests, the match panel and PLAY (Ready, Ready and waiting, Play).
---   Screens   Bird (also the profile and Records), Shop, Skills and Quests (the daily quests panel) each fill the
+--   Screens   Bird (also the profile and Records), Shop, Skills and Quests (from the quests panel) each fill the
 --             screen under a shared header (UIStyle.Screens: Back, title, next-match chip, Feathers). Back returns
 --             to the hub. They never open while a match runs (their hub buttons dim); if the match starts while one
 --             is open, a "The match is on" toast takes the player back. Inside, each still draws its old list on
---             the cream panel until its own layout is built (UI Kit v1 - Menu Screens).
+--             the cream panel until its own layout is built (UI Kit v1 - Menu Screens). Quests has its own: navy
+--             Daily and (Config.WeeklyQuests on) Weekly panels with their reset countdowns.
 --   Data      the Progress remote sends the saved progress; every press goes out on the Menu remote and the
 --             answer comes back as a new Progress. Lists and numbers: Config.Progress, Skills, Species,
 --             Cosmetics, Quests, Shop.
@@ -205,19 +207,6 @@ end
 
 -- Tabs -----------------------------------------------------------------------
 
-local function renderQuests()
-	header("Daily quests")
-	for _, quest in Config.Quests do
-		local done = state.Quests.Progress[quest.Id] or 0
-		local box = row(40, true)
-		UIStyle.label({ Text = string.format(quest.Text, quest.Goal), TextSize = T.Body, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(0.34, -8, 1, 0), Position = UDim2.fromOffset(8, 0), Parent = box })
-		bar(box, done / quest.Goal, UDim2.new(0.3, 0, 0, P.XpBarHeight), UDim2.fromScale(0.34, 0.5))
-		UIStyle.label({ Text = string.format("%d/%d", done, quest.Goal), TextSize = T.Body, Size = UDim2.fromScale(0.12, 1), Position = UDim2.fromScale(0.64, 0), Parent = box })
-		local paid = state.Quests.Paid[quest.Id]
-		UIStyle.label({ Text = if paid then "Done" else string.format("+%d Feathers", quest.Feathers), TextSize = T.Body, Color = C.GreenLip, XAlign = Enum.TextXAlignment.Right, Size = UDim2.new(0.24, -8, 1, 0), Position = UDim2.fromScale(0.76, 0), Parent = box })
-	end
-end
-
 -- One picker (species or collar) on the Bird tab: owned ones select, the selected one is yellow, locked ones lie flat.
 local function picker(title: string, list, slot, selectAction: string)
 	header(title)
@@ -325,7 +314,7 @@ local function renderShop()
 	button({ Name = "Robux", Color = "Grey", Text = Config.Shop.RobuxPlaceholder, TextSize = T.Body, Size = UDim2.fromOffset(170, 40), Position = UDim2.new(1, -4, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Parent = box })
 end
 
-local RENDER = { Bird = renderBird, Skills = renderSkills, Shop = renderShop, Quests = renderQuests }
+local RENDER = { Bird = renderBird, Skills = renderSkills, Shop = renderShop } -- Quests: below, with its own layout
 
 -- The hub ----------------------------------------------------------------------
 -- Built once; refreshHub() fills it from the Progress and the match attributes.
@@ -462,6 +451,133 @@ toastDot.AnchorPoint = Vector2.new(0, 0.5)
 local toastLeft = L.ButtonPad + 4 + L.Dot + L.ButtonPad
 UIStyle.kitText({ Name = "Text", Text = "The match is on", TextSize = K.Text.Button, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -toastLeft, 0, 22), Position = UDim2.fromOffset(toastLeft, 6), Parent = toast })
 UIStyle.kitText({ Name = "Sub", Text = "Tap to go back and play", TextSize = K.Text.Small, Color = KC.Secondary, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -toastLeft, 0, 14), Position = UDim2.fromOffset(toastLeft, 28), Parent = toast })
+
+-- The Quests screen (Menu Screens section 7): navy panels in place of the cream one. Daily, and Weekly while
+-- Config.WeeklyQuests is on. Rebuilt by render(); the countdowns tick every frame (RenderStepped).
+local Q = S.Quests
+local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
+local questScreen = box(sheet, "QuestScreen", UDim2.new(1, 0, 1, -S.ContentTop), UDim2.fromOffset(0, S.ContentTop))
+local timers: { [TextLabel]: (number) -> number } = {} -- countdown label -> when its quests renew, from a time
+
+local function untilText(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	if seconds >= 86400 then
+		return string.format("New quests in %d d %d h", seconds // 86400, seconds % 86400 // 3600)
+	end
+	return string.format("New quests in %d h %d m", seconds // 3600, seconds % 3600 // 60)
+end
+
+local function refreshTimers()
+	local now = Workspace:GetServerTimeNow()
+	for label, renews in timers do
+		label.Text = untilText(renews(now) - now)
+	end
+end
+
+-- One line: icon, text, count over the bar's right end, bar, then the Feathers (or "Paid" once done).
+-- r: Image, IconSize, Text, Color, Count, Fraction, Done, Feathers.
+local function questRow(parent: Instance, y: number, width: number, height: number, r)
+	local line = box(parent, "Row", UDim2.fromOffset(width, height), UDim2.fromOffset(Q.Pad, y))
+	UIStyle.icon({ Image = r.Image, Size = UDim2.fromOffset(r.IconSize, r.IconSize), Position = UDim2.fromScale(0, 0.5), AnchorPoint = Vector2.new(0, 0.5), Parent = line })
+	local left = r.IconSize + Q.Gap
+	local barWidth = width - left - Q.RewardWidth - Q.Gap
+	fitted(UIStyle.kitText({ Name = "Text", Text = r.Text, TextSize = K.Text.Panel, Color = if r.Done then KC.Secondary else r.Color, XAlign = LEFT, Size = UDim2.fromOffset(barWidth - Q.CountWidth, 18), Position = UDim2.new(0, left, 0.5, -20), Parent = line }))
+	UIStyle.kitText({ Name = "Count", Text = if r.Done then "Done" else r.Count, TextSize = K.Text.Small, Color = if r.Done then KC.Live else C.White, XAlign = RIGHT, Size = UDim2.fromOffset(Q.CountWidth, 18), Position = UDim2.new(0, left + barWidth, 0.5, -20), AnchorPoint = Vector2.new(1, 0), Parent = line })
+	local fill = kitBar(line, UDim2.fromOffset(barWidth, L.XpBar), UDim2.new(0, left, 0.5, 9))
+	fill.Size = UDim2.fromScale(if r.Done then 1 else math.clamp(r.Fraction, 0, 1), 1)
+	if r.Done then
+		fill.BackgroundColor3 = KC.Live
+	end
+	local reward = box(line, "Reward", UDim2.fromOffset(Q.RewardWidth, 24), UDim2.fromScale(1, 0.5), Vector2.new(1, 0.5))
+	if r.Done then
+		UIStyle.kitText({ Name = "Paid", Text = "Paid", TextSize = K.Text.Panel, Color = KC.Live, XAlign = RIGHT, Parent = reward })
+		return
+	end
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	list.VerticalAlignment = Enum.VerticalAlignment.Center
+	list.Padding = UDim.new(0, 4)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = reward
+	UIStyle.icon({ Image = K.Images.Feather, Size = UDim2.fromOffset(Q.RewardIcon, Q.RewardIcon), LayoutOrder = 1, Parent = reward })
+	local amount = UIStyle.kitText({ Name = "Feathers", Text = "+" .. r.Feathers, TextSize = K.Text.Panel, Size = UDim2.fromOffset(0, 24), LayoutOrder = 2, Parent = reward })
+	amount.AutomaticSize = Enum.AutomaticSize.X
+end
+
+-- A panel: header with its countdown, one row per quest, a divider. Returns the panel and the footer's top.
+local function questPanel(name: string, icon: string, heading: string, list, quests, x: number, size: Vector2, renews: (number) -> number): (ImageLabel, number)
+	local frame = UIStyle.slice({ Name = name, Piece = "Panel", SliceScale = K.SliceScale.Panel, Size = UDim2.fromOffset(size.X, size.Y), Position = UDim2.fromOffset(x, 0), Parent = questScreen })
+	UIStyle.icon({ Image = icon, Size = UDim2.fromOffset(Q.HeaderIcon, Q.HeaderIcon), Position = UDim2.fromOffset(Q.Pad, Q.Pad), Parent = frame })
+	local headingLeft = Q.Pad + Q.HeaderIcon + Q.Gap
+	UIStyle.kitText({ Name = "Heading", Text = heading, TextSize = K.Text.Button, XAlign = LEFT, Size = UDim2.fromOffset(Q.HeadingWidth, Q.HeaderIcon), Position = UDim2.fromOffset(headingLeft, Q.Pad), Parent = frame })
+	local timer = fitted(UIStyle.kitText({ Name = "Renews", TextSize = K.Text.Small, Color = KC.Secondary, XAlign = RIGHT, Size = UDim2.fromOffset(size.X - headingLeft - Q.HeadingWidth - Q.Pad, Q.HeaderIcon), Position = UDim2.new(1, -Q.Pad, 0, Q.Pad), AnchorPoint = Vector2.new(1, 0), Parent = frame }))
+	timers[timer] = renews
+	local inner = size.X - 2 * Q.Pad
+	local footerTop = size.Y - Q.Pad - Q.FooterHeight
+	local rowHeight = (footerTop - Q.HeaderHeight) / #list
+	for index, quest in list do
+		local done = quests.Progress[quest.Id] or 0
+		questRow(frame, math.round(Q.HeaderHeight + (index - 1) * rowHeight), inner, math.floor(rowHeight), {
+			Image = K.Images[quest.Icon],
+			IconSize = Q.RowIcon,
+			Text = string.format(quest.Text, quest.Goal),
+			Color = C.White,
+			Count = string.format("%d / %d", math.min(done, quest.Goal), quest.Goal),
+			Fraction = done / quest.Goal,
+			Done = quests.Paid[quest.Id] == true,
+			Feathers = quest.Feathers,
+		})
+	end
+	local divider = box(frame, "Divider", UDim2.fromOffset(inner, 1), UDim2.fromOffset(Q.Pad, footerTop))
+	divider.BackgroundTransparency = Q.DividerTransparency
+	divider.BackgroundColor3 = KC.Outline
+	divider.BorderSizePixel = 0
+	return frame, footerTop
+end
+
+local function renderQuests()
+	for _, child in questScreen:GetChildren() do
+		child:Destroy()
+	end
+	table.clear(timers)
+	local W = Config.WeeklyQuests
+	local weekly = if W.Enabled then state.Weekly else nil
+	local count = if weekly then 2 else 1
+	local view = gui.AbsoluteSize / uiScale.Scale
+	local size = Vector2.new(
+		math.floor(math.min(Q.PanelSize.X, (view.X - 2 * L.Margin - (count - 1) * Q.PanelGap) / count)),
+		math.floor(math.min(Q.PanelSize.Y, view.Y - S.ContentTop - L.Margin))
+	)
+	local x = math.floor((view.X - count * size.X - (count - 1) * Q.PanelGap) / 2)
+
+	local daily, footerTop = questPanel("Daily", K.Images.Quests, "DAILY", Config.Quests, state.Quests, x, size, function(now)
+		return (now // 86400 + 1) * 86400 -- the next UTC midnight, when ProgressService starts the day again
+	end)
+	UIStyle.kitText({ Name = "Note", Text = Q.DailyNote, TextSize = K.Text.Small, Color = KC.Secondary, XAlign = LEFT, Wrapped = true, Size = UDim2.fromOffset(size.X - 2 * Q.Pad, Q.FooterHeight), Position = UDim2.fromOffset(Q.Pad, footerTop), Parent = daily })
+
+	if weekly then
+		local panel, chestTop = questPanel("Weekly", K.Images.Star, "WEEKLY", W.List, weekly, x + size.X + Q.PanelGap, size, function(now)
+			return Config.weekStarts(Config.weekOf(now) + 1)
+		end)
+		local done = 0
+		for _, quest in W.List do
+			done += if weekly.Paid[quest.Id] then 1 else 0
+		end
+		questRow(panel, chestTop + 1, size.X - 2 * Q.Pad, Q.FooterHeight, {
+			Image = K.Images.Chest,
+			IconSize = Q.ChestIcon,
+			Text = "Weekly chest",
+			Color = C.Yellow,
+			Count = string.format("%d / %d quests", done, #W.List),
+			Fraction = done / #W.List,
+			Done = weekly.ChestPaid == true,
+			Feathers = W.ChestFeathers,
+		})
+	end
+	refreshTimers()
+end
+RENDER.Quests = renderQuests
 
 UIStyle.icon({ Name = "Logo", Image = K.Images.Logo, Size = UDim2.fromOffset(math.round(L.LogoHeight * K.LogoAspect), L.LogoHeight), Position = UDim2.fromScale(0.5, 0), AnchorPoint = Vector2.new(0.5, 0), Parent = hub })
 
@@ -694,6 +810,8 @@ end
 -- The scene: your pigeon on a perch, the camera on it ----------------------------------
 
 local scene: Folder? = nil
+local sceneJoints = nil -- the menu bird's Motor6Ds, posed every frame with the ground idle (PigeonModel.idle)
+local peckAt, nextPeck = -math.huge, 0
 
 local function setScene(on: boolean)
 	local camera = Workspace.CurrentCamera
@@ -723,7 +841,7 @@ local function setScene(on: boolean)
 			collar.Color = player:GetAttribute("Collar") or Config.Bird.Colors.Neck
 		end
 		bird.Parent = folder
-		PigeonModel.pose(PigeonModel.joints(bird), PigeonModel.folded(), 1)
+		sceneJoints = PigeonModel.joints(bird)
 		folder.Parent = Workspace
 		scene = folder
 		camera.CameraType = Enum.CameraType.Scriptable
@@ -731,9 +849,23 @@ local function setScene(on: boolean)
 	elseif not on and scene then
 		scene:Destroy()
 		scene = nil
+		sceneJoints = nil
 		camera.CameraType = Enum.CameraType.Custom
 	end
 end
+
+-- Like BirdClient's: before physics, so the Transforms show this frame.
+RunService.PreSimulation:Connect(function()
+	if not sceneJoints then
+		return
+	end
+	local t = os.clock()
+	if t >= nextPeck then
+		peckAt = t
+		nextPeck = t + Config.Bird.PeckEvery * (0.5 + math.random())
+	end
+	PigeonModel.pose(sceneJoints, PigeonModel.idle(t, t - peckAt), 1)
+end)
 
 -- Render -----------------------------------------------------------------------
 
@@ -750,6 +882,8 @@ function render()
 		return
 	end
 	title.Text = S.Titles[tab]
+	panel.Visible = tab ~= "Quests"
+	questScreen.Visible = tab == "Quests"
 	shade.BackgroundTransparency = if tab == "Bird" then S.ShadeTransparencyBird else S.ShadeTransparency
 	contentWidth = gui.AbsoluteSize.X / uiScale.Scale - 2 * L.Margin - 2 * P.MenuMargin
 
@@ -832,5 +966,8 @@ RunService.RenderStepped:Connect(function()
 	else
 		local left = math.max(0, math.ceil((sharedFolder:GetAttribute("NextMatchAt") or 0) - Workspace:GetServerTimeNow()))
 		chipText.Text = if running() then "The match is on" else string.format("Next match %d:%02d", left // 60, left % 60)
+		if tab == "Quests" then
+			refreshTimers()
+		end
 	end
 end)

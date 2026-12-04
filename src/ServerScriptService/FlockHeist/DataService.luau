@@ -3,7 +3,7 @@
 --
 -- Match mode: Crumbs, stat levels and trophies belong to the match, so they are no longer loaded or
 -- written. Their old saved values stay in the profile untouched (Crumbs, Stats, Trophies).
--- Saved and loaded: the progress fields (XP, Level, Feathers, Skills, Species, Cosmetics, Records, Quests),
+-- Saved and loaded: the progress fields (XP, Level, Feathers, Skills, Species, Cosmetics, Records, Quests, Weekly),
 -- which ProgressService reads and writes through DataService.data, and GuideDone: whether the first-minute
 -- guide has been shown (it is set at the end of the player's first match; the client reads the Guide
 -- attribute). Old profiles may still hold PeakNestValue from the dropped Raid Rating; nothing reads it.
@@ -39,7 +39,8 @@ local TEMPLATE = {
 	Quests = { Day = 0, Progress = {}, Paid = {} }, -- Day: the UTC day the progress belongs to
 }
 -- What "reset my profile" (admin panel) puts back to the template.
-local PROGRESS_KEYS = { "XP", "GuideDone", "Level", "Feathers", "Skills", "Species", "Cosmetics", "Records", "Quests" }
+-- Weekly (ProgressService, only while Config.WeeklyQuests is on) has no template entry, so a reset removes it.
+local PROGRESS_KEYS = { "XP", "GuideDone", "Level", "Feathers", "Skills", "Species", "Cosmetics", "Records", "Quests", "Weekly" }
 
 local function deepCopy(value)
 	if type(value) ~= "table" then

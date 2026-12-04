@@ -99,21 +99,18 @@ local function poseFor(humanoid: Humanoid, root: BasePart, b, t: number, scale: 
 		return PigeonModel.gliding()
 	end
 
-	local pose = PigeonModel.folded()
 	if Vector3.new(v.X, 0, v.Z).Magnitude > B.WalkSpeed then
+		local pose = PigeonModel.folded()
 		local step = t * B.HopRate
 		pose.Hop = B.HopHeight * math.abs(math.sin(step * math.pi))
 		pose.HeadForward = 0.3 * ((step % 1) - 0.5) -- the head pumps forward once per hop
-	else
-		if t >= b.NextPeck then
-			b.PeckAt = t
-			b.NextPeck = t + B.PeckEvery * (0.5 + math.random())
-		end
-		local peck = if t - b.PeckAt < 0.35 then math.sin((t - b.PeckAt) / 0.35 * math.pi) else 0
-		pose.HeadDown = 1.1 * peck
-		pose.HeadForward = 0.3 * peck + 0.04 * math.sin(t * 2)
+		return pose
 	end
-	return pose
+	if t >= b.NextPeck then
+		b.PeckAt = t
+		b.NextPeck = t + B.PeckEvery * (0.5 + math.random())
+	end
+	return PigeonModel.idle(t, t - b.PeckAt)
 end
 
 RunService.PreSimulation:Connect(function()

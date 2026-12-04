@@ -157,6 +157,13 @@ function PigeonModel.folded(): any
 	return { Folded = true }
 end
 
+-- Standing still (BirdClient on the ground, the menu's bird on its perch): wings folded, a slow head bob, and a peck
+-- that began `sincePeck` seconds ago (the caller times them, about every Config.Bird.PeckEvery).
+function PigeonModel.idle(t: number, sincePeck: number): any
+	local peck = if sincePeck < B.PeckSeconds then math.sin(sincePeck / B.PeckSeconds * math.pi) else 0
+	return { Folded = true, HeadDown = 1.1 * peck, HeadForward = 0.3 * peck + 0.04 * math.sin(t * 2) }
+end
+
 function PigeonModel.flapping(t: number, seed: number?): any
 	local phase = (t / B.FlapSeconds + (seed or 0)) % 1 * 2 * math.pi
 	return { Raise = 0.25 + 0.85 * math.cos(phase), Sweep = 0.15 * math.sin(phase), Twist = 0.2 * math.sin(phase), Leg = 1.2 }

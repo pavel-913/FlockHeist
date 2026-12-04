@@ -1115,6 +1115,7 @@ UIStyle.Kit = {
 		GlyphSquawk = ConfigIcons.Squawk,
 		GlyphUpgrades = ConfigIcons.Upgrades,
 		GlyphBack = asset(75374749030777), -- 256 x 256, UI Kit v1 - Menu Screens section 8
+		Chest = asset(99389505961362), -- the weekly chest; Menu Screens section 8
 		GlyphLock = asset(80646373082736), -- not in Config.Icons: its Lock is the coloured padlock on world tags
 		GlyphGrab = ConfigIcons.Grab,
 		Ribbon = asset(106480247321420), -- 773 x 227
@@ -1257,6 +1258,24 @@ UIStyle.Screens = {
 	DimInset = Vector2.new(4, 6), -- total, across and down (the lip is at the bottom)
 	DimCorner = 10,
 	DimTransparency = 0.45,
+	-- Quests (section 7): navy panels, Daily and Weekly side by side and centred; Daily alone while weekly quests are off.
+	Quests = {
+		PanelSize = Vector2.new(382, 318), -- at most: narrower and shorter to fit the screen
+		PanelGap = 12,
+		Pad = 14, -- panel edge to its contents
+		Gap = 10, -- icon to text
+		HeaderHeight = 48, -- from the panel's top: icon 22, title 18, "New quests in ..." 12
+		HeaderIcon = 22,
+		HeadingWidth = 90, -- "DAILY", "WEEKLY"; the countdown takes the rest
+		RowIcon = 36,
+		CountWidth = 64, -- "12 / 15" or "Done", over the bar's right end
+		RewardWidth = 64, -- feather and "+100", or "Paid"
+		RewardIcon = 16,
+		FooterHeight = 62, -- under the divider: the daily note or the weekly chest
+		ChestIcon = 50,
+		DividerTransparency = 0.6, -- a 1-point Outline line
+		DailyNote = "Rewards are paid the moment a quest is done. Nothing to claim, nothing to miss.",
+	},
 }
 
 -- The results screen (Kit guide section 7 "Results"), in points at 844 x 390 inside the device safe area.

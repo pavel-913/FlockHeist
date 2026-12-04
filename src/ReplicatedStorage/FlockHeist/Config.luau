@@ -111,6 +111,7 @@ Config.Bird = {
 	HopRate = 7, -- hops per second while walking
 	HopHeight = 0.25, -- studs at 1x
 	PeckEvery = 3, -- idle on the ground: a peck at the ground about this often (seconds)
+	PeckSeconds = 0.35, -- one peck, head down and up again
 	Colors = { -- the mesh has its own colours; these are the collar without a nest (Body) and in menus (Neck)
 		Body = Color3.fromHex("86828F"),
 		Neck = Color3.fromHex("6FB89A"),
@@ -865,12 +866,41 @@ Config.Cosmetics = {
 }
 
 -- Daily quests (placeholders). Stat is counted by ProgressService: Banks, Raids, Matches. Text takes Goal (%d).
--- The reward is paid when the goal is reached. Progress resets each UTC day.
+-- The reward is paid when the goal is reached. Progress resets each UTC day. Icon: a UIStyle.Kit.Images name.
 Config.Quests = {
-	{ Id = "Bank", Text = "Bank %d items", Stat = "Banks", Goal = 5, Feathers = 5 },
-	{ Id = "Raid", Text = "Raid %d nests", Stat = "Raids", Goal = 2, Feathers = 8 },
-	{ Id = "Matches", Text = "Finish %d matches", Stat = "Matches", Goal = 2, Feathers = 6 },
+	{ Id = "Bank", Text = "Bank %d items", Stat = "Banks", Goal = 5, Feathers = 5, Icon = "Fries" },
+	{ Id = "Raid", Text = "Raid %d nests", Stat = "Raids", Goal = 2, Feathers = 8, Icon = "Nest" },
+	{ Id = "Matches", Text = "Finish %d matches", Stat = "Matches", Goal = 2, Feathers = 6, Icon = "Park" },
 }
+
+-- Weekly quests (UI Kit v1 - Menu Screens section 7). Placeholders, off until their numbers are set together with
+-- the species and shop prices. Off: nothing is counted or saved and the Quests screen shows only the daily panel.
+-- Same fields and Stats as the daily ones; a new week starts Monday 00:00 UTC (Config.weekOf).
+Config.WeeklyQuests = {
+	Enabled = false,
+	ChestFeathers = 150, -- paid by itself the moment every quest in List is done
+	List = {
+		{ Id = "Matches", Text = "Finish %d matches", Stat = "Matches", Goal = 15, Feathers = 100, Icon = "Park" },
+		{ Id = "Raid", Text = "Raid %d nests", Stat = "Raids", Goal = 25, Feathers = 100, Icon = "Nest" },
+		{ Id = "Bank", Text = "Bank %d items", Stat = "Banks", Goal = 60, Feathers = 100, Icon = "Fries" },
+	},
+}
+
+-- The weekly quests' week number for a time in seconds (os.time, or GetServerTimeNow on a client). Weeks start
+-- Monday 00:00 UTC; day 0, 1 January 1970, was a Thursday, hence the 3.
+function Config.weekOf(time: number): number
+	return (time // 86400 + 3) // 7
+end
+
+-- When a week starts, in the same seconds.
+function Config.weekStarts(week: number): number
+	return (week * 7 - 3) * 86400
+end
+
+-- Self-check: Monday 5 January 1970 starts week 1; the Sunday before is still week 0.
+if Config.weekStarts(1) ~= 4 * 86400 or Config.weekOf(4 * 86400) ~= 1 or Config.weekOf(4 * 86400 - 1) ~= 0 then
+	warn("Config.weekOf self-check failed")
+end
 
 Config.Shop = {
 	RobuxPlaceholder = "Coming soon", -- the one disabled button in the Robux section. Never sells a gameplay stat

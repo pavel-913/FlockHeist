@@ -8,6 +8,8 @@
 --   Choices   the selected species (Species attribute; placeholders, no abilities) and collar (Collar attribute,
 --             a Color3 or nil for the nest colour; BirdClient draws it) apply at the same moment.
 --   Quests    Config.Quests, counted here (addQuest), paid in Feathers at the goal, reset each UTC day.
+--             Config.WeeklyQuests (when Enabled) the same way, reset each Monday 00:00 UTC, plus the weekly chest
+--             paid by itself once all of them are done. Each resets when it is next touched, so nothing runs on a timer.
 --   Menu      InMenu and Ready player attributes. The menu opens for every player who joins (mid-match too: Play
 --             spawns them into the running match) and after the results (Continue, or by itself after
 --             ResultsSeconds). A bird in the menu has no character. At match start Ready birds spawn; the rest stay in
@@ -57,6 +59,15 @@ local function questsOf(data)
 	return data.Quests
 end
 
+-- This week's quest table. data.Weekly is not in DataService's template: it is only written while weekly quests are on.
+local function weeklyOf(data)
+	local week = Config.weekOf(os.time())
+	if not data.Weekly or data.Weekly.Week ~= week then
+		data.Weekly = { Week = week, Progress = {}, Paid = {}, ChestPaid = false }
+	end
+	return data.Weekly
+end
+
 local function push(player: Player, data)
 	questsOf(data)
 	player:SetAttribute("XP", data.XP)
@@ -70,6 +81,7 @@ local function push(player: Player, data)
 		Cosmetics = data.Cosmetics,
 		Records = data.Records,
 		Quests = data.Quests,
+		Weekly = if Config.WeeklyQuests.Enabled then weeklyOf(data) else nil,
 	})
 end
 
@@ -272,14 +284,9 @@ function ProgressService.reward(player: Player, rank: number, score: number)
 	return { Xp = xp, Feathers = feathers, LevelUp = levelUp, FirstToday = first, Saved = true }
 end
 
--- `amount` more of a quest stat (Config.Quests' Stat). Reaching a goal pays its Feathers once.
-function ProgressService.addQuest(player: Player, stat: string, amount: number)
-	local data = DataService.data(player)
-	if not data then
-		return
-	end
-	local quests = questsOf(data)
-	for _, quest in Config.Quests do
+-- Counts `amount` of `stat` into one quest table (daily or weekly); a quest reaching its goal pays its Feathers once.
+local function count(player: Player, data, list, quests, stat: string, amount: number)
+	for _, quest in list do
 		if quest.Stat == stat and not quests.Paid[quest.Id] then
 			local done = math.min(quest.Goal, (quests.Progress[quest.Id] or 0) + amount)
 			quests.Progress[quest.Id] = done
@@ -288,6 +295,29 @@ function ProgressService.addQuest(player: Player, stat: string, amount: number)
 				data.Feathers += quest.Feathers
 				notify(player, string.format("Quest done! +%d Feathers", quest.Feathers), "Reward", "Feather")
 			end
+		end
+	end
+end
+
+-- `amount` more of a quest stat (Config.Quests' Stat), for the daily and, when on, the weekly quests.
+function ProgressService.addQuest(player: Player, stat: string, amount: number)
+	local data = DataService.data(player)
+	if not data then
+		return
+	end
+	count(player, data, Config.Quests, questsOf(data), stat, amount)
+	local W = Config.WeeklyQuests
+	if W.Enabled then
+		local weekly = weeklyOf(data)
+		count(player, data, W.List, weekly, stat, amount)
+		local all = true
+		for _, quest in W.List do
+			all = all and weekly.Paid[quest.Id] == true
+		end
+		if all and not weekly.ChestPaid then
+			weekly.ChestPaid = true
+			data.Feathers += W.ChestFeathers
+			notify(player, string.format("Weekly chest! +%d Feathers", W.ChestFeathers), "Reward", "Feather")
 		end
 	end
 	push(player, data)

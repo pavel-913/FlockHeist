@@ -7,6 +7,12 @@ updated: 2026-12-04
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-04: Weekly quests reset Monday 00:00 UTC, saved only while switched on
+
+**Decision:** Weekly quests (behind `Config.WeeklyQuests.Enabled`, off) are saved in a `Weekly` field: the week number (weeks start Monday 00:00 UTC, the same moment for everyone), progress, paid quests and the chest. Like the daily quests, the table resets when it is next touched, not on a timer. `Weekly` is not in the profile template, so profiles get it only once weekly quests are on.
+**Why:** One reset moment for every player keeps the "New quests in ..." countdown the same for friends. Resetting on touch needs no scheduled job and copes with players who were away for weeks. Leaving it out of the template keeps the test store unchanged while the feature is off.
+**Trade-off:** The week is UTC, so it turns on a Sunday evening or Monday morning depending on where the player is. Changing the reset day later moves every player's week at once.
+
 ## 2026-12-04: Bots are never marked as bots
 
 **Decision:** Every bird shows by name only: the standings lost the grey "bot" mark, and world tags, the raid banner and the podium lost "(bot)". The pill is 184 wide (the kit's 156 cut most names to three letters).
