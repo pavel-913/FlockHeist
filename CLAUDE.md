@@ -51,6 +51,7 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 | `ServerScriptService/FlockHeist/BotRoutes.luau` | `ServerScriptService.FlockHeist.BotRoutes` | ModuleScript (experiment/match branch) |
 | `ServerScriptService/FlockHeist/Celebration.luau` | `ServerScriptService.FlockHeist.Celebration` | ModuleScript |
 | `ServerScriptService/FlockHeist/CargoQuirks.luau` | `ServerScriptService.FlockHeist.CargoQuirks` | ModuleScript |
+| `ServerScriptService/FlockHeist/LootLook.luau` | `ServerScriptService.FlockHeist.LootLook` | ModuleScript (experiment/match branch) |
 | `ServerScriptService/FlockHeist/SeagullService.luau` | `ServerScriptService.FlockHeist.SeagullService` | ModuleScript |
 | `ServerScriptService/FlockHeist/OrderService.luau` | `ServerScriptService.FlockHeist.OrderService` | ModuleScript |
 | `ServerScriptService/FlockHeist/NestService.luau` | `ServerScriptService.FlockHeist.NestService` | ModuleScript (experiment/raid branch) |
@@ -161,6 +162,7 @@ mean the change is fun. I approve after a playtest.
 - **Match mode** (`experiment/match`): 10-minute matches, score = Crumbs earned this match, crown, podium, XP and Feathers saved; Crumbs, stat levels and trophies reset each match and are no longer saved. See [[Match Mode Design]] and Architecture "How matches work".
 - **Menu and skill tree** (`experiment/match`): after the results the bird leaves the park for the between-matches menu (Play, Bird, Skills, Shop); ProgressService owns XP, Bird Level, Feathers, 20 skill nodes, species, the collar and daily quests, all listed in Config and saved in the test store. Nodes apply from the next match through the `Skills` player attribute. See Architecture "How the menu and skill tree work".
 - **Players are grey-box pigeons** (`experiment/match`): BirdService makes `PigeonModel` the `StarterPlayer.StarterCharacter` at server start (avatar loading off); its root box is the collision and hitbox. BirdClient animates it; PigeonClient uses it at 0.45 for the flock. See Architecture "How the bird works".
+- **Loot models** (`experiment/match`): Fries, Hot dog, Soda six-pack, Bread piece, Pizza and Wedding cake show imported models welded inside their invisible grey-box part (LootLook). The templates are `ServerStorage.LootModels`, saved in the place (cloud version 199 on), not in `src/`. See Architecture "How loot models work".
 - **Admin panel** (`experiment/match`): F2 on PC, hammer button on phone, for `Config.Admin.UserIds` (anyone in Studio). Its GUI template is `ServerStorage.FlockHeistAdminGui`, saved in the place (the Admin Panel v3 look), not in `src/`. `/event` and `/growth` now work for admins in live servers. See Architecture "How the admin panel works".
 
 - **Saving and the stat ladder exist on `experiment/raid` only** (Progression Plan steps 1 and 2). Saves go to the test store `Config.Data.StoreName` = "FlockHeist_Test_v1"; the Lift upgrade perch is replaced by the Upgrades panel (U).

@@ -17,6 +17,7 @@ local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
 local CargoQuirks = require(script.Parent:WaitForChild("CargoQuirks"))
+local LootLook = require(script.Parent:WaitForChild("LootLook"))
 local HeatService = require(script.Parent:WaitForChild("HeatService"))
 local Birds = require(script.Parent:WaitForChild("Birds"))
 
@@ -84,6 +85,7 @@ local function setRoll(cargo, roll: string?)
 		return
 	end
 	local tier, R = Config.getRarity(cargo.Roll), Config.Rarity
+	local modelled = cargo.Look ~= nil -- keeps its own colours: an outline instead of a recolour
 	local function dress(instance: Instance, parent: Instance?)
 		instance.Name = "RollDress"
 		instance.Parent = parent or part
@@ -101,7 +103,9 @@ local function setRoll(cargo, roll: string?)
 	sparkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, R.SparkleSize), NumberSequenceKeypoint.new(1, 0) })
 	sparkle.LightEmission = 1
 	sparkle.LightInfluence = 0
-	if tier.Color then
+	if modelled and tier.Outline then
+		LootLook.outline(part, tier.Outline)
+	elseif tier.Color and not modelled then
 		part.Color = tier.Color
 		part.Material = Enum.Material.Foil
 	end
@@ -146,8 +150,12 @@ end
 -- The rare look: its colour, a glow and a tall beam of light straight up.
 local function dressRare(part: BasePart, rarity: string)
 	local kind = Config.Rare.Kinds[rarity]
-	part.Color = kind.Color
-	part.Material = Enum.Material.Neon
+	if part:FindFirstChild("Look") then
+		LootLook.outline(part, if rarity == "Rainbow" then "rainbow" else kind.Color, "RareOutline") -- keeps its colours
+	else
+		part.Color = kind.Color
+		part.Material = Enum.Material.Neon
+	end
 	local light = Instance.new("PointLight")
 	light.Color = kind.Color
 	light.Range = 16
@@ -330,7 +338,8 @@ local function resetHome(cargo)
 		part.CanCollide = true
 		part.CFrame = cargo.Home
 	end
-	part.Transparency = 0
+	part.Transparency = if cargo.Look then 1 else 0 -- a modelled item shows its look, never the box
+	LootLook.setVisible(cargo.Look, true)
 	cargo.Prompt.Enabled = true
 	cargo.Lifted = false
 	cargo.DroppedAt = nil
@@ -398,6 +407,7 @@ local function bank(cargo, nest)
 		Roll = cargo.Roll, -- the look only: trophy income ignores the roll
 	}, lootFolder)
 	copy.Quirk = table.clone(cargo.Quirk) -- the trophy keeps its slices and quality
+	CargoQuirks.refreshLook(copy) -- and shows them (hidden slices, a leaning cake)
 	updateLabel(copy)
 
 	if cargo.OneOff or cargo.Loose then
@@ -410,6 +420,7 @@ local function bank(cargo, nest)
 	part.Anchored = true
 	part.CanCollide = false
 	part.Transparency = 1
+	LootLook.setVisible(cargo.Look, false)
 	cargo.Prompt.Enabled = false
 	cargo.Lifted = false
 
@@ -560,6 +571,8 @@ function createCargo(entry, folder: Instance)
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Anchored = true
+	part.CFrame = home -- before the look, which is placed and welded where the part is
+	local look = LootLook.build(part, def)
 	if entry.Rarity then
 		dressRare(part, entry.Rarity)
 		if entry.OneOff then
@@ -594,6 +607,7 @@ function createCargo(entry, folder: Instance)
 	local cargo = {
 		Def = def,
 		Part = part,
+		Look = look, -- LootLook's modelled look, or nil for grey-box loot
 		Home = home,
 		Guard = entry.Guard,
 		Holder = entry.Holder,

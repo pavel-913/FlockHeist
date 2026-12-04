@@ -21,6 +21,7 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | LootSpawner | ServerScriptService.FlockHeist.LootSpawner | ModuleScript | Match experiment: random loose loot (Config.Spawns). Keeps 20 items on the map's random Loot points, replaces a taken one after 5 to 10 s at another free point in the quarter with the fewest, item drawn by quarter weights and point size. See "How the map works" |
 | Celebration | ServerScriptService.FlockHeist.Celebration | ModuleScript | Bank burst, sound, floating "+value", server-wide message for big loot |
 | CargoQuirks | ServerScriptService.FlockHeist.CargoQuirks | ModuleScript | Cargo personality: pizza slices, cake quality, soda fizz. The state text for the carrier's tag, payout, tilt |
+| LootLook | ServerScriptService.FlockHeist.LootLook | ModuleScript | The modelled look of loot: welds a scaled clone of `ServerStorage.LootModels[Model]` inside the invisible cargo box, hides pizza slices, leans the cake and drops its topper, rarity outlines (Highlight; rainbow cycles). See "How loot models work" |
 | SeagullService | ServerScriptService.FlockHeist.SeagullService | ModuleScript | The seagull bandit: circle, approach, telegraph, swoop, flee with stolen cargo |
 | OrderService | ServerScriptService.FlockHeist.OrderService | ModuleScript | Order Up: a new ordered loot type every 60 s, pays x3 once |
 | NestService | ServerScriptService.FlockHeist.NestService | ModuleScript | Raid experiment: 8 nest spots, move prompt, nest attributes for client labels, trophy income with spot multipliers, shields, Lock, raid alerts, revenge marks (the owner swat became the peck) |
@@ -399,6 +400,17 @@ Pigeon Park is saved in the place as `Workspace.Map` (since 2026-12-02; before t
 - To add a loot spawn or nest spot, copy an existing Attachment into the new part. A new nest Id also needs a `Config.NestSpots` entry. Greybox warns (does not stop) if two nest spots are under 80 studs apart or one is outside 20 to 70 studs up.
 - Minimap outlines: parts tagged `FlockHeistMapShape` (round with `MapRound`); the tags are saved with the parts.
 - Not tied to the map: `Workspace.GrowthSpots` perches and cups. Move them by hand with their landmark.
+
+## How loot models work
+
+Loot with a `Model` in `Config.Loot` (Fry, HotDog, Pizza, Soda, Bread, Cake) looks like its imported model; the rest (Pretzel, Watermelon, Picnic basket, Donut) stays a grey box until modelled.
+
+- **Templates:** `ServerStorage.LootModels` holds one Model per item (fries_carton_v2, hot_dog, pizza, soda_six_pack, bread_piece, wedding_cake), saved in the place, not in `src/`. Pizza has parts `slice_1` to `slice_8`; the cake has `tier_bottom`, `tier_middle`, `tier_top` and `topper` (names in `Config.LootLook`). Each WorldPivot is the bounding-box centre.
+- **The box stays the item:** CargoService still makes the cargo Part at the Config size, so grab range, weight, collision and carrying are unchanged. LootLook.build makes it invisible and welds a clone named `Look` inside it, scaled uniformly so the model fits the box. Look parts are Massless, never collide, touch or take raycasts, and are white so the painted colours show.
+- **Quirks:** CargoQuirks.refreshLook hides slices past the current count (a dropped slice falls as a loose copy for `FallenSliceSeconds`), leans the cake's middle and top tiers by up to `CakeLeanMaxDegrees` as quality falls, and drops the topper below `CakeTopperBelow`. A trophy copy keeps the state it was banked with.
+- **Rarity:** modelled items keep their colours. Shiny only sparkles; Golden adds a gold Highlight outline with its sparkles and light; Rainbow a colour-cycling outline (tag `FlockHeistRainbowOutline`, cycled by LootLook every `RainbowStepSeconds`) and its trail. A rare spawn gets an outline instead of the Neon recolour. Grey-box items keep the old recolour.
+- **Client:** FlightClient's reach and track highlights adorn the `Look` when there is one.
+- **Limit:** Roblox draws at most 31 Highlights per client. Golden and Rainbow loot, rare spawns, and the reach and track glows share that budget.
 
 ## How map art works
 

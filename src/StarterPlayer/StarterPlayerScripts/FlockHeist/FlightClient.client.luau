@@ -981,7 +981,7 @@ local function updateInteractTag(closed: string?, closedIcon: string?)
 	local blocked = if pick then blockedReason(prompt) else nil
 	local item = pick and pick:GetAttribute("Weight") ~= nil and pick or nil -- cargo, not a "Move nest here" spot
 	local grey = mode == "Heavy" or closed ~= nil or blocked ~= nil
-	reachGlow.Adornee = item
+	reachGlow.Adornee = item and (item:FindFirstChild("Look") or item) -- modelled loot: its invisible box would not outline
 	reachGlow.Enabled = item ~= nil
 	reachGlow.OutlineColor = if grey then C.Grey else C.White
 	reachGlow.OutlineTransparency = L.HighlightOutline
@@ -1363,6 +1363,7 @@ local function updateTracking()
 			glow.FillColor = Color3.fromRGB(255, 150, 40)
 			glow.OutlineColor = Color3.fromRGB(255, 220, 120)
 			glow.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop -- visible through buildings
+			glow.Adornee = part:FindFirstChild("Look") or part
 			glow.Parent = part
 		elseif glow and not tracking then
 			glow:Destroy()

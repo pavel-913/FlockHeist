@@ -1,11 +1,17 @@
 ---
 tags: [log, decisions]
-updated: 2026-12-02
+updated: 2026-12-04
 ---
 
 # Decisions
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
+
+## 2026-12-04: Modelled loot is a look welded inside the grey-box part
+
+**Decision:** Each modelled item keeps its invisible grey-box Part as the grab, weight and collision box, with the model welded inside and never colliding. Rarity on modelled items is shown with effects (outline, sparkles, glow, trail), never by recolouring the model. The Fry box changed from 0.7 x 0.7 x 2.4 to 1.5 x 2.4 x 1.08 to fit the carton standing up; the longest side stays 2.4, so its reach is the same.
+**Why:** Gameplay numbers stay exactly as tuned, and an unmodelled item works the same way with no model. Mesh collision would make landings and grabs depend on the art.
+**Trade-off:** The box can stick out past a thin model. Golden and Rainbow items use Highlights, which are capped at 31 per client.
 
 ## 2026-12-03: Bots hover in to land, and place among players only for rewards
 

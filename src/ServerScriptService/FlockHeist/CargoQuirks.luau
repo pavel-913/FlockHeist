@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
+local LootLook = require(script.Parent:WaitForChild("LootLook"))
 
 local CargoQuirks = {}
 
@@ -23,7 +24,41 @@ local function nextFizzTime(now: number): number
 	return now + fizz.MinSeconds + math.random() * (fizz.MaxSeconds - fizz.MinSeconds)
 end
 
+-- The look (LootLook) follows the quirk: lost slices hidden, the cake leaning, its topper gone below
+-- CakeTopperBelow. `drop`: the change just happened, so the piece falls off instead of vanishing.
+local function refreshLook(cargo, drop: boolean?)
+	local look, q, kind = cargo.Look, cargo.Quirk, cargo.Def.Quirk
+	if not look or not q then
+		return
+	end
+	local LL = Config.LootLook
+	if kind == "Slices" then
+		for index = 1, Config.Quirks.Slices.Count do
+			local name = LL.PizzaSlicePrefix .. index
+			if index > q.Slices and drop then
+				LootLook.dropPiece(look, name) -- false (nothing) once it is already hidden
+			else
+				LootLook.setPiece(look, name, index <= q.Slices)
+			end
+		end
+	elseif kind == "Quality" then
+		LootLook.lean(look, LL.CakeLeanMaxDegrees * (100 - q.Quality) / 100)
+		local topperOn = q.Quality >= LL.CakeTopperBelow
+		if not topperOn and drop then
+			LootLook.dropPiece(look, LL.CakeTopper)
+		else
+			LootLook.setPiece(look, LL.CakeTopper, topperOn)
+		end
+	end
+end
+CargoQuirks.refreshLook = refreshLook
+
 local function dropSlice(cargo)
+	if cargo.Look then
+		refreshLook(cargo, true) -- the modelled slice falls off
+		Sfx.play("Grab", cargo.Part)
+		return
+	end
 	local slices = Config.Quirks.Slices
 	local slice = Instance.new("Part")
 	slice.Name = "PizzaSlice"
@@ -58,6 +93,7 @@ function CargoQuirks.reset(cargo)
 		NextFizz = 0,
 		FizzShownUntil = 0,
 	}
+	refreshLook(cargo)
 end
 
 -- Called every frame while the cargo is lifted. `velocity` is the carriers' average velocity.
@@ -114,6 +150,10 @@ function CargoQuirks.step(cargo, velocity: Vector3, dt: number, now: number)
 			q.Quality -= tuning.DiveLossPerSecond * dt
 		end
 		q.Quality = math.clamp(q.Quality, 0, 100)
+		if math.abs(q.Quality - (q.ShownQuality or 100)) >= 1 then
+			q.ShownQuality = q.Quality
+			refreshLook(cargo, true) -- lean a little more; the topper falls off below CakeTopperBelow
+		end
 	elseif kind == "Fizz" then
 		local tuning = Config.Quirks.Fizz
 		if fresh then

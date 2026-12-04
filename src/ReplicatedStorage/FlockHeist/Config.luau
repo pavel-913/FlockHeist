@@ -1064,6 +1064,7 @@ Config.Map = {
 -- Income is what the item earns as a trophy (fry = 1), times Raid.IncomeUnit; it is not tied to Weight.
 -- SpawnSize: the smallest random spawn point (Config.Spawns) it fits; none = never a random spawn.
 -- Shape (optional): an Enum.PartType name for the grey-box part.
+-- Model (optional): a model in ServerStorage.LootModels shown inside the (then invisible) box: Config.LootLook.
 Config.Loot = {
 	{
 		Id = "Fry",
@@ -1072,7 +1073,10 @@ Config.Loot = {
 		Income = 1,
 		Value = 5,
 		SpawnSize = "Small",
-		Size = Vector3.new(0.7, 0.7, 2.4),
+		-- The fries carton's box (1.25 x 2 x 0.9 at 1.2x): the grey-box fry was 0.7 x 0.7 x 2.4. Same longest side,
+		-- so the same grab reach (Cargo.GrabDistance + half of it).
+		Size = Vector3.new(1.5, 2.4, 1.08),
+		Model = "fries_carton_v2",
 		Color = Color3.fromRGB(245, 205, 70),
 	},
 	{
@@ -1083,6 +1087,7 @@ Config.Loot = {
 		Value = 13,
 		SpawnSize = "Small",
 		Size = Vector3.new(1.2, 1.2, 3.6),
+		Model = "hot_dog",
 		Color = Color3.fromRGB(205, 110, 70),
 	},
 	{
@@ -1093,6 +1098,7 @@ Config.Loot = {
 		Value = 25,
 		SpawnSize = "Medium",
 		Size = Vector3.new(6, 0.6, 6),
+		Model = "pizza",
 		Color = Color3.fromRGB(235, 150, 60),
 		Quirk = "Slices",
 	},
@@ -1104,6 +1110,7 @@ Config.Loot = {
 		Value = 9,
 		SpawnSize = "Small",
 		Size = Vector3.new(2.4, 1.6, 1.6),
+		Model = "soda_six_pack",
 		Color = Color3.fromRGB(70, 160, 230),
 		Quirk = "Fizz",
 	},
@@ -1114,6 +1121,7 @@ Config.Loot = {
 		Income = 0.5,
 		Value = 4,
 		Size = Vector3.new(1.6, 0.5, 1.2),
+		Model = "bread_piece",
 		Color = Color3.fromRGB(222, 184, 135),
 		-- Only the Bread Lady drops it (Config.Timeline.BreadLady); never a fixed food spot.
 	},
@@ -1124,6 +1132,7 @@ Config.Loot = {
 		Income = 8,
 		Value = 140,
 		Size = Vector3.new(7, 9, 7),
+		Model = "wedding_cake",
 		Color = Color3.fromRGB(250, 240, 245),
 		Quirk = "Quality",
 	},
@@ -1166,14 +1175,29 @@ Config.Rarity = {
 	Tiers = {
 		{ Id = "Common", Chance = 0.85, Multiplier = 1 },
 		{ Id = "Shiny", Chance = 0.10, Multiplier = 1.5, Sparkle = Color3.fromRGB(255, 255, 255) },
-		{ Id = "Golden", Chance = 0.04, Multiplier = 2, Sparkle = Color3.fromRGB(255, 215, 90), Color = Color3.fromRGB(255, 195, 40), Glow = true },
-		{ Id = "Rainbow", Chance = 0.01, Multiplier = 4, Sparkle = Color3.fromRGB(255, 160, 230), Trail = true, Announce = true },
+		-- Color recolours grey-box loot only; modelled loot (Config.LootLook) keeps its colours and gets the Outline.
+		{ Id = "Golden", Chance = 0.04, Multiplier = 2, Sparkle = Color3.fromRGB(255, 215, 90), Color = Color3.fromRGB(255, 195, 40), Glow = true, Outline = Color3.fromRGB(255, 200, 50) },
+		{ Id = "Rainbow", Chance = 0.01, Multiplier = 4, Sparkle = Color3.fromRGB(255, 160, 230), Trail = true, Announce = true, Outline = "rainbow" },
 	},
 	SparkleSize = 2.5, -- studs: big enough to spot from across the park
 	SparkleRate = 5, -- per second
 	SparkleLift = 2, -- sparkles start this far above the item's top (studs)
 	GlowRange = 14,
 	TrailSeconds = 0.8,
+}
+
+-- Modelled loot (LootLook): models in ServerStorage.LootModels (saved in the place, not in src/), shown inside
+-- the loot's invisible box. Rarity shows as effects (Config.Rarity's Outline, sparkles, glow, trail), never a recolour.
+Config.LootLook = {
+	Folder = "LootModels",
+	PizzaSlicePrefix = "slice_", -- the pizza model's slices: slice_1 .. slice_8 (Quirks.Slices.Count)
+	CakeMiddle = "tier_middle",
+	CakeTop = "tier_top",
+	CakeTopper = "topper",
+	CakeLeanMaxDegrees = 8, -- at 0% quality the top tier leans this far (the middle tier half of it)
+	CakeTopperBelow = 50, -- the topper falls off once quality drops under this %
+	RainbowCycleSeconds = 2, -- the Rainbow outline goes round the colours this often
+	RainbowStepSeconds = 0.1, -- how often the server updates it
 }
 
 function Config.getRarity(id: string)
