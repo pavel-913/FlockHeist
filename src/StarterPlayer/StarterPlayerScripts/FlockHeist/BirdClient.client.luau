@@ -5,9 +5,9 @@
 -- Each bird's pose comes from what this client can see of it, so remote birds animate the same way:
 --   tumble    the body spins in the air (a wall crash, a swat): wings flail, legs up
 --   splat     Physics state, on the ground, still (FlightClient's crash landing): belly down, wings flat out
---   flap      upward speed jumped this frame (a flap), or climbing: wing beats
+--   flap      a Flap press (upward speed jumped), level flight or climbing: wing beats
 --   dive      sinking fast: wings swept back
---   glide     otherwise in the air: wings spread
+--   glide     sinking gently: wings spread
 --   ground    wings folded; hops and head bob while walking, a peck at the ground now and then when idle
 -- Transforms are local to this client and set before physics every frame. Nothing here is replicated.
 
@@ -92,12 +92,15 @@ local function poseFor(humanoid: Humanoid, root: BasePart, b, t: number, scale: 
 	if physics or not grounded then
 		if t - b.FlapAt < B.FlapSeconds * B.FlapBeats then
 			return PigeonModel.flapping(t - b.FlapAt)
-		elseif v.Y > B.ClimbFlap then
-			return PigeonModel.flapping(t)
 		elseif v.Y < -B.DiveFold then
 			return PigeonModel.diving()
 		end
-		return PigeonModel.gliding()
+		-- Level flight and climbs beat the wings; a gentle descent glides. Two thresholds, so no flicker at the edge.
+		b.Gliding = v.Y < -(if b.Gliding then B.GlideExit else B.GlideSink)
+		if b.Gliding then
+			return PigeonModel.gliding()
+		end
+		return PigeonModel.flapping(t)
 	end
 
 	if Vector3.new(v.X, 0, v.Z).Magnitude > B.WalkSpeed then
