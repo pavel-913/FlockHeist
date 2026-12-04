@@ -1083,4 +1083,160 @@ function UIStyle.birdName(name: string, bot: boolean?): string
 	return if bot then string.format("%s (%s)", name, UIStyle.BotMark) else name
 end
 
+-- UI Kit v1 (docs/01 Design/UI Kit v1 - Assets and Build Guide.md): ForgeGUI image pieces on Pavel's account.
+-- Text is never in an image (except the logo, medal digits and the XP badge): labels go on top.
+UIStyle.Kit = {
+	Colors = { -- guide section 3
+		Navy = hex("222849"), -- in the art
+		Outline = hex("B7B3EE"), -- the thin lavender line on navy pieces
+		NavyLip = hex("13172F"), -- under navy buttons; the text outline colour
+		Secondary = hex("C5C8E8"), -- small labels on navy
+		Track = hex("0E1126"), -- progress bar tracks
+		OnButton = hex("1E1E24"), -- text on yellow and green
+		Live = hex("4FAE8E"), -- the "match in progress" dot
+	},
+	TextStroke = 1.5, -- white text on navy and on the world: NavyLip outline this thick
+	PressTint = Color3.fromRGB(215, 215, 215), -- an image button while held
+	Text = { Display = 36, Title = 24, Button = 18, Panel = 14, Small = 12 }, -- the only five sizes
+	Images = { -- section 4. Icons are 256 x 256, art centred
+		Shop = asset(106621794769881),
+		Bird = asset(75422316021645),
+		Skills = asset(131070254739779),
+		Records = asset(99111866523054),
+		Invite = asset(87768478250087),
+		Settings = asset(121702999123224),
+		Quests = asset(82881037305117),
+		Park = asset(123002942624634),
+		Feather = asset(106857715284950),
+		Logo = asset(133097054304290), -- 777 x 427
+		Crumb = asset(125144666908964),
+		Fries = asset(96471876901517),
+		HotDog = asset(70900686817525),
+		Crown = asset(97698832800095),
+		Nest = asset(139402522588588),
+		Star = asset(83544025040308),
+		Warning = asset(77156463028638),
+		GlyphFlap = asset(77739317315072),
+		GlyphPeck = asset(139848351261272),
+		GlyphSquawk = asset(109251914254699),
+		GlyphUpgrades = asset(104083283172718),
+		GlyphLock = asset(80646373082736),
+		GlyphGrab = asset(87040401964647),
+		Ribbon = asset(106480247321420), -- 773 x 227
+		MedalGold = asset(124210539719178),
+		MedalSilver = asset(124416752977061),
+		MedalBronze = asset(104582102376905),
+		Xp = asset(103525975968080),
+		Burst = asset(80037110802441),
+	},
+	LogoAspect = 777 / 427,
+	-- 9-slice pieces (section 5). Stored sizes checked in Studio on 4 December 2026 with EditableImage: all match
+	-- the guide (765 x 222, 764 x 224, 760 x 209, 773 x 286), so SliceCenter is the guide's. UIScale scales the
+	-- corners too (checked in Studio), so SliceScale needs no UIScale correction.
+	Slices = {
+		Yellow = { Image = asset(136526921120194), Center = Rect.new(60, 56, 705, 149) },
+		Green = { Image = asset(70482758478055), Center = Rect.new(60, 56, 704, 151) },
+		Navy = { Image = asset(110304532236764), Center = Rect.new(64, 59, 696, 134) },
+		Panel = { Image = asset(132696068152123), Center = Rect.new(60, 60, 713, 226) },
+	},
+	SliceScale = {
+		Button = 0.2, -- btn_navy at 48 high: border 12 top, 13 sides, 15 bottom
+		Big = 0.36, -- PLAY and CONTINUE (about 80 high): 20, 22, 26
+		Plate = 0.2, -- name plates (42 high)
+		Panel = 0.2, -- panel_navy: 12 all round
+	},
+}
+
+-- A stretchable kit piece. props: Piece (a Kit.Slices name), SliceScale, Button (an ImageButton that darkens
+-- while held), plus placement. UIStyle.setPiece swaps the piece later (yellow PLAY turning green).
+function UIStyle.setPiece(image: ImageLabel | ImageButton, pieceName: string)
+	local piece = UIStyle.Kit.Slices[pieceName]
+	image.Image = piece.Image
+	image.SliceCenter = piece.Center
+end
+
+function UIStyle.slice(props): ImageLabel | ImageButton
+	local image = Instance.new(if props.Button then "ImageButton" else "ImageLabel")
+	image.BackgroundTransparency = 1
+	image.ScaleType = Enum.ScaleType.Slice
+	image.SliceScale = props.SliceScale or UIStyle.Kit.SliceScale.Button
+	UIStyle.setPiece(image, props.Piece)
+	if props.Button then
+		image.AutoButtonColor = false
+		image.Selectable = false
+		image.MouseButton1Down:Connect(function()
+			image.ImageColor3 = UIStyle.Kit.PressTint
+		end)
+		local function release()
+			image.ImageColor3 = UIStyle.Colors.White
+		end
+		image.MouseButton1Up:Connect(release)
+		image.MouseLeave:Connect(release)
+	end
+	place(image, props)
+	return image
+end
+
+-- Kit text: white with a navy outline (on navy and on the world), or props.Dark for yellow and green buttons.
+-- props as UIStyle.label. Never takes a press.
+function UIStyle.kitText(props): TextLabel
+	local label = UIStyle.label(props)
+	label.Interactable = false
+	if props.Dark then
+		label.TextColor3 = UIStyle.Kit.Colors.OnButton
+	else
+		label.TextColor3 = props.Color or UIStyle.Colors.White
+		local s = Instance.new("UIStroke")
+		s.Color = UIStyle.Kit.Colors.NavyLip
+		s.Thickness = UIStyle.Kit.TextStroke
+		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+		s.Parent = label
+	end
+	return label
+end
+
+-- The between-matches menu's first screen (Kit guide section 7 "Main menu"). Menu points at 844 x 390, the
+-- menu's UIScale (scaleFor) grows them on big screens. Insets: the ScreenGui uses the device safe area, so
+-- "left 56" in the guide (44 notch + 12) is the 12 margin here.
+UIStyle.Lobby = {
+	Margin = 12,
+	Gap = 8,
+	LogoHeight = 104, -- centred, top 0
+	ProfileTop = 52, -- at least; lower if Roblox's top bar reaches further down
+	ProfileSize = Vector2.new(250, 54),
+	Portrait = 38,
+	LevelBadge = 20,
+	FeatherIcon = 20,
+	XpBar = 9,
+	ProfileToButtons = 10, -- profile bottom to the Shop button
+	ButtonSize = Vector2.new(156, 48), -- Shop, Bird, Skills; Records, Invite
+	ButtonIcon = 34,
+	ButtonPad = 10, -- inside a button: edge to icon, icon to label
+	ButtonGap = 8,
+	LipShift = 2, -- contents sit this much above a button's middle (its bottom border is the lip)
+	Badge = 22, -- free skill points on Skills
+	RightTop = 68, -- Records; Invite under it
+	QuestsSize = Vector2.new(232, 76),
+	QuestsIcon = 44,
+	MatchSize = Vector2.new(284, 76), -- beside the quests when the screen is wide enough, else above PLAY at its width
+	MatchIcon = 50,
+	PanelGap = 12, -- quests to match panel
+	Dot = 8, -- player dots in the match panel
+	DotGap = 4,
+	MaxDots = 8, -- at most this many dots (Studio servers report 60 players); the count text gives the real size
+	PlaySize = Vector2.new(236, 82),
+	PlayBottom = 10,
+	PlayCheck = 30, -- the check after READY when you are ready
+	MapName = "PIGEON PARK",
+	-- The scene behind it: your own pigeon on a perch on the plaza, looking past the fountain (Workspace.Map).
+	PerchTop = Vector3.new(6, 5, -32), -- the top of the perch bar, where the feet stand
+	PerchPost = Vector3.new(0.5, 4, 0.5),
+	PerchBar = Vector3.new(3, 0.4, 0.6),
+	PerchColor = hex("8A5A34"),
+	BirdTurn = 35, -- degrees from facing the camera, for a three-quarter view
+	-- At the normal field of view: FlightClient eases the FOV back to its own every frame, so the menu leaves it.
+	CameraAt = Vector3.new(8, 7.6, -39.8),
+	CameraLookAt = Vector3.new(6, 7.1, -32), -- the head stays under the logo, the perch bar above the bottom panels
+}
+
 return UIStyle

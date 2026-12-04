@@ -1,26 +1,32 @@
 --!nonstrict
--- MenuClient (match experiment): the between-matches menu, a functional skeleton in the plain menu style
--- (UIStyle: cream panel, lipped buttons). ProgressService is the server side and checks every action.
+-- MenuClient (match experiment): the between-matches menu. ProgressService is the server side and checks
+-- every action.
 --
 --   Shows     while the server's InMenu player attribute is set (after the results; never in a first-ever
---             match). The HUD and the touch controls hide meanwhile; the bird has no character.
---   Tabs      Play (countdown, Ready or Play, daily quests), Bird (level, XP, Feathers, species, collar,
---             records), Skills (the tree, free points, Reset), Shop (species and collars for Feathers, and
---             a disabled Robux placeholder).
+--             match). The HUD and the touch controls hide meanwhile; the bird has no character, so the menu
+--             puts a pigeon of your own on a perch in the park and points the camera at it.
+--   Hub       the first screen, UI Kit v1 (UIStyle.Kit, UIStyle.Lobby): logo, profile, Shop/Bird/Skills,
+--             Records/Invite, daily quests, the match panel and PLAY (Ready, Ready and waiting, Play).
+--   Tabs      behind the hub buttons, still the plain cream panel: Bird (level, XP, Feathers, species, collar,
+--             records), Skills (the tree, free points, Reset), Shop (species and collars for Feathers, and a
+--             disabled Robux placeholder), Quests (the daily list). Back returns to the hub.
 --   Data      the Progress remote sends the saved progress; every press goes out on the Menu remote and the
 --             answer comes back as a new Progress. Lists and numbers: Config.Progress, Skills, Species,
 --             Cosmetics, Quests, Shop.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SocialService = game:GetService("SocialService")
 local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local UIStyle = require(sharedFolder:WaitForChild("UIStyle"))
+local PigeonModel = require(sharedFolder:WaitForChild("PigeonModel"))
 local remotes = sharedFolder:WaitForChild("Remotes")
 local menuRemote = remotes:WaitForChild("Menu")
 
@@ -28,17 +34,29 @@ local P = Config.Progress
 local C = UIStyle.Colors
 local T = UIStyle.TextSize
 local I = UIStyle.Icons
+local K = UIStyle.Kit
+local KC = K.Colors
+local L = UIStyle.Lobby
 local ROW_COLOR = Config.Menu.RowColor
 local GAP = UIStyle.Size.Gap
-local TABS = { "Play", "Bird", "Skills", "Shop" }
+local TABS = { "Bird", "Skills", "Shop", "Quests" }
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "FlockHeistLobby" -- "FlockHeistMenu" is HudClient's Upgrades panel
 gui.ResetOnSpawn = false
 gui.DisplayOrder = 6 -- over the results (4) and banners (5); the admin panel stays on top
 gui.Enabled = false
+gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets -- full height (the logo sits between Roblox's buttons), clear of the notch
 gui.Parent = player:WaitForChild("PlayerGui")
-UIStyle.attachScale(gui)
+local uiScale = UIStyle.attachScale(gui)
+
+-- The tabs sit on their own layer over a shade; the hub hides while one is open.
+local sheet = Instance.new("Frame")
+sheet.Name = "Sheet"
+sheet.BackgroundTransparency = 1
+sheet.Size = UDim2.fromScale(1, 1)
+sheet.Visible = false
+sheet.Parent = gui
 
 local shade = Instance.new("Frame")
 shade.Name = "Shade"
@@ -48,9 +66,9 @@ shade.AnchorPoint = Vector2.new(0.5, 0.5)
 shade.BackgroundColor3 = C.Charcoal
 shade.BackgroundTransparency = 0.25
 shade.Active = true -- presses stop here
-shade.Parent = gui
+shade.Parent = sheet
 
-local panel = UIStyle.panel({ Name = "Panel", Size = UDim2.fromOffset(P.MenuWidth, P.MenuHeight), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = gui })
+local panel = UIStyle.panel({ Name = "Panel", Size = UDim2.fromOffset(P.MenuWidth, P.MenuHeight), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = sheet })
 
 local tabBar = Instance.new("Frame")
 tabBar.Name = "Tabs"
@@ -81,9 +99,8 @@ contentEdge.PaddingBottom = UDim.new(0, P.MenuEdge)
 contentEdge.Parent = content
 
 local state = nil -- the last Progress from the server
-local tab = "Play"
+local tab: string? = nil -- the open tab, nil on the hub
 local contentWidth = P.MenuWidth - 2 * P.MenuMargin
-local countdown: TextLabel? = nil -- the Play tab's clock, updated every frame
 
 local function commas(n: number): string
 	local s = tostring(math.floor(n))
@@ -186,23 +203,7 @@ end
 
 -- Tabs -----------------------------------------------------------------------
 
-local function renderPlay()
-	countdown = UIStyle.label({ Name = "Countdown", TextSize = T.Heading, Parent = row(32) })
-	local ready = player:GetAttribute("Ready") == true
-	local holder = row(52)
-	local props = { Name = "Ready", Size = UDim2.fromOffset(240, 52), Position = UDim2.fromScale(0.5, 0), AnchorPoint = Vector2.new(0.5, 0), TextSize = T.Heading, Parent = holder }
-	if running() then
-		props.Color, props.Text = "Yellow", "Play"
-		button(props, function()
-			send("Play")
-		end)
-	else
-		props.Color, props.Text = if ready then "Green" else "Yellow", if ready then "Ready!" else "Ready"
-		button(props, function()
-			send("Ready")
-		end)
-	end
-
+local function renderQuests()
 	header("Daily quests")
 	for _, quest in Config.Quests do
 		local done = state.Quests.Progress[quest.Id] or 0
@@ -322,33 +323,377 @@ local function renderShop()
 	button({ Name = "Robux", Color = "Grey", Text = Config.Shop.RobuxPlaceholder, TextSize = T.Body, Size = UDim2.fromOffset(170, 40), Position = UDim2.new(1, -4, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Parent = box })
 end
 
-local RENDER = { Play = renderPlay, Bird = renderBird, Skills = renderSkills, Shop = renderShop }
+local RENDER = { Bird = renderBird, Skills = renderSkills, Shop = renderShop, Quests = renderQuests }
 
-local function render()
+-- The hub ----------------------------------------------------------------------
+-- Built once; refreshHub() fills it from the Progress and the match attributes.
+
+local hub = Instance.new("Frame")
+hub.Name = "Hub"
+hub.BackgroundTransparency = 1
+hub.Size = UDim2.fromScale(1, 1)
+hub.Parent = gui
+
+local render: () -> () -- below; the hub buttons open tabs through it
+
+local function openTab(name: string)
+	tab = name
+	content.CanvasPosition = Vector2.zero
+	render()
+end
+
+local function box(parent: Instance, name: string, size: UDim2, position: UDim2, anchor: Vector2?): Frame
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.BackgroundTransparency = 1
+	frame.Size = size
+	frame.Position = position
+	frame.AnchorPoint = anchor or Vector2.zero
+	frame.Interactable = false
+	frame.Parent = parent
+	return frame
+end
+
+local function circle(parent: Instance, name: string, diameter: number, color: Color3): Frame
+	local frame = box(parent, name, UDim2.fromOffset(diameter, diameter), UDim2.new())
+	frame.BackgroundTransparency = 0
+	frame.BackgroundColor3 = color
+	frame.BorderSizePixel = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = frame
+	return frame
+end
+
+-- A yellow number badge with a navy rim.
+local function badge(parent: Instance, name: string, diameter: number): (Frame, TextLabel)
+	local frame = circle(parent, name, diameter, C.Yellow)
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	local rim = Instance.new("UIStroke")
+	rim.Color = KC.NavyLip
+	rim.Thickness = K.TextStroke
+	rim.Parent = frame
+	return frame, UIStyle.kitText({ Name = "Count", TextSize = K.Text.Small, Dark = true, Parent = frame })
+end
+
+-- A bar: dark track, yellow fill. Returns the fill.
+local function kitBar(parent: Instance, size: UDim2, position: UDim2): Frame
+	local track = circle(parent, "Bar", 0, KC.Track)
+	track.Size = size
+	track.Position = position
+	track.AnchorPoint = Vector2.new(0, 0.5)
+	local fill = circle(track, "Fill", 0, C.Yellow)
+	fill.Size = UDim2.fromScale(0, 1)
+	return fill
+end
+
+-- A small line of text that shrinks rather than spill (long quest names, narrow panels).
+local function fitted(label: TextLabel): TextLabel
+	label.TextScaled = true
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize = label.TextSize
+	cap.Parent = label
+	return label
+end
+
+-- A navy button with an icon and a label (Shop, Bird, Skills, Records, Invite).
+local function menuButton(name: string, image: string, onPress: () -> ()): ImageButton
+	local item = UIStyle.slice({ Name = name, Piece = "Navy", Button = true, SliceScale = K.SliceScale.Button, Size = UDim2.fromOffset(L.ButtonSize.X, L.ButtonSize.Y), Parent = hub })
+	UIStyle.icon({ Image = image, Size = UDim2.fromOffset(L.ButtonIcon, L.ButtonIcon), Position = UDim2.new(0, L.ButtonPad, 0.5, -L.LipShift), AnchorPoint = Vector2.new(0, 0.5), Parent = item })
+	local left = 2 * L.ButtonPad + L.ButtonIcon
+	UIStyle.kitText({ Name = "Label", Text = name, TextSize = K.Text.Button, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -left, 1, -2 * L.LipShift), Position = UDim2.fromOffset(left, 0), Parent = item })
+	item.Activated:Connect(onPress)
+	return item
+end
+
+UIStyle.icon({ Name = "Logo", Image = K.Images.Logo, Size = UDim2.fromOffset(math.round(L.LogoHeight * K.LogoAspect), L.LogoHeight), Position = UDim2.fromScale(0.5, 0), AnchorPoint = Vector2.new(0.5, 0), Parent = hub })
+
+-- Profile: portrait with the level, name, Feathers, XP. Opens the Bird tab.
+local profile = UIStyle.slice({ Name = "Profile", Piece = "Navy", Button = true, SliceScale = K.SliceScale.Button, Size = UDim2.fromOffset(L.ProfileSize.X, L.ProfileSize.Y), Parent = hub })
+profile.Activated:Connect(function()
+	openTab("Bird")
+end)
+local portrait = circle(profile, "Portrait", L.Portrait, KC.Track)
+portrait.Position = UDim2.new(0, L.ButtonPad, 0.5, -L.LipShift)
+portrait.AnchorPoint = Vector2.new(0, 0.5)
+local portraitRim = Instance.new("UIStroke")
+portraitRim.Color = KC.Outline
+portraitRim.Thickness = K.TextStroke
+portraitRim.Parent = portrait
+UIStyle.icon({ Image = K.Images.Bird, Size = UDim2.fromScale(0.85, 0.85), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = portrait })
+local levelBadge, levelText = badge(portrait, "Level", L.LevelBadge)
+levelBadge.Position = UDim2.fromScale(0.88, 0.88)
+local textLeft = 2 * L.ButtonPad + L.Portrait
+local nameText = UIStyle.kitText({ Name = "PlayerName", Text = player.DisplayName, TextSize = K.Text.Button, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -(textLeft + 70), 0, 22), Position = UDim2.fromOffset(textLeft, 6), Parent = profile })
+nameText.TextTruncate = Enum.TextTruncate.AtEnd
+local featherText = UIStyle.kitText({ Name = "Feathers", TextSize = K.Text.Button, XAlign = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(44, 22), Position = UDim2.new(1, -L.ButtonPad - 2, 0, 6), AnchorPoint = Vector2.new(1, 0), Parent = profile })
+local featherIcon = UIStyle.icon({ Image = K.Images.Feather, Size = UDim2.fromOffset(L.FeatherIcon, L.FeatherIcon), Position = UDim2.new(1, -L.ButtonPad - 2 - 44 - 2, 0, 7), AnchorPoint = Vector2.new(1, 0), Parent = profile })
+local xpText = UIStyle.kitText({ Name = "Xp", TextSize = K.Text.Small, Color = KC.Secondary, XAlign = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(90, 14), Position = UDim2.new(1, -L.ButtonPad - 2, 0, 30), AnchorPoint = Vector2.new(1, 0), Parent = profile })
+local xpFill = kitBar(profile, UDim2.new(1, -(textLeft + L.ButtonPad + 96), 0, L.XpBar), UDim2.fromOffset(textLeft, 37))
+
+local shopButton = menuButton("Shop", K.Images.Shop, function()
+	openTab("Shop")
+end)
+local birdButton = menuButton("Bird", K.Images.Bird, function()
+	openTab("Bird")
+end)
+local skillsButton = menuButton("Skills", K.Images.Skills, function()
+	openTab("Skills")
+end)
+local skillsBadge, skillsCount = badge(skillsButton, "Points", L.Badge)
+skillsBadge.Position = UDim2.new(1, -L.ButtonPad - L.Badge / 2, 0.5, -L.LipShift)
+local recordsButton = menuButton("Records", K.Images.Records, function()
+	openTab("Bird") -- the records live on the Bird tab until they get a screen of their own
+end)
+local inviteButton = menuButton("Invite", K.Images.Invite, function()
+	task.spawn(function()
+		local ok, can = pcall(SocialService.CanSendGameInviteAsync, SocialService, player)
+		if ok and can then
+			pcall(SocialService.PromptGameInvite, SocialService, player)
+		end
+	end)
+end)
+
+-- Daily quests: done count, a bar, the next one. Opens the Quests tab.
+local quests = UIStyle.slice({ Name = "Quests", Piece = "Panel", Button = true, SliceScale = K.SliceScale.Panel, Size = UDim2.fromOffset(L.QuestsSize.X, L.QuestsSize.Y), AnchorPoint = Vector2.new(0, 1), Parent = hub })
+quests.Activated:Connect(function()
+	openTab("Quests")
+end)
+UIStyle.icon({ Image = K.Images.Quests, Size = UDim2.fromOffset(L.QuestsIcon, L.QuestsIcon), Position = UDim2.new(0, L.Margin, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = quests })
+local questLeft = 2 * L.Margin + L.QuestsIcon
+UIStyle.kitText({ Name = "Title", Text = "DAILY QUESTS", TextSize = K.Text.Panel, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -questLeft - 50, 0, 18), Position = UDim2.fromOffset(questLeft, 12), Parent = quests })
+local questCount = UIStyle.kitText({ Name = "Count", TextSize = K.Text.Small, Color = KC.Secondary, XAlign = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(50, 18), Position = UDim2.new(1, -L.Margin, 0, 12), AnchorPoint = Vector2.new(1, 0), Parent = quests })
+local questFill = kitBar(quests, UDim2.new(1, -questLeft - L.Margin, 0, L.XpBar), UDim2.fromOffset(questLeft, 38))
+local questNext = fitted(UIStyle.kitText({ Name = "Next", TextSize = K.Text.Small, Color = KC.Secondary, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -questLeft - L.Margin, 0, 14), Position = UDim2.fromOffset(questLeft, 47), Parent = quests }))
+
+-- Match panel: map, status and countdown, who is here (or ready). Information only: flat.
+local match = UIStyle.slice({ Name = "Match", Piece = "Panel", SliceScale = K.SliceScale.Panel, Size = UDim2.fromOffset(L.MatchSize.X, L.MatchSize.Y), AnchorPoint = Vector2.new(0, 1), Parent = hub })
+UIStyle.icon({ Image = K.Images.Park, Size = UDim2.fromOffset(L.MatchIcon, L.MatchIcon), Position = UDim2.new(0, L.Margin, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = match })
+local matchLeft = 2 * L.Margin + L.MatchIcon
+UIStyle.kitText({ Name = "Map", Text = L.MapName, TextSize = K.Text.Button, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -matchLeft - L.Margin, 0, 22), Position = UDim2.fromOffset(matchLeft, 8), Parent = match })
+local liveDot = circle(match, "Live", L.Dot, KC.Live)
+liveDot.Position = UDim2.fromOffset(matchLeft, 38)
+liveDot.AnchorPoint = Vector2.new(0, 0.5)
+local matchStatus = fitted(UIStyle.kitText({ Name = "Status", TextSize = K.Text.Panel, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -matchLeft - L.Margin, 0, 16), Position = UDim2.fromOffset(matchLeft, 30), Parent = match }))
+local dotRow = box(match, "Dots", UDim2.new(1, -matchLeft - L.Margin, 0, 14), UDim2.fromOffset(matchLeft, 49))
+local dotList = Instance.new("UIListLayout")
+dotList.FillDirection = Enum.FillDirection.Horizontal
+dotList.VerticalAlignment = Enum.VerticalAlignment.Center
+dotList.Padding = UDim.new(0, L.DotGap)
+dotList.SortOrder = Enum.SortOrder.LayoutOrder
+dotList.Parent = dotRow
+local dots = {}
+for index = 1, math.clamp(Players.MaxPlayers, 1, L.MaxDots) do
+	local dot = circle(dotRow, "Dot", L.Dot, C.White)
+	dot.LayoutOrder = index
+	dots[index] = dot
+end
+local birdCount = UIStyle.kitText({ Name = "Birds", TextSize = K.Text.Small, Color = KC.Secondary, XAlign = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(0, 14), Parent = dotRow })
+birdCount.AutomaticSize = Enum.AutomaticSize.X
+birdCount.LayoutOrder = #dots + 1
+local birdPad = Instance.new("UIPadding")
+birdPad.PaddingLeft = UDim.new(0, L.DotGap)
+birdPad.Parent = birdCount
+
+-- PLAY: Ready (yellow), ready and waiting (green, tap to cancel), Play while a match runs (yellow).
+local play = UIStyle.slice({ Name = "Play", Piece = "Yellow", Button = true, SliceScale = K.SliceScale.Big, Size = UDim2.fromOffset(L.PlaySize.X, L.PlaySize.Y), AnchorPoint = Vector2.new(1, 1), Parent = hub })
+play.Activated:Connect(function()
+	send(if running() then "Play" else "Ready")
+end)
+local playLine = box(play, "Line", UDim2.new(1, 0, 0, 40), UDim2.new(0.5, 0, 0.5, -L.LipShift), Vector2.new(0.5, 0.5))
+local playList = Instance.new("UIListLayout")
+playList.FillDirection = Enum.FillDirection.Horizontal
+playList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+playList.VerticalAlignment = Enum.VerticalAlignment.Center
+playList.Padding = UDim.new(0, 6)
+playList.SortOrder = Enum.SortOrder.LayoutOrder
+playList.Parent = playLine
+local playText = UIStyle.kitText({ Name = "Label", TextSize = K.Text.Display, Dark = true, Size = UDim2.fromOffset(0, 40), LayoutOrder = 1, Parent = playLine })
+playText.AutomaticSize = Enum.AutomaticSize.X
+local playCheck = UIStyle.icon({ Name = "Check", Image = I.Check, Size = UDim2.fromOffset(L.PlayCheck, L.PlayCheck), LayoutOrder = 2, Parent = playLine })
+local playSub = UIStyle.kitText({ Name = "Sub", TextSize = K.Text.Small, Dark = true, Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0.5, 0, 1, -24), AnchorPoint = Vector2.new(0.5, 1), Parent = play })
+
+-- Places everything for the screen's size: on a narrow screen the match panel moves above PLAY.
+local function arrange()
+	local view = gui.AbsoluteSize / uiScale.Scale
+	local top = math.max(L.ProfileTop, GuiService.TopbarInset.Max.Y / uiScale.Scale + L.Gap)
+	profile.Position = UDim2.fromOffset(L.Margin, top)
+	-- Short screens: the gaps shrink so Skills still ends above the quests panel.
+	local room = view.Y - L.Margin - L.QuestsSize.Y - L.Gap - (top + L.ProfileSize.Y) - 3 * L.ButtonSize.Y
+	local squeeze = math.clamp(room / (L.ProfileToButtons + 2 * L.ButtonGap), 0, 1)
+	local y = top + L.ProfileSize.Y + L.ProfileToButtons * squeeze
+	for _, item in { shopButton, birdButton, skillsButton } do
+		item.Position = UDim2.fromOffset(L.Margin, math.round(y))
+		y += L.ButtonSize.Y + L.ButtonGap * squeeze
+	end
+	recordsButton.Position = UDim2.new(1, -L.Margin, 0, L.RightTop)
+	recordsButton.AnchorPoint = Vector2.new(1, 0)
+	inviteButton.Position = UDim2.new(1, -L.Margin, 0, L.RightTop + L.ButtonSize.Y + L.ButtonGap)
+	inviteButton.AnchorPoint = Vector2.new(1, 0)
+	quests.Position = UDim2.new(0, L.Margin, 1, -L.Margin)
+	play.Position = UDim2.new(1, -L.Margin, 1, -L.PlayBottom)
+
+	local matchX = L.Margin + L.QuestsSize.X + L.PanelGap
+	local wide = view.X - L.Margin - L.PlaySize.X - L.PanelGap - matchX >= L.MatchSize.X
+	if wide then
+		match.Size = UDim2.fromOffset(L.MatchSize.X, L.MatchSize.Y)
+		match.Position = UDim2.new(0, matchX, 1, -L.Margin)
+		match.AnchorPoint = Vector2.new(0, 1)
+	else
+		match.Size = UDim2.fromOffset(L.PlaySize.X, L.MatchSize.Y)
+		match.Position = UDim2.new(1, -L.Margin, 1, -(L.PlayBottom + L.PlaySize.Y + L.Gap))
+		match.AnchorPoint = Vector2.new(1, 1)
+	end
+	for _, dot in dots do
+		dot.Parent = if wide then dotRow else nil -- too narrow for the dots: the count says it
+	end
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(arrange)
+GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(arrange)
+arrange()
+
+-- Profile, skill points and quests, from the Progress.
+local function refreshProgress()
+	if not state then
+		return
+	end
+	local floor, ceiling = P.LevelXp[state.Level], P.LevelXp[state.Level + 1]
+	levelText.Text = tostring(state.Level)
+	featherText.Text = commas(state.Feathers)
+	xpText.Text = if ceiling then string.format("%s / %s XP", commas(state.XP), commas(ceiling)) else "Top level"
+	xpFill.Size = UDim2.fromScale(if ceiling then math.clamp((state.XP - floor) / (ceiling - floor), 0, 1) else 1, 1)
+
+	local free = Config.skillPoints(state.Level) - #state.Skills * P.NodeCost
+	skillsBadge.Visible = free > 0
+	skillsCount.Text = tostring(free)
+
+	local done, nextQuest = 0, nil
+	for _, quest in Config.Quests do
+		if state.Quests.Paid[quest.Id] then
+			done += 1
+		elseif not nextQuest then
+			nextQuest = quest
+		end
+	end
+	questCount.Text = string.format("%d of %d", done, #Config.Quests)
+	questFill.Size = UDim2.fromScale(done / math.max(1, #Config.Quests), 1)
+	questNext.Text = if nextQuest
+		then string.format("Next: %s (%d of %d)", string.format(nextQuest.Text, nextQuest.Goal), math.min(state.Quests.Progress[nextQuest.Id] or 0, nextQuest.Goal), nextQuest.Goal)
+		else "All done for today!"
+end
+
+-- PLAY and the match panel follow the match clock: every frame while the hub shows.
+local function refreshMatch()
+	local on = running()
+	local ready = player:GetAttribute("Ready") == true
+	UIStyle.setPiece(play, if ready and not on then "Green" else "Yellow")
+	playText.Text = if on then "PLAY" else "READY"
+	playCheck.Visible = ready and not on
+	playSub.Text = if on then "The match is on" elseif ready then "Tap to cancel" else ""
+	playLine.Position = UDim2.new(0.5, 0, 0.5, if playSub.Text == "" then -L.LipShift else -L.LipShift - 8)
+
+	local clock = sharedFolder:GetAttribute(if on then "MatchEndsAt" else "NextMatchAt") or 0
+	local left = math.max(0, math.ceil(clock - Workspace:GetServerTimeNow()))
+	liveDot.Visible = on
+	matchStatus.Position = UDim2.fromOffset(matchLeft + (if on then L.Dot + L.DotGap else 0), 30)
+	matchStatus.Text = string.format(if on then "Match in progress · %d:%02d left" else "Next match in %d:%02d", left // 60, left % 60)
+	local all = Players:GetPlayers()
+	local count = #all
+	if not on then
+		count = 0
+		for _, other in all do
+			if other:GetAttribute("Ready") then
+				count += 1
+			end
+		end
+	end
+	for index, dot in dots do
+		dot.BackgroundTransparency = if index <= count then 0 else 0.7
+	end
+	birdCount.Text = string.format(if on then "%d of %d birds" else "%d of %d birds ready", count, Players.MaxPlayers)
+end
+
+-- The scene: your pigeon on a perch, the camera on it ----------------------------------
+
+local scene: Folder? = nil
+
+local function setScene(on: boolean)
+	local camera = Workspace.CurrentCamera
+	if on and not scene then
+		local folder = Instance.new("Folder")
+		folder.Name = "FlockHeistMenuScene"
+		local function wood(name: string, size: Vector3, cframe: CFrame)
+			local part = Instance.new("Part")
+			part.Name = name
+			part.Size = size
+			part.CFrame = cframe
+			part.Color = L.PerchColor
+			part.Material = Enum.Material.Wood
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.Parent = folder
+		end
+		local facing = CFrame.lookAt(L.PerchTop, Vector3.new(L.CameraAt.X, L.PerchTop.Y, L.CameraAt.Z))
+		wood("Bar", L.PerchBar, facing * CFrame.new(0, -L.PerchBar.Y / 2, 0))
+		wood("Post", L.PerchPost, facing * CFrame.new(0, -L.PerchBar.Y - L.PerchPost.Y / 2, 0))
+		local bird = PigeonModel.build(false)
+		bird:PivotTo(facing * CFrame.new(0, Config.Bird.BodySize.Y / 2 + Config.Bird.HipHeight, 0) * CFrame.Angles(0, math.rad(L.BirdTurn), 0))
+		local collar = bird:FindFirstChild("Collar")
+		if collar then
+			collar.Color = player:GetAttribute("Collar") or Config.Bird.Colors.Neck
+		end
+		bird.Parent = folder
+		PigeonModel.pose(PigeonModel.joints(bird), PigeonModel.folded(), 1)
+		folder.Parent = Workspace
+		scene = folder
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.CFrame = CFrame.lookAt(L.CameraAt, L.CameraLookAt)
+	elseif not on and scene then
+		scene:Destroy()
+		scene = nil
+		camera.CameraType = Enum.CameraType.Custom
+	end
+end
+
+-- Render -----------------------------------------------------------------------
+
+function render()
 	if not gui.Enabled then
 		return
 	end
-	-- The panel fits the screen; the tab buttons share its width.
-	local view = UIStyle.viewport()
-	local scale = UIStyle.scaleFor(Workspace.CurrentCamera.ViewportSize)
+	refreshProgress()
+	hub.Visible = tab == nil
+	sheet.Visible = tab ~= nil
+	if tab == nil then
+		return
+	end
+	-- The panel fits the screen under Roblox's top bar; the Back and tab buttons share its width.
+	local view = gui.AbsoluteSize / uiScale.Scale
+	local inset = GuiService.TopbarInset.Max.Y / uiScale.Scale
 	local width = math.min(P.MenuWidth, view.X - 2 * P.MenuMargin)
-	local height = math.min(P.MenuHeight, view.Y - GuiService:GetGuiInset().Y / scale - 2 * P.MenuMargin)
+	local height = math.min(P.MenuHeight, view.Y - inset - 2 * P.MenuMargin)
 	panel.Size = UDim2.fromOffset(width, height)
+	panel.Position = UDim2.new(0.5, 0, 0.5, inset / 2)
 	contentWidth = width - 2 * P.MenuMargin
 
 	tabBar:ClearAllChildren()
-	local tabWidth = math.floor((contentWidth - (#TABS - 1) * GAP) / #TABS)
-	for index, name in TABS do
+	local names = { "Back", table.unpack(TABS) }
+	local tabWidth = math.floor((contentWidth - (#names - 1) * GAP) / #names)
+	for index, name in names do
 		local item = UIStyle.button({ Name = name, Color = if name == tab then "Yellow" else "Cream", Text = name, Size = UDim2.fromOffset(tabWidth, P.TabHeight), Position = UDim2.fromOffset((index - 1) * (tabWidth + GAP), 0), Parent = tabBar })
 		item.Button.Activated:Connect(function()
-			tab = name
-			content.CanvasPosition = Vector2.zero
-			render()
+			if name == "Back" then
+				tab = nil
+				render()
+			else
+				openTab(name)
+			end
 		end)
 	end
 
 	local scrolled = content.CanvasPosition
-	countdown = nil
 	for _, child in content:GetChildren() do
 		if child ~= contentLayout and child ~= contentEdge then
 			child:Destroy()
@@ -369,12 +714,14 @@ end
 local function onMenuChanged()
 	local open = player:GetAttribute("InMenu") == true
 	if open and not gui.Enabled then
-		tab = "Play"
+		tab = nil
 	end
 	gui.Enabled = open
+	setScene(open)
+	arrange()
 	-- The menu owns the screen, like the results (MatchClient uses the same rule).
-	local match = player.PlayerGui:FindFirstChild("FlockHeistMatch")
-	local results = match and match:FindFirstChild("Results")
+	local results = player.PlayerGui:FindFirstChild("FlockHeistMatch")
+	results = results and results:FindFirstChild("Results")
 	local hudOn = not open and not (results and results.Visible)
 	for _, name in { "FlockHeistHud", "FlockHeistTopbar" } do
 		local hud = player.PlayerGui:FindFirstChild(name)
@@ -387,8 +734,6 @@ local function onMenuChanged()
 end
 
 player:GetAttributeChangedSignal("InMenu"):Connect(onMenuChanged)
-player:GetAttributeChangedSignal("Ready"):Connect(render)
-sharedFolder:GetAttributeChangedSignal("MatchState"):Connect(render)
 remotes:WaitForChild("Progress").OnClientEvent:Connect(function(progress)
 	state = progress
 	render()
@@ -396,9 +741,20 @@ end)
 send("State") -- in case the first Progress went out before this script ran
 onMenuChanged()
 
+-- The kit images load now, so the menu never opens on empty boxes.
+task.spawn(function()
+	local images = {}
+	for _, image in K.Images do
+		table.insert(images, image)
+	end
+	for _, piece in K.Slices do
+		table.insert(images, piece.Image)
+	end
+	ContentProvider:PreloadAsync(images)
+end)
+
 RunService.RenderStepped:Connect(function()
-	if gui.Enabled and countdown then
-		local left = math.max(0, math.ceil((sharedFolder:GetAttribute("NextMatchAt") or 0) - Workspace:GetServerTimeNow()))
-		countdown.Text = if running() then "The match is on" else string.format("Next match in %d:%02d", left // 60, left % 60)
+	if gui.Enabled and tab == nil then
+		refreshMatch()
 	end
 end)
