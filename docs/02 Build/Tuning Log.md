@@ -9,6 +9,7 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-12-04 | Bird.GroundProbe (BirdClient ground check: ray to ball) | thin ray | 0.8 studs radius | Pavel: wings opened while walking with WASD. Tested: 0 of 152 walking frames on the nest and 0 of 151 on the lawn showed spread wings |
 | 2026-12-03 | Bots.Personalities.Coward.HomeRadius | 130 | 230 | Soak test: nests sit at the park edge, 0 to 2 foods within 130 studs (Nest6 none); Cowards banked 0 to 1 in 3.5 min. At 230 every nest has 6+ foods; Cowards banked 4 and 2 in 5 min |
 | 2026-12-03 | Bots.Enabled | false | true | 5-minute soak (6 bots, no player flying): 0 stuck events, every bot banked; full solo match ran without errors |
 | 2026-12-03 | Bots.ArriveSlowRadius, ArriveStopRadius, ArriveSpeed, DescendSpeed, DescendCatchUp, ArriveEase | (new) | 25, 6, 10, 8, 0.8, 4 | Pavel's arrival spec (25 and 6). Speeds are first guesses; soak showed no overshoot or circling |

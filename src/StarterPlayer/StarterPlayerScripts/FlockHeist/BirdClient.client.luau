@@ -72,8 +72,10 @@ end
 
 local function poseFor(humanoid: Humanoid, root: BasePart, b, t: number, scale: number)
 	local v = root.AssemblyLinearVelocity
-	local reach = root.Size.Y / 2 + humanoid.HipHeight + 0.5 * scale
-	local grounded = Workspace:Raycast(root.Position, Vector3.new(0, -reach, 0), rayParams) ~= nil
+	-- A ball, not a thin ray: a ray slips through gaps between nest planks and past ledges, and the wings open mid-walk.
+	local radius = B.GroundProbe * scale
+	local reach = root.Size.Y / 2 + humanoid.HipHeight + 0.5 * scale - radius
+	local grounded = Workspace:Spherecast(root.Position, radius, Vector3.new(0, -reach, 0), rayParams) ~= nil
 	local physics = humanoid:GetState() == Enum.HumanoidStateType.Physics
 	if v.Y - b.VY > B.FlapDetect then
 		b.FlapAt = t

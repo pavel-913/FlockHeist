@@ -106,6 +106,7 @@ Config.Bird = {
 	ClimbFlap = 6, -- flapping on and on while climbing faster than this (studs/s)
 	DiveFold = 20, -- wings fold while sinking faster than this (studs/s)
 	TumbleSpin = 3, -- rad/s of body spin that shows the crash tumble
+	GroundProbe = 0.8, -- radius (studs at 1x) of the ball BirdClient drops to tell ground from air
 	WalkSpeed = 1, -- studs/s: faster than this on the ground walks (hops and head bob)
 	HopRate = 7, -- hops per second while walking
 	HopHeight = 0.25, -- studs at 1x
