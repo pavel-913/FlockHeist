@@ -920,6 +920,11 @@ local function shopCard(page: Instance, entry, x: number, y: number, width: numb
 	fitted(UIStyle.kitText({ Name = "Name", Text = item.Name, TextSize = K.Text.Panel, Size = UDim2.fromOffset(inner, 18), Position = UDim2.fromOffset(SH.CardPad, SH.CardPad + SH.Art + 2), Parent = card }))
 	local priceY = SH.CardSize.Y - SH.CardPad - SH.PriceHeight
 
+	if item.Soon then -- a preview: its feature is not built, so no price and no button
+		local tag = UIStyle.slice({ Name = "Soon", Piece = "Tag", SliceScale = K.SliceScale.Small, Size = UDim2.fromOffset(math.min(inner, SH.TagSize.X), SH.TagSize.Y), Position = UDim2.new(0.5, 0, 0, priceY + (SH.PriceHeight - SH.TagSize.Y) / 2), AnchorPoint = Vector2.new(0.5, 0), Parent = card })
+		fitted(UIStyle.kitText({ Name = "Label", Text = SH.TagText, TextSize = K.Text.Small, Dark = true, Size = UDim2.new(0.8, -6, 1, 0), Position = UDim2.fromOffset(6, 0), Parent = tag })) -- clear of the notch on the right
+		return
+	end
 	if kind and owns(state[kind.Slot], item) then
 		local line = box(card, "Owned", UDim2.fromOffset(inner, SH.PriceHeight), UDim2.fromOffset(SH.CardPad, priceY))
 		local list = Instance.new("UIListLayout")
@@ -1033,13 +1038,14 @@ local function renderShop()
 	end
 	local column = box(shopScreen, "Tabs", UDim2.fromOffset(SH.TabSize.X, height), UDim2.fromOffset(L.Margin, 0))
 	column.Interactable = true
+	local tabHeight = math.clamp(math.floor((height - (#sections - 1) * SH.TabGap) / #sections), SH.TabMin, SH.TabSize.Y) -- all tabs fit a short screen
 	local tweening = false
 	local drawTabs
 	local function jump(section)
 		shopTab = section.Id
 		drawTabs()
 		tweening = true
-		local tween = TweenService:Create(page, TweenInfo.new(SH.ScrollSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CanvasPosition = Vector2.new(0, math.min(tops[section], bottom)) })
+		local tween = TweenService:Create(page, TweenInfo.new(SH.ScrollSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CanvasPosition = Vector2.new(0, math.min(tops[section], bottom) * uiScale.Scale) })
 		tween.Completed:Connect(function()
 			tweening = false
 		end)
@@ -1049,7 +1055,7 @@ local function renderShop()
 		column:ClearAllChildren()
 		for index, section in sections do
 			local on = section.Id == shopTab
-			local item = UIStyle.slice({ Name = section.Id, Piece = if on then "Yellow" else "Navy", Button = true, SliceScale = K.SliceScale.Small, Size = UDim2.fromOffset(SH.TabSize.X, SH.TabSize.Y), Position = UDim2.fromOffset(0, (index - 1) * (SH.TabSize.Y + SH.TabGap)), Parent = column })
+			local item = UIStyle.slice({ Name = section.Id, Piece = if on then "Yellow" else "Navy", Button = true, SliceScale = K.SliceScale.Small, Size = UDim2.fromOffset(SH.TabSize.X, tabHeight), Position = UDim2.fromOffset(0, (index - 1) * (tabHeight + SH.TabGap)), Parent = column })
 			UIStyle.icon({ Image = K.Images[section.Icon], Size = UDim2.fromOffset(SH.TabIcon, SH.TabIcon), Position = UDim2.new(0, 8, 0.5, -L.LipShift / 2), AnchorPoint = Vector2.new(0, 0.5), Parent = item })
 			local left = 8 + SH.TabIcon + 6
 			fitted(UIStyle.kitText({ Name = "Label", Text = section.Tab or section.Id, TextSize = K.Text.Small, Dark = on, XAlign = LEFT, Size = UDim2.new(1, -left - 6, 1, -L.LipShift), Position = UDim2.fromOffset(left, 0), Parent = item }))
@@ -1059,13 +1065,17 @@ local function renderShop()
 		end
 	end
 
-	page.CanvasPosition = Vector2.new(0, math.min(shopY, bottom)) -- a purchase redraws the page where it was
-	if not (shopTab and find(sections, shopTab)) then -- opening, or the highlighted section is gone
-		shopTab = sectionAt(page.CanvasPosition.Y).Id
+	-- CanvasPosition is in pixels, which the UIScale grows; tops, bottom and shopY are in points.
+	page.CanvasPosition = Vector2.new(0, math.min(shopY, bottom) * uiScale.Scale) -- a purchase redraws the page where it was
+	-- A tapped tab stays lit while the page is still where its tap left it (a purchase redraw); otherwise (opening,
+	-- a resize) the section at the top is.
+	local kept = shopTab and find(sections, shopTab)
+	if not (kept and math.abs(math.min(tops[kept], bottom) - math.min(shopY, bottom)) < 1) then
+		shopTab = sectionAt(math.min(shopY, bottom)).Id
 	end
 	drawTabs()
 	page:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
-		shopY = page.CanvasPosition.Y
+		shopY = page.CanvasPosition.Y / uiScale.Scale
 		local here = sectionAt(shopY)
 		if not tweening and here.Id ~= shopTab then -- by hand
 			shopTab = here.Id

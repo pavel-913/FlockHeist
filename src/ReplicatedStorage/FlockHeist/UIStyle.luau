@@ -1135,6 +1135,31 @@ UIStyle.Kit = {
 		BranchHauler = asset(100141737661107),
 		BranchExplorer = asset(93566835246458),
 		BadgeOwned = asset(118128842865435), -- green tick beside "Owned" in the Shop (section 8)
+		-- Shop pictures for items still to come (Menu Screens section 8); the features themselves are not built
+		SkinGentleman = asset(112188637127686),
+		SkinPirate = asset(101452995855789),
+		SkinChef = asset(128477474236902),
+		SkinAstronaut = asset(136075773898845),
+		SquawkPack = asset(92848381142249),
+		SquawkHorn = asset(76392837897563),
+		SquawkDuck = asset(71605223988477),
+		SquawkBlower = asset(115046643787098),
+		SquawkOpera = asset(90872246726179),
+		TrailSparkle = asset(137213073854217),
+		TrailRainbow = asset(107051857118761),
+		TrailBubbles = asset(78980635880485),
+		TrailConfetti = asset(103706367780741),
+		FlockHats = asset(123323503838772),
+		FlockShades = asset(127315795554763),
+		FlockCrowns = asset(75435605456488),
+		NestPicnic = asset(139111795505710),
+		NestDisco = asset(101701940849819),
+		NestGold = asset(133513672796483),
+		PoseDance = asset(97436077367698),
+		PoseFlex = asset(99548217639760),
+		PoseBow = asset(87410515524452),
+		Feast = asset(118288831979646),
+		Festival = asset(116768517312466),
 		GlyphLock = asset(80646373082736), -- not in Config.Icons: its Lock is the coloured padlock on world tags
 		GlyphGrab = ConfigIcons.Grab,
 		Ribbon = asset(106480247321420), -- 773 x 227
@@ -1153,6 +1178,7 @@ UIStyle.Kit = {
 		Green = { Image = asset(70482758478055), Center = Rect.new(60, 56, 704, 151) },
 		Navy = { Image = asset(110304532236764), Center = Rect.new(64, 59, 696, 134) },
 		Panel = { Image = asset(132696068152123), Center = Rect.new(60, 60, 713, 226) },
+		Tag = { Image = asset(88979091806645), Center = Rect.new(24, 30, 592, 187) }, -- tag_teal, 682 x 217; the notch on the right stays out of the stretch
 	},
 	SliceScale = {
 		Button = 0.2, -- btn_navy at 48 high: border 12 top, 13 sides, 15 bottom
@@ -1377,6 +1403,9 @@ UIStyle.Screens = {
 		Art = 58,
 		CardPad = 10,
 		PriceHeight = 30,
+		TagSize = Vector2.new(128, 24), -- "COMING LATER" on a card whose feature is not built
+		TagText = "COMING LATER",
+		TabMin = 24, -- tabs shrink to fit a short screen, to this height at least
 		PriceIcon = 16,
 		OwnedIcon = 17,
 		LineTransparency = 0.6, -- the thin line after a section title

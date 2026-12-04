@@ -926,17 +926,53 @@ end
 
 -- The Shop screen (UI Kit v1 - Menu Screens section 5): one scrolling page, a section per entry in tab order, with a
 -- jump tab each. A section lists all of Config[From] (Species or Cosmetics), and/or Items: "Species.Crow" or
--- "Cosmetics.Gold" for an item sold elsewhere in Config, or a Robux item { Id, Name, Robux, Icon }. A section with no
--- items is hidden with its tab, so only list what the game can show. Robux buttons stay disabled until a developer
--- product exists for them. Never sells Feathers or anything that changes a match. Icon: a UIStyle.Kit.Images name.
+-- "Cosmetics.Gold" for an item sold elsewhere in Config, a Robux item { Id, Name, Robux, Icon }, or a preview of one
+-- whose feature is not built yet { Id, Name, Icon, Soon = true }: shown with a "COMING LATER" tag, no price, never
+-- sold. A section with no items is hidden with its tab. Robux buttons stay disabled until a developer product exists
+-- for them. Never sells Feathers or anything that changes a match. Icon: a UIStyle.Kit.Images name.
 Config.Shop = {
 	Sections = {
 		{ Id = "Featured", Title = "FEATURED", Icon = "Star", Items = { "Cosmetics.Gold", "Species.Parrot" } }, -- placeholders
 		{ Id = "Birds", Title = "BIRDS", Icon = "Bird", From = "Species" },
 		{ Id = "Collars", Title = "COLLARS", Icon = "Collar", From = "Cosmetics" },
-		{ Id = "Skins", Title = "BIRD SKINS", Icon = "Bird", Items = {} }, -- needs a skin slot on the bird
-		{ Id = "Squawks", Title = "SQUAWKS", Icon = "GlyphSquawk", Items = {} }, -- needs custom squawk sounds
-		{ Id = "Server", Title = "FOR THE WHOLE SERVER", Icon = "Crown", Items = {} }, -- needs Feast for All
+		-- Coming later: each needs its feature built first (Menu Screens section 5, "What exists and what doesn't").
+		{ Id = "Skins", Title = "BIRD SKINS", Icon = "SkinGentleman", Items = { -- a skin slot on the bird
+			{ Id = "Gentleman", Name = "Gentleman", Icon = "SkinGentleman", Soon = true },
+			{ Id = "Pirate", Name = "Pirate", Icon = "SkinPirate", Soon = true },
+			{ Id = "Chef", Name = "Chef", Icon = "SkinChef", Soon = true },
+			{ Id = "Astronaut", Name = "Astronaut", Icon = "SkinAstronaut", Soon = true },
+		} },
+		{ Id = "Squawks", Title = "SQUAWKS", Icon = "SquawkPack", Items = { -- custom squawk sounds
+			{ Id = "Honk", Name = "Honk", Icon = "SquawkHorn", Soon = true },
+			{ Id = "Duck", Name = "Squeaky duck", Icon = "SquawkDuck", Soon = true },
+			{ Id = "Blower", Name = "Party blower", Icon = "SquawkBlower", Soon = true },
+			{ Id = "Opera", Name = "Opera", Icon = "SquawkOpera", Soon = true },
+		} },
+		{ Id = "Trails", Title = "FLIGHT TRAILS", Icon = "TrailSparkle", Items = { -- a trail behind the flying bird
+			{ Id = "Sparkle", Name = "Sparkle", Icon = "TrailSparkle", Soon = true },
+			{ Id = "Bubbles", Name = "Bubbles", Icon = "TrailBubbles", Soon = true },
+			{ Id = "Confetti", Name = "Confetti", Icon = "TrailConfetti", Soon = true },
+			{ Id = "Rainbow", Name = "Rainbow", Icon = "TrailRainbow", Soon = true },
+		} },
+		{ Id = "Flock", Title = "FLOCK LOOKS", Icon = "FlockHats", Items = { -- accessories on recruited pigeons
+			{ Id = "Hats", Name = "Party hats", Icon = "FlockHats", Soon = true },
+			{ Id = "Shades", Name = "Shades", Icon = "FlockShades", Soon = true },
+			{ Id = "Crowns", Name = "Tiny crowns", Icon = "FlockCrowns", Soon = true },
+		} },
+		{ Id = "Nests", Title = "NEST THEMES", Icon = "Nest", Items = { -- swappable nest models
+			{ Id = "Picnic", Name = "Picnic", Icon = "NestPicnic", Soon = true },
+			{ Id = "Disco", Name = "Disco", Icon = "NestDisco", Soon = true },
+			{ Id = "Golden", Name = "Golden", Icon = "NestGold", Soon = true },
+		} },
+		{ Id = "Poses", Title = "VICTORY POSES", Icon = "PoseDance", Items = { -- podium animations
+			{ Id = "Dance", Name = "Dance", Icon = "PoseDance", Soon = true },
+			{ Id = "Flex", Name = "Flex", Icon = "PoseFlex", Soon = true },
+			{ Id = "Bow", Name = "Bow", Icon = "PoseBow", Soon = true },
+		} },
+		{ Id = "Server", Title = "FOR THE WHOLE SERVER", Icon = "Crown", Items = { -- XP and Feathers bonus; a festival match
+			{ Id = "Feast", Name = "Feast for All", Icon = "Feast", Soon = true },
+			{ Id = "Festival", Name = "Server Festival", Icon = "Festival", Soon = true },
+		} },
 	},
 }
 
