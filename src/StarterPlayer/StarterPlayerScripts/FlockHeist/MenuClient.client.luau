@@ -733,6 +733,11 @@ local function onMenuChanged()
 end
 
 player:GetAttributeChangedSignal("InMenu"):Connect(onMenuChanged)
+-- The menu removes the bird, and Roblox's camera keeps the removed Humanoid as its subject (it stayed on the nest):
+-- point it at each new bird.
+player.CharacterAdded:Connect(function(character)
+	Workspace.CurrentCamera.CameraSubject = character:WaitForChild("Humanoid")
+end)
 remotes:WaitForChild("Progress").OnClientEvent:Connect(function(progress)
 	state = progress
 	render()

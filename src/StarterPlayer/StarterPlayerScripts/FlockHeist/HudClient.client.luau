@@ -312,10 +312,7 @@ for index = 1, L.StandingsMaxRows + 1 do
 	local name = text({ Name = "Name", TextSize = L.StandingsText, Stroke = H.ChipTextStroke, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -(nameX + L.StandingsScore + L.StandingsGap), 1, 0), Position = UDim2.fromOffset(nameX, 0), Parent = row })
 	local score = text({ Name = "Score", TextSize = L.StandingsText, Stroke = H.ChipTextStroke, XAlign = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(L.StandingsScore, H.Top5Row), Position = UDim2.new(1, -L.StandingsScore, 0, 0), Parent = row })
 	name.TextTruncate = Enum.TextTruncate.AtEnd
-	-- Bots: the mark between the name (which narrows for it) and the score.
-	local botMark = text({ Name = "Bot", Text = UIStyle.BotMark, TextSize = L.BotMarkText, Stroke = H.ChipTextStroke, Color = C.Grey, Size = UDim2.fromOffset(L.BotMarkWidth, H.Top5Row), Position = UDim2.new(1, -(L.StandingsScore + L.StandingsGap), 0, 0), AnchorPoint = Vector2.new(1, 0), Parent = row })
-	botMark.Visible = false
-	standingRows[index] = { Frame = row, Rank = rank, Name = name, Score = score, Crown = crown, Bot = botMark, NameX = nameX }
+	standingRows[index] = { Frame = row, Rank = rank, Name = name, Score = score, Crown = crown }
 end
 local standingsFull = false
 local standingsToken = 0
@@ -1150,7 +1147,7 @@ local function box(element: GuiObject, scale: number): Rect
 	return Rect.new(at, at + element.AbsoluteSize / scale)
 end
 
--- One standings row: rank, crown on the match leader, name ("You" in yellow), score.
+-- One standings row: rank, crown on the match leader, name ("You" in yellow), score. Bots and players look the same.
 local function setStanding(row, index: number, bird, leaderId: number?)
 	local you = bird.Player == player
 	local color = if you then C.Yellow else C.White
@@ -1158,8 +1155,6 @@ local function setStanding(row, index: number, bird, leaderId: number?)
 	row.Rank.Text = tostring(index)
 	row.Crown.Visible = bird.UserId == leaderId
 	row.Name.Text = if you then "You" else bird.DisplayName
-	row.Name.Size = UDim2.new(1, -(row.NameX + L.StandingsScore + L.StandingsGap + (if bird.Bot then L.BotMarkWidth + L.StandingsGap else 0)), 1, 0)
-	row.Bot.Visible = bird.Bot
 	row.Score.Text = commas(stat(bird.Instance, "Score"))
 	row.Rank.TextColor3, row.Name.TextColor3, row.Score.TextColor3 = color, color, color
 end

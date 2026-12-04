@@ -905,7 +905,7 @@ end
 -- HUD layout v2 (UI Polish Spec v2, part 1) ---------------------------------------------------------------
 -- Numbers the spec gives that Config.Hud does not have. Points, scaled by the HUD's UIScale.
 UIStyle.Layout = {
-	StandingsWidth = 156, -- the standings pill under the timer (UI Kit v1 section 7)
+	StandingsWidth = 184, -- the standings pill under the timer (UI Kit v1 section 7 says 156; wider so names like "Squabsworth" fit)
 	StandingsText = 12, -- rank, name and score
 	StandingsTop = 3, -- rows it always shows ("You" is a 4th when you are lower)
 	StandingsMaxRows = 8, -- the full list (tap): a fixed cap of 8 rows (not Players.MaxPlayers), plus you when you are lower
@@ -954,8 +954,6 @@ UIStyle.Layout = {
 	ChatMinWidthScale = 0.5, -- never narrower than this share of its default width
 	ChatWidthStep = 0.005, -- WidthScale is only rewritten when it is off by more than this
 	-- Bots (Difficulty spec 4): a bot mark beside a bot's name in the standings.
-	BotMarkWidth = 26, -- room for UIStyle.BotMark at BotMarkText
-	BotMarkText = 12,
 	-- Phone: the score group fades while Roblox's chat is open (spec 4, "Chat and the score").
 	ScoreFadePad = 4, -- room inside the fading group for the pills' outlines (it clips)
 	ScoreFadePadRight = 24, -- and for the score pill's pulse, which grows to the right

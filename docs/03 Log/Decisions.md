@@ -7,6 +7,12 @@ updated: 2026-12-04
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-04: The standings don't mark bots
+
+**Decision:** The standings show every bird by name; the grey "bot" mark is gone. The pill is 184 wide (the kit's 156 cut most names to three letters).
+**Why:** Pavel: nobody cares whether a bird is a bot or a player.
+**Trade-off:** Name tags, the raid banner and the podium still add "(bot)" (`UIStyle.birdName`); not changed yet.
+
 ## 2026-12-04: The pigeon is the imported mesh model, animated by code on the old joints
 
 **Decision:** The grey-box pigeon is replaced by Pavel's low-poly model (`flock_heist_pigeon.blend`, 11 rigid meshes). The meshes live in the place as `ReplicatedStorage.PigeonMesh`, not in `src/`; PigeonModel clones them at 1.3x onto the same Motor6D joints and pose fields as before. The hitbox and HipHeight are unchanged. On the ground the folded-wing meshes show; anywhere else the spread wings show and flap by code. The collar mesh was re-uploaded white (asset 101568370451373) so nest and shop colours tint it.
