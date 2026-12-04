@@ -632,7 +632,6 @@ end
 UIStyle.LineIcons = {
 	Up = { { "L", 0.5, 0.82, 0.5, 0.2 }, { "L", 0.24, 0.46, 0.5, 0.2, 0.76, 0.46 } },
 	Down = { { "L", 0.5, 0.18, 0.5, 0.8 }, { "L", 0.24, 0.54, 0.5, 0.8, 0.76, 0.54 } },
-	Back = { { "L", 0.8, 0.5, 0.22, 0.5 }, { "L", 0.48, 0.22, 0.2, 0.5, 0.48, 0.78 } }, -- stand-in for glyph_back until it is uploaded
 	Chevrons = { { "L", 0.22, 0.5, 0.5, 0.24, 0.78, 0.5 }, { "L", 0.22, 0.78, 0.5, 0.52, 0.78, 0.78 } },
 	Lock = {
 		rect(0.22, 0.46, 0.78, 0.84),
@@ -668,7 +667,7 @@ end
 function UIStyle.lineIcon(name: string, props)
 	local shapes = UIStyle.LineIcons[name]
 	assert(shapes, "UIStyle.lineIcon: no line icon " .. tostring(name))
-	local w = props.Stroke or Hud.IconStroke
+	local w = Hud.IconStroke
 	local holder = Instance.new("Frame")
 	holder.BackgroundTransparency = 1
 	holder.Interactable = false
@@ -1115,6 +1114,7 @@ UIStyle.Kit = {
 		GlyphPeck = ConfigIcons.Peck,
 		GlyphSquawk = ConfigIcons.Squawk,
 		GlyphUpgrades = ConfigIcons.Upgrades,
+		GlyphBack = asset(75374749030777), -- 256 x 256, UI Kit v1 - Menu Screens section 8
 		GlyphLock = asset(80646373082736), -- not in Config.Icons: its Lock is the coloured padlock on world tags
 		GlyphGrab = ConfigIcons.Grab,
 		Ribbon = asset(106480247321420), -- 773 x 227
@@ -1241,7 +1241,6 @@ UIStyle.Screens = {
 	HeaderTop = 4,
 	BackSize = Vector2.new(50, 46), -- right of Roblox's buttons
 	BackGlyph = 24,
-	BackStroke = 4, -- the drawn arrow's line weight
 	TitleGap = 10, -- Back to the title
 	FeathersSize = Vector2.new(104, 46), -- right 12; no "+"
 	FeathersIcon = 22,

@@ -32,9 +32,9 @@ Claude Code can't read this project. Save a copy in the vault (`docs/01 Design/`
 | Bird, Skills and Quests mockups | Done |
 | Shop v2 mockup: scrolling page, nine sections | Done |
 | New art pieces generated in ForgeGUI | Done: 38 pieces (section 8) |
-| New pieces published to Roblox | **Not done.** Waiting for Pavel's go-ahead |
-| Screens built in Roblox | Not started |
-| Next-match reminder on these screens (section 3) | Designed in words, not drawn |
+| New pieces published to Roblox | Done on 4 December 2026: 38 pieces, IDs in section 8 |
+| Screens built in Roblox | Step 1 done: navigation, shared header, Back (`glyph_back`). Steps 2 to 5 not started |
+| Next-match reminder on these screens (section 3) | Built in step 1: chip in the header and "The match is on" toast |
 | Weekly quests in the game | Not built: needs server work, not only UI |
 | The features behind most shop sections | Not built (section 5) |
 
@@ -234,66 +234,70 @@ Node names and effects come from Config.Skills. The 17-character effect lines fi
 
 ## 8. New art pieces
 
-In Pavel's ForgeGUI account. **Not yet cropped, resized or uploaded to Roblox.** The artifact is `mcp-artifact:<job id>:0`.
+Made in Pavel's ForgeGUI account (the artifact is `mcp-artifact:<job id>:0`). On 4 December 2026 each piece was cropped to its art and published to Roblox as an image owned by Pavel's account (user 1006087597); all passed moderation. Use the number as `rbxassetid://<Roblox image>`.
+
+- Icons and portraits: cropped to the art, padded square, saved at 256 x 256 with the art centred.
+- `panel_gold` and `tag_teal`: cropped to the art, then halved.
 
 ### Bird, Skills, Quests and the shared header
 
-| Name | Use | ForgeGUI job |
-| --- | --- | --- |
-| `species_seagull` | Bird select portrait | `90cd1d37-ab3d-48b3-a798-752db1a90369` |
-| `species_crow` | Bird select portrait | `5cb45731-2052-4817-955e-39b76549e3a5` |
-| `species_goose` | Bird select portrait | `1b0a6e7e-36d7-427a-bb52-a37cb3b5e620` |
-| `species_magpie` | Bird select portrait | `2240f7c8-d06a-47f9-8933-62ebea4424d1` |
-| `branch_thief` | Skills | `7ac05b2d-4eac-4eba-b51e-0849cdd5a932` |
-| `branch_guardian` | Skills | `3831ff78-27d5-44aa-8e13-373a6c8a6ac7` |
-| `branch_hauler` | Skills | `48be25cb-df1d-4e7c-b74f-b0b14fce7159` |
-| `branch_explorer` | Skills | `a5b61f13-f52a-4786-ba8e-d47a8f691350` |
-| `icon_chest` | Quests: weekly chest | `0be47dd2-8ead-4900-bd56-c78f64ac6973` |
-| `glyph_back` | Back button on every screen | `04a32ff9-c00b-4e84-bd59-ca1739b33a2d` |
+| Name | Use | ForgeGUI job | Roblox image |
+| --- | --- | --- | --- |
+| `species_seagull` | Bird select portrait | `90cd1d37-ab3d-48b3-a798-752db1a90369` | 96112768370705 |
+| `species_crow` | Bird select portrait | `5cb45731-2052-4817-955e-39b76549e3a5` | 82440771059965 |
+| `species_goose` | Bird select portrait | `1b0a6e7e-36d7-427a-bb52-a37cb3b5e620` | 83509501745806 |
+| `species_magpie` | Bird select portrait | `2240f7c8-d06a-47f9-8933-62ebea4424d1` | 119541299521299 |
+| `branch_thief` | Skills | `7ac05b2d-4eac-4eba-b51e-0849cdd5a932` | 122425185277413 |
+| `branch_guardian` | Skills | `3831ff78-27d5-44aa-8e13-373a6c8a6ac7` | 96754223745250 |
+| `branch_hauler` | Skills | `48be25cb-df1d-4e7c-b74f-b0b14fce7159` | 100141737661107 |
+| `branch_explorer` | Skills | `a5b61f13-f52a-4786-ba8e-d47a8f691350` | 93566835246458 |
+| `icon_chest` | Quests: weekly chest | `0be47dd2-8ead-4900-bd56-c78f64ac6973` | 99389505961362 |
+| `glyph_back` | Back button on every screen | `04a32ff9-c00b-4e84-bd59-ca1739b33a2d` | 75374749030777 |
 
 The Pigeon portrait is `icon_bird` from the main guide.
 
 ### Shop elements
 
-| Name | Use | ForgeGUI job |
-| --- | --- | --- |
-| `panel_gold` | Featured wide card. Stretchable, like `panel_navy` | `d4b08ba7-29db-4f99-8406-9caa888fce69` |
-| `tag_teal` | Corner tags: "NEW", "FOR THE WHOLE SERVER" | `541df803-fd2b-4999-9651-6a97bd6b2b0f` |
-| `badge_owned` | Green tick beside "Owned" and "Equipped" | `b9cf0bbb-386f-49b3-87dc-dd11e7665e74` |
+| Name | Use | ForgeGUI job | Roblox image |
+| --- | --- | --- | --- |
+| `panel_gold` | Featured wide card. Stretchable, like `panel_navy` | `d4b08ba7-29db-4f99-8406-9caa888fce69` | 117790888889318 |
+| `tag_teal` | Corner tags: "NEW", "FOR THE WHOLE SERVER" | `541df803-fd2b-4999-9651-6a97bd6b2b0f` | 88979091806645 |
+| `badge_owned` | Green tick beside "Owned" and "Equipped" | `b9cf0bbb-386f-49b3-87dc-dd11e7665e74` | 118128842865435 |
 
-- `panel_gold`: file 1672 x 941, art box 42, 160, 1631, 781 (1589 x 621), insets about 124 on every side. Final numbers come after the crop and resize.
-- `tag_teal`: file 1672 x 941, art box 158, 250, 1521, 683 (1363 x 433). Stretch it sideways for long words; the notch on the right widens with it, so keep text clear of the last fifth.
+- `panel_gold`: uploaded at 795 x 312. SliceCenter `Rect.new(62, 62, 733, 250)`: insets of 62, half the 124 of the source.
+- `tag_teal`: uploaded at 682 x 217. The notch on the right starts near x 600. SliceCenter `Rect.new(24, 30, 592, 187)` keeps the notch out of the stretch; still keep text clear of the last fifth.
+- Check both stored sizes in Studio before setting SliceCenter, as was done for the first kit pieces.
 - Tabs, price buttons and bundle buttons reuse `btn_yellow` and `btn_navy` at small sizes.
 
 ### Shop items
 
-| Section | Name | ForgeGUI job |
-| --- | --- | --- |
-| Server | `item_feast` | `19af80b2-5e92-440a-b1b8-f07eeeed5a80` |
-| Server | `item_festival` | `1c44612a-97dd-4d3f-a7c0-ab64dd45c6ca` |
-| Skins | `skin_gentleman` (first made as the Fancy Birds pack) | `51bf61fe-811e-41b8-a35f-69af8273e796` |
-| Skins | `skin_pirate` | `7bec022e-0072-4aae-a8d9-427c56602f41` |
-| Skins | `skin_chef` | `8bd553e5-5bf5-4125-b508-d2f5377468a0` |
-| Skins | `skin_astronaut` | `2992a93b-607c-4b46-81ae-16785876805d` |
-| Collars | `item_collar` (white, tinted in code) | `275402d3-f3a0-4b4f-b3ec-9eecb05eda6d` |
-| Squawks | `item_squawkpack` (section icon) | `86f81c96-1367-404f-96b2-9a7556aa9e68` |
-| Squawks | `squawk_horn` | `711fc771-70ac-4030-a081-cee9d54a3ee3` |
-| Squawks | `squawk_duck` | `acf91926-cff3-4736-9afa-3fc6b5e3f36c` |
-| Squawks | `squawk_blower` | `65c75cef-4d98-412c-baf1-590fc6e15d43` |
-| Squawks | `squawk_opera` | `ee53d886-9dcf-49f8-80ba-044083a4df0e` |
-| Trails | `trail_sparkle` | `08ec90a6-1ec7-4e49-b93e-0eb51bc630b9` |
-| Trails | `trail_rainbow` | `17f845be-f6d8-468e-91ab-0afb7161313a` |
-| Trails | `trail_bubbles` | `8c395564-af63-4cc8-b95b-dc175b4dc02d` |
-| Trails | `trail_confetti` | `4f62cbdb-abc3-4afb-ab0f-136e3c431646` |
-| Flock | `flock_hats` | `2fb33c84-e618-478f-bd1e-dae13c14069d` |
-| Flock | `flock_shades` | `adbd19a4-9078-4e20-92d2-1a521c1da698` |
-| Flock | `flock_crowns` | `e53b7c25-66c7-4248-a5fa-3c011a13657d` |
-| Nests | `nest_picnic` | `514b69a2-890d-4196-ab5d-94392017ea61` |
-| Nests | `nest_disco` | `ad547cd0-790f-4a95-8115-ce7ab26485af` |
-| Nests | `nest_gold` | `36af6e15-30bc-4569-b540-3a5e94940ac4` |
-| Poses | `pose_dance` | `fb1afef7-31da-43d6-b75e-b617bb2e5fbb` |
-| Poses | `pose_flex` | `0efaa3ad-3bbf-4437-bd00-5afda909bc25` |
-| Poses | `pose_bow` | `c6caee42-abfc-4435-95b8-5b478358b9ef` |
+| Section | Name | ForgeGUI job | Roblox image |
+| --- | --- | --- | --- |
+| Server | `item_feast` | `19af80b2-5e92-440a-b1b8-f07eeeed5a80` | 118288831979646 |
+| Server | `item_festival` | `1c44612a-97dd-4d3f-a7c0-ab64dd45c6ca` | 116768517312466 |
+| Skins | `skin_gentleman` (first made as the Fancy Birds pack) | `51bf61fe-811e-41b8-a35f-69af8273e796` | 112188637127686 |
+| Skins | `skin_pirate` | `7bec022e-0072-4aae-a8d9-427c56602f41` | 101452995855789 |
+| Skins | `skin_chef` | `8bd553e5-5bf5-4125-b508-d2f5377468a0` | 128477474236902 |
+| Skins | `skin_astronaut` | `2992a93b-607c-4b46-81ae-16785876805d` | 136075773898845 |
+| Collars | `item_collar` (white, tinted in code) | `275402d3-f3a0-4b4f-b3ec-9eecb05eda6d` | 112613373516919 |
+| Squawks | `item_squawkpack` (section icon) | `86f81c96-1367-404f-96b2-9a7556aa9e68` | 92848381142249 |
+| Squawks | `squawk_horn` | `711fc771-70ac-4030-a081-cee9d54a3ee3` | 76392837897563 |
+| Squawks | `squawk_duck` | `acf91926-cff3-4736-9afa-3fc6b5e3f36c` | 71605223988477 |
+| Squawks | `squawk_blower` | `65c75cef-4d98-412c-baf1-590fc6e15d43` | 115046643787098 |
+| Squawks | `squawk_opera` | `ee53d886-9dcf-49f8-80ba-044083a4df0e` | 90872246726179 |
+| Trails | `trail_sparkle` | `08ec90a6-1ec7-4e49-b93e-0eb51bc630b9` | 137213073854217 |
+| Trails | `trail_rainbow` | `17f845be-f6d8-468e-91ab-0afb7161313a` | 107051857118761 |
+| Trails | `trail_bubbles` | `8c395564-af63-4cc8-b95b-dc175b4dc02d` | 78980635880485 |
+| Trails | `trail_confetti` | `4f62cbdb-abc3-4afb-ab0f-136e3c431646` | 103706367780741 |
+| Flock | `flock_hats` | `2fb33c84-e618-478f-bd1e-dae13c14069d` | 123323503838772 |
+| Flock | `flock_shades` | `adbd19a4-9078-4e20-92d2-1a521c1da698` | 127315795554763 |
+| Flock | `flock_crowns` | `e53b7c25-66c7-4248-a5fa-3c011a13657d` | 75435605456488 |
+| Nests | `nest_picnic` | `514b69a2-890d-4196-ab5d-94392017ea61` | 139111795505710 |
+| Nests | `nest_disco` | `ad547cd0-790f-4a95-8115-ce7ab26485af` | 101701940849819 |
+| Nests | `nest_gold` | `36af6e15-30bc-4569-b540-3a5e94940ac4` | 133513672796483 |
+| Poses | `pose_dance` | `fb1afef7-31da-43d6-b75e-b617bb2e5fbb` | 97436077367698 |
+| Poses | `pose_flex` | `0efaa3ad-3bbf-4437-bd00-5afda909bc25` | 99548217639760 |
+| Poses | `pose_bow` | `c6caee42-abfc-4435-95b8-5b478358b9ef` | 87410515524452 |
 
 The Classic nest is `icon_nest` from the main guide. These are shop pictures only: the skins, trails, nests and poses still need their real models, effects and animations.
 

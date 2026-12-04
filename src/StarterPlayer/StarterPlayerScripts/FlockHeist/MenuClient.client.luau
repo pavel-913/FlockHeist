@@ -430,7 +430,7 @@ end
 
 -- The screens' shared header: Back, title, next-match chip, Feathers. Placed by arrange().
 local back = UIStyle.slice({ Name = "Back", Piece = "Navy", Button = true, SliceScale = K.SliceScale.Button, Size = UDim2.fromOffset(S.BackSize.X, S.BackSize.Y), Parent = sheet })
-UIStyle.lineIcon("Back", { Stroke = S.BackStroke, Size = UDim2.fromOffset(S.BackGlyph, S.BackGlyph), Position = UDim2.new(0.5, 0, 0.5, -L.LipShift), AnchorPoint = Vector2.new(0.5, 0.5), Parent = back })
+UIStyle.icon({ Image = K.Images.GlyphBack, Size = UDim2.fromOffset(S.BackGlyph, S.BackGlyph), Position = UDim2.new(0.5, 0, 0.5, -L.LipShift), AnchorPoint = Vector2.new(0.5, 0.5), Parent = back })
 back.Activated:Connect(function()
 	openTab(nil)
 end)
