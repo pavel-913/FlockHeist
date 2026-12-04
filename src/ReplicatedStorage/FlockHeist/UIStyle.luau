@@ -655,6 +655,7 @@ UIStyle.LineIcons = {
 	},
 	Clock = { { "C", 0.5, 0.5, 0.38 }, { "L", 0.5, 0.28, 0.5, 0.5, 0.66, 0.6 } },
 	Gear = { { "C", 0.5, 0.5, 0.24 }, { "C", 0.5, 0.5, 0.08 } },
+	Tick = { { "L", 0.24, 0.52, 0.42, 0.7, 0.78, 0.32 } },
 	Grab = { { "L", 0.5, 0.14, 0.5, 0.56 }, { "L", 0.33, 0.4, 0.5, 0.56, 0.67, 0.4 }, { "L", 0.2, 0.62, 0.2, 0.82, 0.8, 0.82, 0.8, 0.62 } },
 }
 for tooth = 0, 7 do
@@ -1118,6 +1119,10 @@ UIStyle.Kit = {
 		Chest = asset(99389505961362), -- the weekly chest; Menu Screens section 8
 		SpeciesCrow = asset(82440771059965), -- Bird select portraits (section 8); the Pigeon's is Bird
 		Collar = asset(112613373516919), -- white, tinted with the collar colour
+		BranchThief = asset(122425185277413), -- Skills branch icons (Menu Screens section 8)
+		BranchGuardian = asset(96754223745250),
+		BranchHauler = asset(100141737661107),
+		BranchExplorer = asset(93566835246458),
 		GlyphLock = asset(80646373082736), -- not in Config.Icons: its Lock is the coloured padlock on world tags
 		GlyphGrab = ConfigIcons.Grab,
 		Ribbon = asset(106480247321420), -- 773 x 227
@@ -1304,6 +1309,43 @@ UIStyle.Screens = {
 		NoAbility = "No ability yet: every bird plays the same for now.",
 		EarnText = "Earn %d more by playing matches and quests",
 		EnoughText = "You have enough Feathers",
+	},
+	-- Skills (section 6): a row per branch (icon, name, "N of 5", then its nodes on a track), the detail panel on the
+	-- right. On a narrow screen the panel narrows, then the nodes close up; on a wide one the whole tree is centred.
+	Skills = {
+		RowFirst = 38, -- the first row's centre, below the content top
+		RowGap = 78, -- row centre to row centre
+		BranchIcon = 44,
+		LabelWidth = 120, -- branch icon, name and "N of 5"
+		Node = 46,
+		BigNode = 56, -- the fifth node, with the star
+		NodeGap = 76, -- centre to centre, at most
+		NodeGapMin = 58, -- the panel narrows before the nodes close up past this
+		Ring = 3,
+		Glow = 14, -- the viewed node's glow is this much wider than the node
+		GlowTransparency = 0.65,
+		Track = 6,
+		LockIcon = 14,
+		StarIcon = 30,
+		TickIcon = 22,
+		LockedRing = 0.6, -- transparency of the faint lavender ring on a locked node
+		LockedStar = 0.55, -- the star on a fifth node that cannot be learned yet
+		TreeGap = 12, -- the last node to the panel
+		PanelSize = Vector2.new(250, 318), -- at most; narrower and shorter to fit
+		PanelMin = 210,
+		Pad = 14,
+		NodeIcon = 36, -- the branch icon beside the viewed node's name
+		ButtonHeight = 48,
+		ResetHeight = 22, -- "Reset all skills (free)" under LEARN
+		DividerTransparency = 0.6,
+		Colors = { Thief = hex("9B6BFF"), Guardian = hex("22B8A5"), Hauler = hex("FF8A3D"), Explorer = hex("6FB3FF") },
+		SpentText = "%d spent. You earn one each level, up to %d.",
+		NextText = "Next: %s",
+		LastText = "The last skill in this branch",
+		NeedText = "Learn %s first",
+		NoPointText = "No points: level up for one",
+		LearnedText = "LEARNED",
+		ResetText = "Reset all skills (free)",
 	},
 }
 

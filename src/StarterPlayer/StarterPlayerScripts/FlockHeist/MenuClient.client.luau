@@ -10,10 +10,11 @@
 --   Screens   Bird (also the profile), Shop, Skills, Quests (from the quests panel) and Records each fill the
 --             screen under a shared header (UIStyle.Screens: Back, title, next-match chip, Feathers). Back returns
 --             to the hub. They never open while a match runs (their hub buttons dim); if the match starts while one
---             is open, a "The match is on" toast takes the player back. Bird and Quests have their own layouts
+--             is open, a "The match is on" toast takes the player back. Bird, Quests and Skills have their own layouts
 --             (UI Kit v1 - Menu Screens): Bird select (species cards, the real bird unblurred, a detail panel with
---             collars and UNLOCK / SELECT), and navy Daily and (Config.WeeklyQuests on) Weekly quest panels. Shop,
---             Skills and Records still draw their old lists on the cream panel.
+--             collars and UNLOCK / SELECT), navy Daily and (Config.WeeklyQuests on) Weekly quest panels, and the
+--             skill tree (a row of nodes per branch, a detail panel with LEARN and Reset). Shop and Records still
+--             draw their old lists on the cream panel.
 --   Data      the Progress remote sends the saved progress; every press goes out on the Menu remote and the
 --             answer comes back as a new Progress. Lists and numbers: Config.Progress, Skills, Species,
 --             Cosmetics, Quests, Shop.
@@ -173,19 +174,6 @@ local function bar(parent: Instance, fraction: number, size: UDim2, position: UD
 	end
 end
 
--- A row of equal buttons, `columns` to a line; returns the holder and each button's width.
-local function grid(columns: number, height: number, count: number): (Frame, number)
-	local lines = math.ceil(count / columns)
-	local holder = row(lines * height + (lines - 1) * GAP)
-	local width = math.floor((contentWidth - 8 - P.MenuEdge - (columns - 1) * GAP) / columns)
-	local layout = Instance.new("UIGridLayout")
-	layout.CellSize = UDim2.fromOffset(width, height)
-	layout.CellPadding = UDim2.fromOffset(GAP, GAP)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = holder
-	return holder, width
-end
-
 -- A lipped button that can be pressed (onPress) or lies flat and grey (no onPress).
 local function button(props, onPress: (() -> ())?)
 	props.LayoutOrder = nextOrder()
@@ -224,43 +212,6 @@ local function renderRecords()
 	UIStyle.label({ Text = string.format("Matches %d     Wins %d     Best score %s", records.Matches, records.Wins, commas(records.BestScore)), TextSize = T.Body, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0), Parent = row(32, true) })
 end
 
-local function renderSkills()
-	local free = Config.skillPoints(state.Level) - #state.Skills * P.NodeCost
-	local top = row(40)
-	UIStyle.label({ Name = "Points", Text = string.format("Skill points: %d", math.max(0, free)), TextSize = T.Label, XAlign = Enum.TextXAlignment.Left, Parent = top })
-	button({ Name = "Reset", Color = "Cream", Text = "Reset (free)", TextSize = T.Body, Size = UDim2.fromOffset(140, 40), Position = UDim2.fromScale(1, 0), AnchorPoint = Vector2.new(1, 0), Parent = top }, function()
-		send("ResetSkills")
-	end)
-
-	-- Four columns, a branch each; the grid fills row by row, so walk node 1 of every branch, then node 2...
-	local depth = #Config.Skills[1].Nodes
-	local names = grid(#Config.Skills, 24, #Config.Skills)
-	for _, branch in Config.Skills do
-		UIStyle.label({ Name = branch.Id, Text = branch.Name, TextSize = T.Label, LayoutOrder = nextOrder(), Parent = names })
-	end
-	local holder = grid(#Config.Skills, P.NodeHeight, #Config.Skills * depth)
-	for index = 1, depth do
-		for _, branch in Config.Skills do
-			local node = branch.Nodes[index]
-			local owned = table.find(state.Skills, node.Id) ~= nil
-			local open = not owned and (node.Prev == nil or table.find(state.Skills, node.Prev) ~= nil)
-			local props = { Name = node.Id, Text = node.Name, Sub = string.format(node.Text, node.Value), Icon = I[node.Icon], TextSize = T.Body, Size = UDim2.fromOffset(0, P.NodeHeight), Parent = holder }
-			if owned then
-				props.Color = "Green"
-				button(props, function() end)
-			elseif open and free >= P.NodeCost then
-				props.Color = "Yellow"
-				button(props, function()
-					send("BuyNode", node.Id)
-				end)
-			else
-				props.Color = "Grey" -- locked: needs the node above, or a point
-				button(props)
-			end
-		end
-	end
-end
-
 local function shopSection(title: string, list, slot, buyAction: string)
 	header(title)
 	for _, item in list do
@@ -293,7 +244,7 @@ local function renderShop()
 	button({ Name = "Robux", Color = "Grey", Text = Config.Shop.RobuxPlaceholder, TextSize = T.Body, Size = UDim2.fromOffset(170, 40), Position = UDim2.new(1, -4, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Parent = box })
 end
 
-local RENDER = { Records = renderRecords, Skills = renderSkills, Shop = renderShop } -- Quests and Bird: below, with their own layouts
+local RENDER = { Records = renderRecords, Shop = renderShop } -- Quests, Bird and Skills: below, with their own layouts
 
 -- The hub ----------------------------------------------------------------------
 -- Built once; refreshHub() fills it from the Progress and the match attributes.
@@ -750,7 +701,220 @@ local function renderBird()
 	fitted(UIStyle.kitText({ Name = "Tagline", Text = species.Tagline or "", TextSize = K.Text.Panel, Color = C.Cream, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 30), Parent = names }))
 end
 RENDER.Bird = renderBird
-local OWN_SCREENS = { Quests = questScreen, Bird = birdScreen } -- screens with their own layout, in place of the cream panel
+
+-- Skills (Menu Screens section 6): a row per branch, its nodes on a track, the detail panel on the right. Tap a node
+-- to view it; LEARN buys the viewed node (the server checks the node before it and the free points). Rebuilt by render().
+local SK = S.Skills
+local skillScreen = box(sheet, "SkillScreen", UDim2.new(1, 0, 1, -S.ContentTop), UDim2.fromOffset(0, S.ContentTop))
+skillScreen.Interactable = true -- the nodes, LEARN and Reset take presses
+
+local function ring(parent: GuiObject, color: Color3, thickness: number, transparency: number)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = color
+	stroke.Thickness = thickness
+	stroke.Transparency = transparency
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border -- on a TextButton the default rings its (empty) text
+	stroke.Parent = parent
+end
+
+-- Owned; Open (can learn now); Next (the node before it is owned, but no point is free); Locked.
+local function nodeStatus(node, free: number): string
+	if table.find(state.Skills, node.Id) then
+		return "Owned"
+	elseif node.Prev and not table.find(state.Skills, node.Prev) then
+		return "Locked"
+	end
+	return if free >= P.NodeCost then "Open" else "Next"
+end
+
+local function skillNode(branch, index: number, center: Vector2, status: string, isViewed: boolean)
+	local node = branch.Nodes[index]
+	local diameter = if index == #branch.Nodes then SK.BigNode else SK.Node
+	local spot = UDim2.fromOffset(center.X, center.Y)
+	local middle, anchor = UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)
+	if isViewed then
+		local glow = circle(skillScreen, "Glow", diameter + SK.Glow, C.Yellow)
+		glow.BackgroundTransparency = SK.GlowTransparency
+		glow.Position, glow.AnchorPoint, glow.ZIndex = spot, anchor, 2
+	end
+	local dot = Instance.new("TextButton")
+	dot.Name = node.Id
+	dot.Text = ""
+	dot.AutoButtonColor = false
+	dot.BorderSizePixel = 0
+	dot.BackgroundColor3 = if status == "Owned" then SK.Colors[branch.Id] else KC.Navy
+	dot.Size = UDim2.fromOffset(diameter, diameter)
+	dot.Position, dot.AnchorPoint, dot.ZIndex = spot, anchor, 3
+	dot.Parent = skillScreen
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = dot
+	local lit = status == "Owned" or status == "Open"
+	ring(dot, if status == "Owned" then C.White elseif lit then C.Yellow else KC.Outline, SK.Ring, if lit then 0 else SK.LockedRing)
+	dot.Activated:Connect(function()
+		viewed = node.Id
+		render()
+	end)
+	if index == #branch.Nodes then
+		local star = UIStyle.icon({ Image = K.Images.Star, Size = UDim2.fromOffset(SK.StarIcon, SK.StarIcon), Position = middle, AnchorPoint = anchor, Parent = dot })
+		if not lit then
+			star.ImageColor3 = C.Grey
+			star.ImageTransparency = SK.LockedStar
+		end
+	elseif status == "Owned" then
+		UIStyle.lineIcon("Tick", { Color = KC.NavyLip, Size = UDim2.fromOffset(SK.TickIcon, SK.TickIcon), Position = middle, AnchorPoint = anchor, Parent = dot })
+	elseif status == "Locked" then
+		UIStyle.icon({ Image = K.Images.GlyphLock, Size = UDim2.fromOffset(SK.LockIcon, SK.LockIcon), Position = middle, AnchorPoint = anchor, Parent = dot })
+	else
+		UIStyle.kitText({ Name = "Number", Text = tostring(index), TextSize = K.Text.Button, Color = if lit then C.Yellow else KC.Secondary, Parent = dot })
+	end
+end
+
+-- A line of the track, from one node centre to the next (or the whole row), behind the nodes.
+local function trackLine(from: Vector2, length: number, color: Color3)
+	local line = circle(skillScreen, "Track", 0, color)
+	line.Size = UDim2.fromOffset(length, SK.Track)
+	line.Position = UDim2.fromOffset(from.X, from.Y)
+	line.AnchorPoint = Vector2.new(0, 0.5)
+	line.ZIndex = 1
+end
+
+-- The main button: LEARN for a node that can be learned now; otherwise LEARNED or why not, dimmed.
+local function learnButton(panel: Instance, node, prev, status: string, y: number, width: number)
+	local piece = if status == "Owned" then "Green" elseif status == "Open" then "Yellow" else "Navy"
+	local main = UIStyle.slice({ Name = "Learn", Piece = piece, Button = status == "Open", SliceScale = K.SliceScale.Button, Size = UDim2.fromOffset(width, SK.ButtonHeight), Position = UDim2.fromOffset(SK.Pad, y), Parent = panel })
+	local line = box(main, "Line", UDim2.fromScale(1, 1), UDim2.fromOffset(0, -L.LipShift))
+	if status == "Open" then
+		local list = Instance.new("UIListLayout")
+		list.FillDirection = Enum.FillDirection.Horizontal
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		list.VerticalAlignment = Enum.VerticalAlignment.Center
+		list.Padding = UDim.new(0, 6)
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Parent = line
+		for order, part in { { "LEARN", K.Text.Button }, { string.format("· %d point%s", P.NodeCost, if P.NodeCost == 1 then "" else "s"), K.Text.Small } } do
+			local label = UIStyle.kitText({ Name = "Label", Text = part[1], TextSize = part[2], Dark = true, Size = UDim2.fromOffset(0, 22), LayoutOrder = order, Parent = line })
+			label.AutomaticSize = Enum.AutomaticSize.X
+		end
+		main.Activated:Connect(function()
+			send("BuyNode", node.Id)
+		end)
+		return
+	end
+	local text = if status == "Owned" then SK.LearnedText elseif status == "Next" then SK.NoPointText else string.format(SK.NeedText, prev.Name)
+	fitted(UIStyle.kitText({ Name = "Label", Text = text, TextSize = if status == "Owned" then K.Text.Button else K.Text.Panel, Size = UDim2.new(1, -2 * SK.Pad, 1, 0), Position = UDim2.fromOffset(SK.Pad, 0), Parent = line }))
+	if status ~= "Owned" then
+		dimmer(main).Visible = true
+	end
+end
+
+local function skillPanel(branch, index: number, status: string, free: number, x: number, size: Vector2)
+	local node = branch.Nodes[index]
+	local panel = UIStyle.slice({ Name = "Detail", Piece = "Panel", SliceScale = K.SliceScale.Panel, Size = UDim2.fromOffset(size.X, size.Y), Position = UDim2.fromOffset(x, 0), Parent = skillScreen })
+	local inner = size.X - 2 * SK.Pad
+	local y = SK.Pad
+	UIStyle.kitText({ Name = "Heading", Text = "SKILL POINTS", TextSize = K.Text.Small, Color = KC.Secondary, XAlign = LEFT, Size = UDim2.fromOffset(inner / 2, 22), Position = UDim2.fromOffset(SK.Pad, y), Parent = panel })
+	local points = box(panel, "Points", UDim2.fromOffset(inner / 2, 22), UDim2.fromOffset(SK.Pad + inner, y), Vector2.new(1, 0))
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	list.VerticalAlignment = Enum.VerticalAlignment.Center
+	list.Padding = UDim.new(0, 4)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = points
+	UIStyle.icon({ Image = K.Images.Skills, Size = UDim2.fromOffset(20, 20), LayoutOrder = 1, Parent = points })
+	local count = UIStyle.kitText({ Name = "Free", Text = string.format("%d free", math.max(0, free)), TextSize = K.Text.Button, Size = UDim2.fromOffset(0, 22), LayoutOrder = 2, Parent = points })
+	count.AutomaticSize = Enum.AutomaticSize.X
+	y += 26
+	fitted(UIStyle.kitText({ Name = "Spent", Text = string.format(SK.SpentText, #state.Skills * P.NodeCost, P.PointLevels), TextSize = K.Text.Small, XAlign = LEFT, Size = UDim2.fromOffset(inner, 14), Position = UDim2.fromOffset(SK.Pad, y), Parent = panel }))
+	y += 24
+	divider(panel, SK.Pad, y, inner, SK.DividerTransparency)
+	y += 12
+
+	UIStyle.icon({ Image = K.Images["Branch" .. branch.Id], Size = UDim2.fromOffset(SK.NodeIcon, SK.NodeIcon), Position = UDim2.fromOffset(SK.Pad, y), Parent = panel })
+	local left = SK.Pad + SK.NodeIcon + 8
+	fitted(UIStyle.kitText({ Name = "Name", Text = string.upper(node.Name), TextSize = K.Text.Button, XAlign = LEFT, Size = UDim2.fromOffset(inner - SK.NodeIcon - 8, 20), Position = UDim2.fromOffset(left, y), Parent = panel }))
+	UIStyle.kitText({ Name = "Branch", Text = string.format("%s · %d of %d", branch.Name, index, #branch.Nodes), TextSize = K.Text.Panel, Color = SK.Colors[branch.Id], XAlign = LEFT, Size = UDim2.fromOffset(inner - SK.NodeIcon - 8, 16), Position = UDim2.fromOffset(left, y + 21), Parent = panel })
+	y += SK.NodeIcon + 10
+	local effect = UIStyle.kitText({ Name = "Effect", Text = string.format(node.Description, node.Value, node.Value), TextSize = K.Text.Panel, XAlign = LEFT, Wrapped = true, Size = UDim2.fromOffset(inner, 54), Position = UDim2.fromOffset(SK.Pad, y), Parent = panel })
+	effect.TextYAlignment = Enum.TextYAlignment.Top
+	y += 58
+	local nextNode = branch.Nodes[index + 1]
+	UIStyle.kitText({ Name = "Next", Text = if nextNode then string.format(SK.NextText, nextNode.Name) else SK.LastText, TextSize = K.Text.Small, Color = KC.Secondary, XAlign = LEFT, Size = UDim2.fromOffset(inner, 14), Position = UDim2.fromOffset(SK.Pad, y), Parent = panel })
+
+	local bottom = size.Y - SK.Pad - SK.ResetHeight
+	learnButton(panel, node, branch.Nodes[index - 1], status, bottom - 4 - SK.ButtonHeight, inner)
+	local reset = Instance.new("TextButton")
+	reset.Name = "Reset"
+	reset.Text = ""
+	reset.BackgroundTransparency = 1
+	reset.Size = UDim2.fromOffset(inner, SK.ResetHeight)
+	reset.Position = UDim2.fromOffset(SK.Pad, bottom)
+	reset.Parent = panel
+	local resetText = UIStyle.kitText({ Name = "Label", Text = "<u>" .. SK.ResetText .. "</u>", TextSize = K.Text.Small, Color = KC.Secondary, Parent = reset })
+	resetText.RichText = true
+	reset.Activated:Connect(function()
+		send("ResetSkills")
+	end)
+end
+
+local function renderSkills()
+	for _, child in skillScreen:GetChildren() do
+		child:Destroy()
+	end
+	local free = Config.skillPoints(state.Level) - #state.Skills * P.NodeCost
+	local view = gui.AbsoluteSize / uiScale.Scale
+	local count = #Config.Skills[1].Nodes -- every branch has the same number of nodes
+	local ends = (SK.Node + SK.BigNode) / 2 -- the first node's left half and the star's right half
+	local spare = view.X - 2 * L.Margin - SK.LabelWidth - ends - SK.TreeGap -- for the gaps between nodes and the panel
+	local panelWidth = math.floor(math.clamp(spare - (count - 1) * SK.NodeGapMin, SK.PanelMin, SK.PanelSize.X))
+	local gap = math.min(SK.NodeGap, (spare - panelWidth) / (count - 1))
+	local treeWidth = SK.LabelWidth + ends + (count - 1) * gap
+	local panelX = view.X - L.Margin - panelWidth
+	local x0 = L.Margin + math.max(0, math.floor((panelX - SK.TreeGap - L.Margin - treeWidth) / 2)) -- centred left of the panel
+
+	-- The viewed node: the one tapped, else the first one that can be learned next.
+	local viewedNode = Config.SkillNodes[viewed or ""]
+	if not viewedNode then
+		for _, branch in Config.Skills do
+			for _, node in branch.Nodes do
+				if not viewedNode and nodeStatus(node, free) ~= "Owned" and nodeStatus(node, free) ~= "Locked" then
+					viewedNode = node
+				end
+			end
+		end
+	end
+	viewedNode = viewedNode or Config.Skills[1].Nodes[1]
+
+	for row, branch in Config.Skills do
+		local y = SK.RowFirst + (row - 1) * SK.RowGap
+		local owned = 0
+		for _, node in branch.Nodes do
+			owned += if table.find(state.Skills, node.Id) then 1 else 0
+		end
+		UIStyle.icon({ Image = K.Images["Branch" .. branch.Id], Size = UDim2.fromOffset(SK.BranchIcon, SK.BranchIcon), Position = UDim2.fromOffset(x0, y), AnchorPoint = Vector2.new(0, 0.5), Parent = skillScreen })
+		local textLeft = x0 + SK.BranchIcon + 8
+		local textWidth = SK.LabelWidth - SK.BranchIcon - 12
+		fitted(UIStyle.kitText({ Name = branch.Id, Text = branch.Name, TextSize = K.Text.Panel, XAlign = LEFT, Size = UDim2.fromOffset(textWidth, 18), Position = UDim2.fromOffset(textLeft, y - 18), Parent = skillScreen }))
+		UIStyle.kitText({ Name = branch.Id .. "Count", Text = string.format("%d of %d", owned, #branch.Nodes), TextSize = K.Text.Small, Color = KC.Secondary, XAlign = LEFT, Size = UDim2.fromOffset(textWidth, 14), Position = UDim2.fromOffset(textLeft, y + 1), Parent = skillScreen })
+
+		local first = x0 + SK.LabelWidth + SK.Node / 2
+		trackLine(Vector2.new(first, y), (count - 1) * gap, KC.Track)
+		for index, node in branch.Nodes do
+			local status = nodeStatus(node, free)
+			local center = Vector2.new(first + (index - 1) * gap, y)
+			if status == "Owned" and index < count then
+				trackLine(center, gap, SK.Colors[branch.Id]) -- lit from an owned node towards the next
+			end
+			skillNode(branch, index, center, status, node == viewedNode)
+			if node == viewedNode then
+				skillPanel(branch, index, status, free, panelX, Vector2.new(panelWidth, math.floor(math.min(SK.PanelSize.Y, view.Y - S.ContentTop - L.Margin))))
+			end
+		end
+	end
+end
+RENDER.Skills = renderSkills
+local OWN_SCREENS = { Quests = questScreen, Bird = birdScreen, Skills = skillScreen } -- screens with their own layout, in place of the cream panel
 
 UIStyle.icon({ Name = "Logo", Image = K.Images.Logo, Size = UDim2.fromOffset(math.round(L.LogoHeight * K.LogoAspect), L.LogoHeight), Position = UDim2.fromScale(0.5, 0), AnchorPoint = Vector2.new(0.5, 0), Parent = hub })
 

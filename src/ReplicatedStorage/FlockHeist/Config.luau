@@ -782,8 +782,7 @@ Config.Progress = {
 	ExplorerTickSeconds = 0.5, -- Explorer sparkles and "Treasure nose": how often the client looks over the loot
 	XpBarHeight = 16, -- menu: the XP bar and quest bars
 	MenuMargin = 12, -- inside the cream panel that the screens still use (UIStyle.Screens places it)
-	NodeHeight = 52,
-	MenuEdge = 3, -- room inside the scrolling list for a button outline (UIStyle Outline) -- one skill node button
+	MenuEdge = 3, -- room inside the scrolling list for a button outline (UIStyle Outline)
 }
 
 function Config.levelFor(xp: number): number
@@ -802,36 +801,57 @@ function Config.skillPoints(level: number): number
 end
 
 -- The skill tree: branches in panel order, each a line of nodes; a node needs the one before it.
--- Text is shown with Value put in (%g); keep it under 17 characters, it is one line on a node button. The server applies the nodes a bird owns when its match starts
+-- Text is shown with Value put in (%g); keep it under 17 characters, it is one line on a node button.
+-- Description is the Skills screen's sentence, also with Value put in (Explorer3 uses it twice). The server applies the nodes a bird owns when its match starts
 -- (the Skills player attribute); code reads a node with Config.skill(player, id).
 Config.Skills = {
 	{ Id = "Thief", Name = "Thief", Nodes = {
-		{ Id = "Thief1", Name = "Quick claws", Text = "Grab hold x%g", Value = 0.9, Icon = "Grip" },
-		{ Id = "Thief2", Name = "Sharp beak", Text = "Peck wait -%g s", Value = 0.5, Icon = "Clock" },
-		{ Id = "Thief3", Name = "Soft feet", Text = "Alert %g s late", Value = 0.5, Icon = "Warning" },
-		{ Id = "Thief4", Name = "Light touch", Text = "Trophy hold -%g s", Value = 0.1, Icon = "Trophy" },
-		{ Id = "Thief5", Name = "Pickpocket", Text = "Snatch +%g pigeon", Value = 1, Icon = "Target" },
+		{ Id = "Thief1", Name = "Quick claws", Text = "Grab hold x%g", Value = 0.9, Icon = "Grip",
+			Description = "You grab food faster: the hold takes %g of the usual time." },
+		{ Id = "Thief2", Name = "Sharp beak", Text = "Peck wait -%g s", Value = 0.5, Icon = "Clock",
+			Description = "Your peck is ready again %g s sooner." },
+		{ Id = "Thief3", Name = "Soft feet", Text = "Alert %g s late", Value = 0.5, Icon = "Warning",
+			Description = "A nest owner hears about your raid %g s later." },
+		{ Id = "Thief4", Name = "Light touch", Text = "Trophy hold -%g s", Value = 0.1, Icon = "Trophy",
+			Description = "Grabbing a trophy from a nest takes %g s less." },
+		{ Id = "Thief5", Name = "Pickpocket", Text = "Snatch +%g pigeon", Value = 1, Icon = "Target",
+			Description = "A peck that knocks loot loose also steals %g pigeon from that bird's flock." },
 	} },
 	{ Id = "Guardian", Name = "Guardian", Nodes = {
-		{ Id = "Guardian1", Name = "Long lock", Text = "Lock +%g s", Value = 5, Icon = "Lock" },
-		{ Id = "Guardian2", Name = "Home beak", Text = "Nest reach +%g", Value = 1, Icon = "House" },
-		{ Id = "Guardian3", Name = "Quick lock", Text = "Recharge -%g s", Value = 10, Icon = "Clock" },
-		{ Id = "Guardian4", Name = "Grudge", Text = "Revenge x%g", Value = 1.25, Icon = "Coin" },
-		{ Id = "Guardian5", Name = "Alarm", Text = "See raiders land", Value = 1, Icon = "Shield" },
+		{ Id = "Guardian1", Name = "Long lock", Text = "Lock +%g s", Value = 5, Icon = "Lock",
+			Description = "Your nest lock lasts %g s longer." },
+		{ Id = "Guardian2", Name = "Home beak", Text = "Nest reach +%g", Value = 1, Icon = "House",
+			Description = "Near your own nest, your peck reaches %g stud further." },
+		{ Id = "Guardian3", Name = "Quick lock", Text = "Recharge -%g s", Value = 10, Icon = "Clock",
+			Description = "Your nest lock is ready again %g s sooner." },
+		{ Id = "Guardian4", Name = "Grudge", Text = "Revenge x%g", Value = 1.25, Icon = "Coin",
+			Description = "Raiding a bird who raided you pays %g times the revenge bonus." },
+		{ Id = "Guardian5", Name = "Alarm", Text = "See raiders land", Value = 1, Icon = "Shield",
+			Description = "See a marker wherever a raider lands at your nest." },
 	} },
 	{ Id = "Hauler", Name = "Hauler", Nodes = {
-		{ Id = "Hauler1", Name = "Strong back", Text = "Slow carry +%g%%", Value = 5, Icon = "Speed" },
-		{ Id = "Hauler2", Name = "Old friend", Text = "Start with %g pigeon", Value = 1, Icon = "Bird" },
-		{ Id = "Hauler3", Name = "Tight flock", Text = "Scatter -%g lost", Value = 1, Icon = "Flock" },
-		{ Id = "Hauler4", Name = "Team lift", Text = "Shared: +%g Lift", Value = 1, Icon = "Upgrade" },
-		{ Id = "Hauler5", Name = "Big wings", Text = "Quirk loss x%g", Value = 0.5, Icon = "Check" },
+		{ Id = "Hauler1", Name = "Strong back", Text = "Slow carry +%g%%", Value = 5, Icon = "Speed",
+			Description = "When heavy cargo slows you, you fly %g%% faster, never past full speed." },
+		{ Id = "Hauler2", Name = "Old friend", Text = "Start with %g pigeon", Value = 1, Icon = "Bird",
+			Description = "Start every match with %g recruited pigeon." },
+		{ Id = "Hauler3", Name = "Tight flock", Text = "Scatter -%g lost", Value = 1, Icon = "Flock",
+			Description = "A scatter loses %g fewer pigeon, but always at least one." },
+		{ Id = "Hauler4", Name = "Team lift", Text = "Shared: +%g Lift", Value = 1, Icon = "Upgrade",
+			Description = "Get +%g Lift while you carry together with other birds." },
+		{ Id = "Hauler5", Name = "Big wings", Text = "Quirk loss x%g", Value = 0.5, Icon = "Check",
+			Description = "Cargo quirks cost you only %g of the value, and fizzy drinks push you less." },
 	} },
 	{ Id = "Explorer", Name = "Explorer", Nodes = {
-		{ Id = "Explorer1", Name = "Deep breath", Text = "Max stamina +%g", Value = 8, Icon = "Stamina" },
-		{ Id = "Explorer2", Name = "Leaf dancer", Text = "Leaf speed %g", Value = 0.7, Icon = "Speed" },
-		{ Id = "Explorer3", Name = "Keen eye", Text = "Sparkle range x%g", Value = 1.5, Icon = "Star" },
-		{ Id = "Explorer4", Name = "Coffee lover", Text = "Espresso +%g s", Value = 5, Icon = "Clock" },
-		{ Id = "Explorer5", Name = "Treasure nose", Text = "Finds shiny loot", Value = 1, Icon = "Pin" },
+		{ Id = "Explorer1", Name = "Deep breath", Text = "Max stamina +%g", Value = 8, Icon = "Stamina",
+			Description = "Your stamina bar holds %g more." },
+		{ Id = "Explorer2", Name = "Leaf dancer", Text = "Leaf speed %g", Value = 0.7, Icon = "Speed",
+			Description = "Leaves slow you less: you keep %g of your speed instead of 0.6." },
+		{ Id = "Explorer3", Name = "Keen eye", Text = "Sparkle range x%g", Value = 1.5, Icon = "Star",
+			Description = "Rare loot sparkles %g times bigger and can be seen from %g times as far." },
+		{ Id = "Explorer4", Name = "Coffee lover", Text = "Espresso +%g s", Value = 5, Icon = "Clock",
+			Description = "An espresso cup keeps you fast %g s longer." },
+		{ Id = "Explorer5", Name = "Treasure nose", Text = "Finds shiny loot", Value = 1, Icon = "Pin",
+			Description = "An arrow points to the nearest Shiny or better item that nobody is holding." },
 	} },
 }
 
