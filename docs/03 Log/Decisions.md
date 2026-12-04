@@ -7,6 +7,12 @@ updated: 2026-12-04
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-04: The pigeon is the imported mesh model, animated by code on the old joints
+
+**Decision:** The grey-box pigeon is replaced by Pavel's low-poly model (`flock_heist_pigeon.blend`, 11 rigid meshes). The meshes live in the place as `ReplicatedStorage.PigeonMesh`, not in `src/`; PigeonModel clones them at 1.3x onto the same Motor6D joints and pose fields as before. The hitbox and HipHeight are unchanged. On the ground the folded-wing meshes show; anywhere else the spread wings show and flap by code. The collar mesh was re-uploaded white (asset 101568370451373) so nest and shop colours tint it.
+**Why:** Keeps every system that poses or copies the bird (BirdClient, PigeonClient, the menu, the podium) working with no change. Rojo can't sync MeshParts, and passing a 19 KB .rbxm through by hand isn't worth it.
+**Trade-off:** The keyframed clips in the .blend (Idle, Walk, Peck, Takeoff, Flap, Glide, Landing) are not used; the code poses only approximate them. `PigeonMesh` is not in Git: a backup is `ServerStorage.flock_heist_pigeon_import` and the source files are in `art/models/pigeon/`.
+
 ## 2026-12-04: Every player joins into the menu
 
 **Decision:** Joining the game opens the between-matches menu for everyone, new players included, even while a match runs. PLAY ("The match is on") spawns the bird into the running match; in the break, Ready works as before. The guide waits until the new player's bird is in a match.

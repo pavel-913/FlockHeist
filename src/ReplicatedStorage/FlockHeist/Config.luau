@@ -97,6 +97,7 @@ Config.Bird = {
 	BodySize = Vector3.new(2, 1.6, 2.8), -- the collision box (HumanoidRootPart): width, height, length
 	HipHeight = 0.8, -- legs under the box; the root's centre stands BodySize.Y / 2 + HipHeight above the ground
 	CameraDistance = 11, -- camera zoom at 1x, times the bird's scale (the old avatar used Roblox's 12.5)
+	ModelScale = 1.3, -- the imported pigeon meshes, times their size in the .blend (2.5 studs tall at 1x becomes 3.25)
 	FlockScale = 0.45, -- recruited, wild and scattered pigeons, as a share of a 1x bird
 	-- Animation (BirdClient for players, PigeonClient for the flock)
 	FlapSeconds = 0.28, -- one wing beat
@@ -109,13 +110,9 @@ Config.Bird = {
 	HopRate = 7, -- hops per second while walking
 	HopHeight = 0.25, -- studs at 1x
 	PeckEvery = 3, -- idle on the ground: a peck at the ground about this often (seconds)
-	Colors = { -- from the art guide
+	Colors = { -- the mesh has its own colours; these are the collar without a nest (Body) and in menus (Neck)
 		Body = Color3.fromHex("86828F"),
-		Bars = Color3.fromHex("4D4B53"), -- wing bars and the tail band
 		Neck = Color3.fromHex("6FB89A"),
-		Beak = Color3.fromHex("E8843C"), -- beak, legs and feet
-		Eye = Color3.fromHex("1E1E24"),
-		EyeRing = Color3.fromHex("E6E1D6"),
 	},
 }
 

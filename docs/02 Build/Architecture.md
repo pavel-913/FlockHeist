@@ -12,7 +12,7 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | Script | Studio path | Type | Job |
 | --- | --- | --- | --- |
 | Config | ReplicatedStorage.FlockHeist.Config | ModuleScript | Every tuning number, the loot table, shout lines and sound ids |
-| PigeonModel | ReplicatedStorage.FlockHeist.PigeonModel | ModuleScript | Match experiment: the grey-box pigeon built from parts (Config.Bird), its Motor6D joints and the shared poses (folded, flapping, gliding, diving). See "How the bird works" |
+| PigeonModel | ReplicatedStorage.FlockHeist.PigeonModel | ModuleScript | Match experiment: the pigeon built from the imported meshes in `ReplicatedStorage.PigeonMesh` (Config.Bird.ModelScale), its Motor6D joints and the shared poses (folded, flapping, gliding, diving). See "How the bird works" |
 | Sfx | ReplicatedStorage.FlockHeist.Sfx | ModuleScript | Plays a sound from Config.Sounds at a part (server or client) |
 | UIStyle | ReplicatedStorage.FlockHeist.UIStyle | ModuleScript | The UI kit from [[UI Design Spec]]: colour tokens, Fredoka One, text sizes, layout sizes, and builders for a lipped button, info chip, panel and toast (menus); the quiet HUD kit (hudText, roundButton, dotRing, the HUD scale rule from Config.Hud) and world labels (worldLabel, worldFit from Config.Labels); phone detection. All UI uses it |
 | Main | ServerScriptService.FlockHeist.Main | Script | Players, remotes, squawk, wiring the services together |
@@ -381,12 +381,14 @@ Client-side. After the first flap the Humanoid is held in the Physics state (wit
 
 ## How the bird works (experiment/match branch)
 
-Every player is a grey-box pigeon, not their Roblox avatar. BirdService builds `PigeonModel.build(true)` into `StarterPlayer.StarterCharacter` at server start and sets `LoadCharacterAppearance` off, so no hats, clothes or face load. A player already spawned before that (Studio's first player) is respawned once.
+Every player is a pigeon, not their Roblox avatar. BirdService builds `PigeonModel.build(true)` into `StarterPlayer.StarterCharacter` at server start and sets `LoadCharacterAppearance` off, so no hats, clothes or face load. A player already spawned before that (Studio's first player) is respawned once.
 
 - Collision and hitbox: the invisible HumanoidRootPart, `Config.Bird.BodySize` (2 x 1.6 x 2.8 at 1x), plus `HipHeight` 0.8 of legs. Every other part is Massless with CanCollide, CanQuery and CanTouch off. The head is a part named "Head" (squawk bubble, labels use it).
 - Size: AdminService's BirdScale calls `Model:ScaleTo`, which scales the box and HipHeight together. FlightClient scales its landing ray, wall-impact sphere and splat stars by `character:GetScale()`; CargoService hangs the rope from the root's belly.
+- Look: the low-poly model from `art/models/pigeon/flock_heist_pigeon.blend`. Its 11 MeshParts (Body, Head, Collar, Tag, Tail, LegL/R, WingL/R spread, WingFoldedL/R) are the template `ReplicatedStorage.PigeonMesh`, saved in the place and not in `src/` (Rojo can't sync MeshParts; a backup is `ServerStorage.flock_heist_pigeon_import`). Colours are vertex colours, so the parts are white. `build` clones them at `Config.Bird.ModelScale` (1.3), feet on the ground under the root box, and joins them with Motor6Ds at the pivots from the .blend: Hop, Neck, WingL/R and FoldL/FoldR at the shoulders, Tail, LegL/R; Collar and Tag are welded to the body. The body part is named `PigeonBody`.
+- Wings: the pose field `Folded` (set by `PigeonModel.folded()`) shows the folded-wing meshes and hides the spread ones; every other pose shows the spread wings, which the Raise, Sweep and Twist fields move. The swap is a local Transparency change, like the Transforms.
 - Animation: BirdClient sets each Motor6D's Transform before physics every frame, for every bird on its screen, from what it can see: body spin (tumble), Physics state still on the ground (splat), a jump in upward speed or climbing (flap), fast sinking (dive), otherwise glide; on the ground wings folded, hops and head bob when walking, pecks when idle. Nothing is replicated; each client works it out.
-- Collar: the `Collar` part takes `Config.Match.NestColors` of the nest whose OwnerId is the player (client-side), body grey without a nest.
+- Collar: the `Collar` mesh is white (a re-upload, asset 101568370451373, of the .blend's collar) so its Color shows true; it takes `Config.Match.NestColors` of the nest whose OwnerId is the player (client-side), body grey without a nest.
 - Camera: BirdClient zooms Roblox's camera to `Config.Bird.CameraDistance` x scale whenever the local bird's scale changes, then gives back StarterPlayer's zoom limits.
 - Flock: PigeonClient builds the same model with no Humanoid, anchored root, scaled to `Config.Bird.FlockScale`, and poses it with the shared poses.
 

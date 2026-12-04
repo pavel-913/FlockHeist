@@ -1,69 +1,40 @@
 --!nonstrict
--- PigeonModel: the grey-box pigeon, built from simple parts (Config.Bird). One model for everything:
--- BirdService makes it the players' StarterCharacter; PigeonClient uses it, scaled down, for the flock.
+-- PigeonModel: the pigeon, built from the imported low-poly meshes in ReplicatedStorage.PigeonMesh
+-- (art/models/pigeon, from flock_heist_pigeon.blend). One model for everything: BirdService makes it the players'
+-- StarterCharacter; PigeonClient uses it, scaled down, for the flock.
 --
 --   build(character)   a Model at 1x. Root "HumanoidRootPart" is the only solid part, Config.Bird.BodySize.
 --                      character = true adds the Humanoid; otherwise the root is anchored and nothing collides.
+--                      The meshes are Config.Bird.ModelScale times their imported size, feet on the ground.
 --   joints(model)      its Motor6Ds by name, for pose().
 --   pose(joints, p, s) sets every joint's Transform from the pose table p (angles in radians, offsets in
 --                      studs at 1x, s = the model's scale). Missing fields are 0. Call it every frame, before
 --                      physics (RunService.PreSimulation), on the client: Transforms are local.
 --
--- Joints: Hop (root -> Body: hops, splat drop), Neck (Body -> Head), WingL/WingR (shoulders), Tail, LegL/LegR.
--- Pose fields: Hop, Drop, HeadForward, HeadDown, Raise (wing up), Sweep (wing back), Twist (wing plate on edge),
--- Leg (both legs pitch, + = back), LegSwing (alternating), TailUp.
+-- Joints: Hop (root -> Body: hops, splat drop), Neck (Body -> Head), WingL/WingR (spread wings, shoulders),
+-- FoldL/FoldR (folded wings, never moved), Tail, LegL/LegR.
+-- Pose fields: Folded (folded wings show, spread ones hide), Hop, Drop, HeadForward, HeadDown, Raise (wing up),
+-- Sweep (wing back), Twist (wing on edge), Leg (both legs pitch, + = back), LegSwing (alternating), TailUp.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage:WaitForChild("FlockHeist"):WaitForChild("Config"))
+local shared = ReplicatedStorage:WaitForChild("FlockHeist")
+local Config = require(shared:WaitForChild("Config"))
+-- The meshes as imported (feet at y = 0, facing -Z, pivot at the origin). Saved in the place, not in src/: Rojo
+-- can't sync MeshParts.
+local MESH = ReplicatedStorage:WaitForChild("PigeonMesh")
 
 local B = Config.Bird
-local C = B.Colors
+
+-- Joint points in the template's frame (from the .blend's object origins; the shoulder from the spread wing's inner edge).
+local NECK = Vector3.new(0, 1.5, -0.25)
+local SHOULDER = Vector3.new(0.35, 1.45, 0.1) -- right; the left is mirrored
+local HIP = Vector3.new(0.231, 0.519, 0.014) -- right; the left is mirrored
+local TAIL = Vector3.new(0, 0.771, 0.911)
+local BODY_Z = 0.15 -- the body's centre sits this far behind the template origin; it is centred over the root
+local MIRROR = Vector3.new(-1, 1, 1)
 
 local PigeonModel = {}
-
-local function part(model: Model, name: string, size: Vector3, color: Color3, shape: string?): BasePart
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Size = size
-	p.Color = color
-	p.Material = Enum.Material.SmoothPlastic
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.Massless = true
-	if shape == "Ball" then
-		p.Shape = Enum.PartType.Ball
-	elseif shape == "Egg" then -- an ellipsoid the part's size
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Sphere
-		mesh.Parent = p
-	end
-	p.Parent = model
-	return p
-end
-
--- part1 hangs off part0: `at` is where the joint sits on part0, `offset` where part1's centre is from the joint.
-local function motor(name: string, part0: BasePart, part1: BasePart, at: Vector3, offset: Vector3)
-	local m = Instance.new("Motor6D")
-	m.Name = name
-	m.Part0 = part0
-	m.Part1 = part1
-	m.C0 = CFrame.new(at)
-	m.C1 = CFrame.new(-offset)
-	m.Parent = part1
-	part1.CFrame = part0.CFrame * m.C0 * m.C1:Inverse()
-end
-
-local function weld(part0: BasePart, part1: BasePart, offset: Vector3)
-	part1.CFrame = part0.CFrame * CFrame.new(offset)
-	local w = Instance.new("WeldConstraint")
-	w.Part0 = part0
-	w.Part1 = part1
-	w.Parent = part1
-end
 
 function PigeonModel.build(character: boolean?): Model
 	local model = Instance.new("Model")
@@ -81,38 +52,57 @@ function PigeonModel.build(character: boolean?): Model
 	root.Parent = model
 	model.PrimaryPart = root
 
-	local body = part(model, "PigeonBody", Vector3.new(1.9, 1.6, 2.8), C.Body, "Egg")
-	motor("Hop", root, body, Vector3.zero, Vector3.zero)
-	weld(body, part(model, "NeckFeathers", Vector3.new(1.2, 1.3, 1.2), C.Neck, "Egg"), Vector3.new(0, 0.55, -0.95))
-	weld(body, part(model, "Collar", Vector3.new(1.35, 0.3, 1.35), C.Body, "Egg"), Vector3.new(0, 0.3, -0.95))
-
-	local head = part(model, "Head", Vector3.one, C.Body, "Ball")
-	motor("Neck", body, head, Vector3.new(0, 0.85, -1.1), Vector3.new(0, 0.3, -0.2))
-	weld(head, part(model, "Beak", Vector3.new(0.28, 0.24, 0.55), C.Beak), Vector3.new(0, -0.08, -0.65))
-	for _, side in { -1, 1 } do
-		weld(head, part(model, "EyeRing", Vector3.one * 0.36, C.EyeRing, "Ball"), Vector3.new(side * 0.4, 0.12, -0.18))
-		weld(head, part(model, "Eye", Vector3.one * 0.22, C.Eye, "Ball"), Vector3.new(side * 0.48, 0.12, -0.22))
+	-- Template point -> root space: scaled, feet on the ground under the root, body centred over it.
+	local k = B.ModelScale
+	local function place(p: Vector3): Vector3
+		return (p - Vector3.new(0, 0, BODY_Z)) * k - Vector3.new(0, B.BodySize.Y / 2 + B.HipHeight, 0)
 	end
 
-	-- Wings: plates hinged at the shoulder, reaching sideways (spread is the rest pose); two dark bars each.
-	for _, side in { -1, 1 } do
-		local wing = part(model, if side < 0 then "WingL" else "WingR", Vector3.new(2, 0.22, 1.5), C.Body, "Egg")
-		motor(wing.Name, body, wing, Vector3.new(side * 0.8, 0.45, -0.4), Vector3.new(side * 1, 0, 0.35))
-		for _, z in { 0.05, 0.4 } do
-			weld(wing, part(model, "WingBar", Vector3.new(1.1, 0.26, 0.16), C.Bars), Vector3.new(-side * 0.35, 0, z))
+	local parts: { [string]: BasePart } = {}
+	for _, source in MESH:GetChildren() do
+		if source:IsA("BasePart") then
+			local p = source:Clone()
+			p.Size *= k
+			p.CFrame = CFrame.new(place(source.Position)) * source.CFrame.Rotation
+			p.Anchored = false
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.Massless = true
+			p.Parent = model
+			parts[p.Name] = p
 		end
 	end
+	local body = parts.Body
+	body.Name = "PigeonBody" -- BirdService checks for it
+	parts.Collar.Color = B.Colors.Neck -- the collar mesh is white so it can take a nest or shop colour
 
-	local tail = part(model, "Tail", Vector3.new(1, 0.18, 1.2), C.Body)
-	motor("Tail", body, tail, Vector3.new(0, 0.15, 1.2), Vector3.new(0, 0, 0.6))
-	weld(tail, part(model, "TailBand", Vector3.new(1.02, 0.2, 0.3), C.Bars), Vector3.new(0, 0, 0.45))
-
-	local legLength = B.HipHeight + 0.2 -- the hip sits 0.2 inside the body's bottom
-	for _, side in { -1, 1 } do
-		local leg = part(model, if side < 0 then "LegL" else "LegR", Vector3.new(0.16, legLength, 0.16), C.Beak)
-		motor(leg.Name, body, leg, Vector3.new(side * 0.4, -B.BodySize.Y / 2 + 0.2, 0.1), Vector3.new(0, -legLength / 2, 0))
-		weld(leg, part(model, "Foot", Vector3.new(0.45, 0.1, 0.55), C.Beak), Vector3.new(0, -legLength / 2 + 0.05, -0.15))
+	local function motor(name: string, part0: BasePart, part1: BasePart, at: Vector3)
+		local m = Instance.new("Motor6D")
+		m.Name = name
+		m.Part0 = part0
+		m.Part1 = part1
+		m.C0 = part0.CFrame:ToObjectSpace(CFrame.new(at))
+		m.C1 = part1.CFrame:ToObjectSpace(CFrame.new(at))
+		m.Parent = part1
 	end
+	motor("Hop", root, body, Vector3.zero)
+	motor("Neck", body, parts.Head, place(NECK))
+	motor("WingR", body, parts.WingR, place(SHOULDER))
+	motor("WingL", body, parts.WingL, place(SHOULDER * MIRROR))
+	motor("FoldR", body, parts.WingFoldedR, place(SHOULDER))
+	motor("FoldL", body, parts.WingFoldedL, place(SHOULDER * MIRROR))
+	motor("Tail", body, parts.Tail, place(TAIL))
+	motor("LegR", body, parts.LegR, place(HIP))
+	motor("LegL", body, parts.LegL, place(HIP * MIRROR))
+	for _, name in { "Collar", "Tag" } do
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = body
+		w.Part1 = parts[name]
+		w.Parent = parts[name]
+	end
+	parts.WingL.Transparency = 1 -- a new bird stands with its wings folded
+	parts.WingR.Transparency = 1
 
 	if character then
 		local humanoid = Instance.new("Humanoid")
@@ -135,7 +125,21 @@ function PigeonModel.joints(model: Model): { [string]: Motor6D }
 	return found
 end
 
+local function show(part: BasePart, on: boolean)
+	local t = if on then 0 else 1
+	if part.Transparency ~= t then
+		part.Transparency = t
+	end
+end
+
 function PigeonModel.pose(j: { [string]: Motor6D }, p, s: number)
+	if j.FoldL and j.FoldR then
+		local folded = p.Folded == true
+		show(j.FoldL.Part1, folded)
+		show(j.FoldR.Part1, folded)
+		show(j.WingL.Part1, not folded)
+		show(j.WingR.Part1, not folded)
+	end
 	local raise, sweep, twist = p.Raise or 0, p.Sweep or 0, p.Twist or 0
 	j.Hop.Transform = CFrame.new(0, ((p.Hop or 0) - (p.Drop or 0)) * s, 0)
 	j.Neck.Transform = CFrame.new(0, 0, -(p.HeadForward or 0) * s) * CFrame.Angles(-(p.HeadDown or 0), 0, 0)
@@ -150,7 +154,7 @@ end
 
 -- The named poses both clients use. t = os.clock(), seed staggers a flock.
 function PigeonModel.folded(): any
-	return { Sweep = 1.45, Raise = -0.15, Twist = 1.3 }
+	return { Folded = true }
 end
 
 function PigeonModel.flapping(t: number, seed: number?): any
