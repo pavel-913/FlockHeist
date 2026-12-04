@@ -8,10 +8,10 @@
 --   Choices   the selected species (Species attribute; placeholders, no abilities) and collar (Collar attribute,
 --             a Color3 or nil for the nest colour; BirdClient draws it) apply at the same moment.
 --   Quests    Config.Quests, counted here (addQuest), paid in Feathers at the goal, reset each UTC day.
---   Menu      InMenu and Ready player attributes. The menu opens after the results (Continue, or by itself after
---             ResultsSeconds) and for a returning player who joins in the intermission; never in a first-ever
---             match. A bird in the menu has no character. At match start Ready birds spawn; the rest stay in the
---             menu and spawn when they press Play (no catch-up Crumbs: they were here at the start).
+--   Menu      InMenu and Ready player attributes. The menu opens for every player who joins (mid-match too: Play
+--             spawns them into the running match) and after the results (Continue, or by itself after
+--             ResultsSeconds). A bird in the menu has no character. At match start Ready birds spawn; the rest stay in
+--             the menu and spawn when they press Play (no catch-up Crumbs: they were here at the start).
 --   Remotes   Menu (client -> server: action, id), Progress (server -> client: the saved progress to draw).
 --
 -- The saved table is DataService's (DataService.data); everything here writes into it, so it is saved.
@@ -106,10 +106,10 @@ local function setMenu(player: Player, open: boolean)
 	end
 end
 
--- Opens the menu for a bird that may have it now: not during a match, never before its first match has ended.
-local function openMenu(player: Player)
+-- Opens the menu for a bird that may have it now: on joining, always; otherwise only between matches.
+local function openMenu(player: Player, joining: boolean?)
 	local data = DataService.data(player)
-	if data and data.GuideDone and not MatchService.isRunning() and not player:GetAttribute("InMenu") then
+	if data and (joining or not MatchService.isRunning()) and not player:GetAttribute("InMenu") then
 		setMenu(player, true)
 		push(player, data)
 	end
@@ -197,7 +197,7 @@ function ProgressService.onLoaded(player: Player)
 	data.Level = Config.levelFor(data.XP) -- profiles from before levels, or a retuned LevelXp table
 	apply(player, data, MatchService.isRunning())
 	push(player, data)
-	openMenu(player) -- a returning player joining in the intermission
+	openMenu(player, true) -- every player joins into the menu
 end
 
 -- Match start, for each player. Returns true if the bird spawns now; false if it stays in the menu (not Ready).

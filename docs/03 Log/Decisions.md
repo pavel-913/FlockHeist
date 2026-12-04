@@ -7,6 +7,12 @@ updated: 2026-12-04
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-04: Every player joins into the menu
+
+**Decision:** Joining the game opens the between-matches menu for everyone, new players included, even while a match runs. PLAY ("The match is on") spawns the bird into the running match; in the break, Ready works as before. The guide waits until the new player's bird is in a match.
+**Why:** Pavel wants the menu to be the front door: join, look at your bird and progress, then choose to play.
+**Trade-off:** One more tap before playing, which may cost some first-time players who would have been dropped straight into the action. Catch-up Crumbs are still paid at join, so a late joiner who sits in the menu gets them at that moment's median, not when they press Play. Until the save loads, the bird may appear in the park for a moment before the menu removes it.
+
 ## 2026-12-04: Pizza slices fall from hits; rarity outlines are budgeted per client
 
 **Decision:** Any hit on a pizza carrier (human swat, peck, crash, hawk) knocks off 1 to 2 slices, even when Grip keeps the pizza; a sharp turn above 70% of cruise speed has a small chance per second. The old tilt limit is gone. Each client shows the rarity outline on only the 20 nearest Golden or Rainbow items within 150 studs; Shiny never gets one.

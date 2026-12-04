@@ -2,8 +2,7 @@
 -- MenuClient (match experiment): the between-matches menu. ProgressService is the server side and checks
 -- every action.
 --
---   Shows     while the server's InMenu player attribute is set (after the results; never in a first-ever
---             match). The HUD and the touch controls hide meanwhile; the bird has no character, so the menu
+--   Shows     while the server's InMenu player attribute is set (on joining the game, and after the results). The HUD and the touch controls hide meanwhile; the bird has no character, so the menu
 --             puts a pigeon of your own on a perch in the park and points the camera at it.
 --   Hub       the first screen, UI Kit v1 (UIStyle.Kit, UIStyle.Lobby): logo, profile, Shop/Bird/Skills,
 --             Records/Invite, daily quests, the match panel and PLAY (Ready, Ready and waiting, Play).

@@ -140,7 +140,7 @@ local function hint(number: number): boolean
 end
 
 RunService.RenderStepped:Connect(function()
-	local active = player:GetAttribute("Guide") == true and sharedFolder:GetAttribute("MatchState") == "Running" and not finished
+	local active = player:GetAttribute("Guide") == true and sharedFolder:GetAttribute("MatchState") == "Running" and not finished and not player:GetAttribute("InMenu") -- not over the menu
 	if not active then
 		show(nil, nil)
 		ring(nil)
