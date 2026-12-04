@@ -33,7 +33,7 @@ Claude Code can't read this project. Save a copy in the vault (`docs/01 Design/`
 | Shop v2 mockup: scrolling page, nine sections | Done |
 | New art pieces generated in ForgeGUI | Done: 38 pieces (section 8) |
 | New pieces published to Roblox | Done on 4 December 2026: 38 pieces, IDs in section 8 |
-| Screens built in Roblox | Steps 1 to 4 done: navigation, shared header, Back (`glyph_back`); Quests; Bird select; Skills. Step 5 not started |
+| Screens built in Roblox | All five steps done: navigation, shared header, Back (`glyph_back`); Quests; Bird select; Skills; Shop (Featured, Birds and Collars sections; Skins, Squawks and Server hidden until they have items) |
 | Next-match reminder on these screens (section 3) | Built in step 1: chip in the header and "The match is on" toast |
 | Weekly quests in the game | Built behind `Config.WeeklyQuests.Enabled`, off. Placeholder quests and numbers (section 7) |
 | The features behind most shop sections | Not built (section 5) |

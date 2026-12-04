@@ -12,9 +12,9 @@
 --             to the hub. They never open while a match runs (their hub buttons dim); if the match starts while one
 --             is open, a "The match is on" toast takes the player back. Bird, Quests and Skills have their own layouts
 --             (UI Kit v1 - Menu Screens): Bird select (species cards, the real bird unblurred, a detail panel with
---             collars and UNLOCK / SELECT), navy Daily and (Config.WeeklyQuests on) Weekly quest panels, and the
---             skill tree (a row of nodes per branch, a detail panel with LEARN and Reset). Shop and Records still
---             draw their old lists on the cream panel.
+--             collars and UNLOCK / SELECT), navy Daily and (Config.WeeklyQuests on) Weekly quest panels, the
+--             skill tree (a row of nodes per branch, a detail panel with LEARN and Reset), and the Shop (jump tabs,
+--             one scrolling page of Config.Shop sections). Records still draws its old list on the cream panel.
 --   Data      the Progress remote sends the saved progress; every press goes out on the Menu remote and the
 --             answer comes back as a new Progress. Lists and numbers: Config.Progress, Skills, Species,
 --             Cosmetics, Quests, Shop.
@@ -24,6 +24,7 @@ local Players = game:GetService("Players")
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local SocialService = game:GetService("SocialService")
 local Workspace = game:GetService("Workspace")
 
@@ -107,6 +108,8 @@ contentEdge.Parent = content
 local state = nil -- the last Progress from the server
 local tab: string? = nil -- the open screen, nil on the hub
 local viewed: string? = nil -- Bird select: the species in the panel; nil: the selected one (openTab resets it)
+local shopY = 0 -- the Shop page's scroll, kept through a redraw; openTab starts it at the top (Featured)
+local shopTab: string? = nil -- the Shop's highlighted section Id
 local contentWidth = 0 -- set by render()
 
 local function commas(n: number): string
@@ -174,23 +177,6 @@ local function bar(parent: Instance, fraction: number, size: UDim2, position: UD
 	end
 end
 
--- A lipped button that can be pressed (onPress) or lies flat and grey (no onPress).
-local function button(props, onPress: (() -> ())?)
-	props.LayoutOrder = nextOrder()
-	local item = UIStyle.button(props)
-	item.SubLabel.TextScaled = true -- one line, however long the effect text is
-	item.SubLabel.Size -= UDim2.fromOffset(8, 0) -- keep it off the right border
-	local cap = Instance.new("UITextSizeConstraint")
-	cap.MaxTextSize = T.Body
-	cap.Parent = item.SubLabel
-	if onPress then
-		item.Button.Activated:Connect(onPress)
-	else
-		item:setLipped(false)
-	end
-	return item
-end
-
 local function owns(slot, item): boolean
 	return item.Price == 0 or table.find(slot.Owned, item.Id) ~= nil
 end
@@ -212,39 +198,7 @@ local function renderRecords()
 	UIStyle.label({ Text = string.format("Matches %d     Wins %d     Best score %s", records.Matches, records.Wins, commas(records.BestScore)), TextSize = T.Body, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0), Parent = row(32, true) })
 end
 
-local function shopSection(title: string, list, slot, buyAction: string)
-	header(title)
-	for _, item in list do
-		if item.Price > 0 then
-			local box = row(48, true)
-			UIStyle.label({ Text = item.Name, TextSize = T.Label, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(0.6, -8, 1, 0), Position = UDim2.fromOffset(8, 0), Parent = box })
-			local props = { Name = "Buy", TextSize = T.Body, Size = UDim2.fromOffset(170, 40), Position = UDim2.new(1, -4, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Parent = box }
-			if owns(slot, item) then
-				props.Color, props.Text = "Green", "Owned"
-				button(props)
-			elseif state.Feathers >= item.Price then
-				props.Color, props.Text = "Yellow", string.format("Buy: %d Feathers", item.Price)
-				button(props, function()
-					send(buyAction, item.Id)
-				end)
-			else
-				props.Color, props.Text = "Grey", string.format("%d Feathers", item.Price)
-				button(props)
-			end
-		end
-	end
-end
-
-local function renderShop()
-	UIStyle.label({ Text = string.format("%s Feathers", commas(state.Feathers)), TextSize = T.Label, XAlign = Enum.TextXAlignment.Right, Parent = row(24) })
-	shopSection("Species", Config.Species, state.Species, "BuySpecies")
-	shopSection("Collars", Config.Cosmetics, state.Cosmetics, "BuyCosmetic")
-	header("Robux")
-	local box = row(48, true)
-	button({ Name = "Robux", Color = "Grey", Text = Config.Shop.RobuxPlaceholder, TextSize = T.Body, Size = UDim2.fromOffset(170, 40), Position = UDim2.new(1, -4, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Parent = box })
-end
-
-local RENDER = { Records = renderRecords, Shop = renderShop } -- Quests, Bird and Skills: below, with their own layouts
+local RENDER = { Records = renderRecords } -- Quests, Bird, Skills and Shop: below, with their own layouts
 
 -- The hub ----------------------------------------------------------------------
 -- Built once; refreshHub() fills it from the Progress and the match attributes.
@@ -265,6 +219,7 @@ local function openTab(name: string?)
 	end
 	tab = name
 	viewed = nil
+	shopY, shopTab = 0, nil
 	toast.Visible = false
 	content.CanvasPosition = Vector2.zero
 	render()
@@ -914,7 +869,213 @@ local function renderSkills()
 	end
 end
 RENDER.Skills = renderSkills
-local OWN_SCREENS = { Quests = questScreen, Bird = birdScreen, Skills = skillScreen } -- screens with their own layout, in place of the cream panel
+
+-- Shop (Menu Screens section 5): jump tabs down the left, one scrolling page of sections from Config.Shop on the right.
+-- A tab tap scrolls to its section; scrolling by hand moves the highlight. Feather items send BuySpecies or
+-- BuyCosmetic; Robux items stay disabled until their products exist. Rebuilt by render(), keeping the scroll.
+local SH = S.Shop
+local shopScreen = box(sheet, "ShopScreen", UDim2.new(1, 0, 1, -S.ContentTop), UDim2.fromOffset(0, S.ContentTop))
+shopScreen.Interactable = true -- the tabs and price buttons take presses
+local fairness = fitted(UIStyle.kitText({ Name = "Fairness", Text = SH.Fairness, TextSize = K.Text.Small, Color = KC.Secondary, XAlign = LEFT, Wrapped = true, Parent = sheet })) -- placed by arrange()
+fairness.Visible = false
+
+-- What each Config list sells through: the progress slot that owns it, the buy action, the word for the one in use.
+local SHOP_KINDS = {
+	Species = { List = Config.Species, Slot = "Species", Buy = "BuySpecies", Using = "Selected" },
+	Cosmetics = { List = Config.Cosmetics, Slot = "Cosmetics", Buy = "BuyCosmetic", Using = "Equipped" },
+}
+
+-- A section's items: { Kind, Item }, Kind nil for a Robux item.
+local function shopEntries(section)
+	local list = {}
+	if section.From then
+		for _, item in SHOP_KINDS[section.From].List do
+			table.insert(list, { Kind = section.From, Item = item })
+		end
+	end
+	for _, entry in section.Items or {} do
+		if type(entry) == "table" then
+			table.insert(list, { Item = entry })
+			continue
+		end
+		local kind, id = string.match(entry, "^(%w+)%.(%w+)$")
+		local item = SHOP_KINDS[kind] and find(SHOP_KINDS[kind].List, id)
+		if item then
+			table.insert(list, { Kind = kind, Item = item })
+		else
+			warn("[FlockHeist] Config.Shop: no item " .. tostring(entry))
+		end
+	end
+	return list
+end
+
+local function shopCard(page: Instance, entry, x: number, y: number, width: number)
+	local item, kind = entry.Item, SHOP_KINDS[entry.Kind]
+	local card = UIStyle.slice({ Name = item.Id, Piece = "Panel", SliceScale = K.SliceScale.Panel, Size = UDim2.fromOffset(width, SH.CardSize.Y), Position = UDim2.fromOffset(x, y), Parent = page })
+	local image = if entry.Kind == "Species" then K.Images[item.Portrait or "Bird"] elseif entry.Kind == "Cosmetics" then K.Images.Collar else K.Images[item.Icon]
+	local art = UIStyle.icon({ Image = image, Size = UDim2.fromOffset(SH.Art, SH.Art), Position = UDim2.new(0.5, 0, 0, SH.CardPad), AnchorPoint = Vector2.new(0.5, 0), Parent = card })
+	if entry.Kind == "Cosmetics" then
+		art.ImageColor3 = item.Color or Config.Bird.Colors.Neck -- the white collar, tinted
+	end
+	local inner = width - 2 * SH.CardPad
+	fitted(UIStyle.kitText({ Name = "Name", Text = item.Name, TextSize = K.Text.Panel, Size = UDim2.fromOffset(inner, 18), Position = UDim2.fromOffset(SH.CardPad, SH.CardPad + SH.Art + 2), Parent = card }))
+	local priceY = SH.CardSize.Y - SH.CardPad - SH.PriceHeight
+
+	if kind and owns(state[kind.Slot], item) then
+		local line = box(card, "Owned", UDim2.fromOffset(inner, SH.PriceHeight), UDim2.fromOffset(SH.CardPad, priceY))
+		local list = Instance.new("UIListLayout")
+		list.FillDirection = Enum.FillDirection.Horizontal
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		list.VerticalAlignment = Enum.VerticalAlignment.Center
+		list.Padding = UDim.new(0, 4)
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Parent = line
+		UIStyle.icon({ Image = K.Images.BadgeOwned, Size = UDim2.fromOffset(SH.OwnedIcon, SH.OwnedIcon), LayoutOrder = 1, Parent = line })
+		local word = UIStyle.kitText({ Name = "Label", Text = if state[kind.Slot].Selected == item.Id then kind.Using else "Owned", TextSize = K.Text.Panel, Color = C.Green, Size = UDim2.fromOffset(0, 18), LayoutOrder = 2, Parent = line })
+		word.AutomaticSize = Enum.AutomaticSize.X
+		return
+	end
+	local afford = kind ~= nil and state.Feathers >= item.Price
+	local price = UIStyle.slice({ Name = "Price", Piece = if afford then "Yellow" else "Navy", Button = afford, SliceScale = K.SliceScale.Small, Size = UDim2.fromOffset(inner, SH.PriceHeight), Position = UDim2.fromOffset(SH.CardPad, priceY), Parent = card })
+	local line = box(price, "Line", UDim2.fromScale(1, 1), UDim2.fromOffset(0, -L.LipShift / 2))
+	if kind then
+		priceRow(line, item.Price, SH.PriceIcon, K.Text.Panel, false, afford).HorizontalAlignment = Enum.HorizontalAlignment.Center
+	else
+		UIStyle.kitText({ Name = "Price", Text = SH.Robux .. " " .. commas(item.Robux), TextSize = K.Text.Panel, Parent = line })
+	end
+	if afford then
+		price.Activated:Connect(function()
+			send(kind.Buy, item.Id)
+		end)
+	else
+		dimmer(price).Visible = true -- not enough Feathers, or a Robux item with no product yet
+	end
+end
+
+-- Icon, title and a thin line to the right edge.
+local function sectionHeader(page: Instance, section, y: number, width: number)
+	local line = box(page, section.Id, UDim2.fromOffset(width, SH.HeaderHeight), UDim2.fromOffset(0, y))
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.VerticalAlignment = Enum.VerticalAlignment.Center
+	list.Padding = UDim.new(0, 8)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = line
+	UIStyle.icon({ Image = K.Images[section.Icon], Size = UDim2.fromOffset(SH.HeaderIcon, SH.HeaderIcon), LayoutOrder = 1, Parent = line })
+	local heading = UIStyle.kitText({ Name = "Title", Text = section.Title, TextSize = K.Text.Button, Size = UDim2.fromOffset(0, 22), LayoutOrder = 2, Parent = line })
+	heading.AutomaticSize = Enum.AutomaticSize.X
+	local rule = box(line, "Line", UDim2.fromOffset(0, 1), UDim2.new())
+	rule.BackgroundColor3 = KC.Outline
+	rule.BackgroundTransparency = SH.LineTransparency
+	rule.BorderSizePixel = 0
+	rule.LayoutOrder = 3
+	local flex = Instance.new("UIFlexItem")
+	flex.FlexMode = Enum.UIFlexMode.Fill
+	flex.Parent = rule
+end
+
+local function renderShop()
+	for _, child in shopScreen:GetChildren() do
+		child:Destroy()
+	end
+	local view = gui.AbsoluteSize / uiScale.Scale
+	local height = view.Y - S.ContentTop - L.Margin
+	local sections, entries = {}, {}
+	for _, section in Config.Shop.Sections do
+		local list = shopEntries(section)
+		if #list > 0 then -- an empty section is hidden, and so is its tab
+			table.insert(sections, section)
+			entries[section] = list
+		end
+	end
+
+	local pageX = L.Margin + SH.TabSize.X + SH.PageGap
+	local page = Instance.new("ScrollingFrame")
+	page.Name = "Page"
+	page.BackgroundTransparency = 1
+	page.BorderSizePixel = 0
+	page.Size = UDim2.fromOffset(view.X - pageX - L.Margin, height)
+	page.Position = UDim2.fromOffset(pageX, 0)
+	page.ScrollingDirection = Enum.ScrollingDirection.Y
+	page.ScrollBarThickness = SH.ScrollBar
+	page.ScrollBarImageColor3 = KC.Outline
+	page.Parent = shopScreen
+	local width = view.X - pageX - L.Margin - SH.ScrollBar - SH.CardGap
+	local columns = math.max(1, math.floor((width + SH.CardGap) / (SH.CardSize.X + SH.CardGap)))
+	local cardWidth = math.floor((width - (columns - 1) * SH.CardGap) / columns)
+	local tops = {}
+	local y = 0
+	for _, section in sections do
+		tops[section] = y
+		sectionHeader(page, section, y, width)
+		y += SH.HeaderHeight + SH.HeaderGap
+		for index, entry in entries[section] do
+			local column, line = (index - 1) % columns, (index - 1) // columns
+			shopCard(page, entry, column * (cardWidth + SH.CardGap), y + line * (SH.CardSize.Y + SH.CardGap), cardWidth)
+		end
+		y += math.ceil(#entries[section] / columns) * (SH.CardSize.Y + SH.CardGap) - SH.CardGap + SH.SectionGap
+	end
+	local canvas = math.max(0, y - SH.SectionGap)
+	page.CanvasSize = UDim2.fromOffset(0, canvas)
+	local bottom = math.max(0, canvas - height) -- the furthest the page scrolls
+
+	-- The highlighted tab: the section at the top of the view, or the last one once the page cannot scroll further.
+	local function sectionAt(scroll: number)
+		if bottom > 0 and scroll >= bottom - 1 then
+			return sections[#sections]
+		end
+		local found = sections[1]
+		for _, section in sections do
+			if tops[section] <= scroll + SH.HeaderHeight then
+				found = section
+			end
+		end
+		return found
+	end
+	local column = box(shopScreen, "Tabs", UDim2.fromOffset(SH.TabSize.X, height), UDim2.fromOffset(L.Margin, 0))
+	column.Interactable = true
+	local tweening = false
+	local drawTabs
+	local function jump(section)
+		shopTab = section.Id
+		drawTabs()
+		tweening = true
+		local tween = TweenService:Create(page, TweenInfo.new(SH.ScrollSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CanvasPosition = Vector2.new(0, math.min(tops[section], bottom)) })
+		tween.Completed:Connect(function()
+			tweening = false
+		end)
+		tween:Play()
+	end
+	function drawTabs()
+		column:ClearAllChildren()
+		for index, section in sections do
+			local on = section.Id == shopTab
+			local item = UIStyle.slice({ Name = section.Id, Piece = if on then "Yellow" else "Navy", Button = true, SliceScale = K.SliceScale.Small, Size = UDim2.fromOffset(SH.TabSize.X, SH.TabSize.Y), Position = UDim2.fromOffset(0, (index - 1) * (SH.TabSize.Y + SH.TabGap)), Parent = column })
+			UIStyle.icon({ Image = K.Images[section.Icon], Size = UDim2.fromOffset(SH.TabIcon, SH.TabIcon), Position = UDim2.new(0, 8, 0.5, -L.LipShift / 2), AnchorPoint = Vector2.new(0, 0.5), Parent = item })
+			local left = 8 + SH.TabIcon + 6
+			fitted(UIStyle.kitText({ Name = "Label", Text = section.Tab or section.Id, TextSize = K.Text.Small, Dark = on, XAlign = LEFT, Size = UDim2.new(1, -left - 6, 1, -L.LipShift), Position = UDim2.fromOffset(left, 0), Parent = item }))
+			item.Activated:Connect(function()
+				jump(section)
+			end)
+		end
+	end
+
+	page.CanvasPosition = Vector2.new(0, math.min(shopY, bottom)) -- a purchase redraws the page where it was
+	if not (shopTab and find(sections, shopTab)) then -- opening, or the highlighted section is gone
+		shopTab = sectionAt(page.CanvasPosition.Y).Id
+	end
+	drawTabs()
+	page:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+		shopY = page.CanvasPosition.Y
+		local here = sectionAt(shopY)
+		if not tweening and here.Id ~= shopTab then -- by hand
+			shopTab = here.Id
+			drawTabs()
+		end
+	end)
+end
+RENDER.Shop = renderShop
+local OWN_SCREENS = { Quests = questScreen, Bird = birdScreen, Skills = skillScreen, Shop = shopScreen } -- screens with their own layout, in place of the cream panel
 
 UIStyle.icon({ Name = "Logo", Image = K.Images.Logo, Size = UDim2.fromOffset(math.round(L.LogoHeight * K.LogoAspect), L.LogoHeight), Position = UDim2.fromScale(0.5, 0), AnchorPoint = Vector2.new(0.5, 0), Parent = hub })
 
@@ -1037,6 +1198,9 @@ local function arrange()
 	local titleX = backX + S.BackSize.X + S.TitleGap
 	title.Position = UDim2.fromOffset(titleX, S.HeaderTop)
 	title.Size = UDim2.fromOffset(math.max(0, view.X - L.Margin - S.FeathersSize.X - S.ChipGap - S.ChipSize.X - S.ChipGap - titleX), S.BackSize.Y - 2 * L.LipShift)
+	local fairnessX = titleX + S.Shop.FairnessLeft
+	fairness.Position = UDim2.fromOffset(fairnessX, S.HeaderTop)
+	fairness.Size = UDim2.fromOffset(math.max(0, titleX + title.Size.X.Offset - fairnessX), S.BackSize.Y - 2 * L.LipShift)
 
 	local top = math.max(L.ProfileTop, GuiService.TopbarInset.Max.Y / uiScale.Scale + L.Gap)
 	profile.Position = UDim2.fromOffset(L.Margin, top)
@@ -1219,6 +1383,7 @@ function render()
 		return
 	end
 	title.Text = S.Titles[tab]
+	fairness.Visible = tab == "Shop"
 	panel.Visible = OWN_SCREENS[tab] == nil
 	for name, screen in OWN_SCREENS do
 		screen.Visible = tab == name

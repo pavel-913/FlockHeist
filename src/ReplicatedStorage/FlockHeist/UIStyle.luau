@@ -1123,6 +1123,7 @@ UIStyle.Kit = {
 		BranchGuardian = asset(96754223745250),
 		BranchHauler = asset(100141737661107),
 		BranchExplorer = asset(93566835246458),
+		BadgeOwned = asset(118128842865435), -- green tick beside "Owned" in the Shop (section 8)
 		GlyphLock = asset(80646373082736), -- not in Config.Icons: its Lock is the coloured padlock on world tags
 		GlyphGrab = ConfigIcons.Grab,
 		Ribbon = asset(106480247321420), -- 773 x 227
@@ -1145,6 +1146,7 @@ UIStyle.Kit = {
 	SliceScale = {
 		Button = 0.2, -- btn_navy at 48 high: border 12 top, 13 sides, 15 bottom
 		Big = 0.36, -- PLAY and CONTINUE (about 80 high): 20, 22, 26
+		Small = 0.13, -- Shop tabs and price buttons (30 to 32 high)
 		Plate = 0.2, -- name plates (42 high)
 		Panel = 0.2, -- panel_navy: 12 all round
 	},
@@ -1346,6 +1348,30 @@ UIStyle.Screens = {
 		NoPointText = "No points: level up for one",
 		LearnedText = "LEARNED",
 		ResetText = "Reset all skills (free)",
+	},
+	-- Shop (section 5): jump tabs down the left, one scrolling page of sections (Config.Shop) on the right.
+	Shop = {
+		Fairness = "Cosmetics only. Nothing here makes you stronger.", -- in the header, after the title
+		FairnessLeft = 78, -- from the title's left edge: clear of "SHOP"
+		TabSize = Vector2.new(120, 32),
+		TabGap = 4,
+		TabIcon = 18,
+		PageGap = 10, -- tabs to the page
+		ScrollBar = 5,
+		HeaderHeight = 30, -- a section's icon 22, title 18 and line
+		HeaderIcon = 22,
+		HeaderGap = 6, -- header to its cards
+		SectionGap = 14, -- the last cards to the next header
+		CardSize = Vector2.new(152, 126), -- the narrowest; cards widen to fill the row
+		CardGap = 8,
+		Art = 58,
+		CardPad = 10,
+		PriceHeight = 30,
+		PriceIcon = 16,
+		OwnedIcon = 17,
+		LineTransparency = 0.6, -- the thin line after a section title
+		ScrollSeconds = 0.3, -- a tab tap scrolls to its section
+		Robux = utf8.char(0xE002), -- Roblox's own Robux symbol in its fonts
 	},
 }
 

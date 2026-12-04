@@ -924,8 +924,20 @@ if Config.weekStarts(1) ~= 4 * 86400 or Config.weekOf(4 * 86400) ~= 1 or Config.
 	warn("Config.weekOf self-check failed")
 end
 
+-- The Shop screen (UI Kit v1 - Menu Screens section 5): one scrolling page, a section per entry in tab order, with a
+-- jump tab each. A section lists all of Config[From] (Species or Cosmetics), and/or Items: "Species.Crow" or
+-- "Cosmetics.Gold" for an item sold elsewhere in Config, or a Robux item { Id, Name, Robux, Icon }. A section with no
+-- items is hidden with its tab, so only list what the game can show. Robux buttons stay disabled until a developer
+-- product exists for them. Never sells Feathers or anything that changes a match. Icon: a UIStyle.Kit.Images name.
 Config.Shop = {
-	RobuxPlaceholder = "Coming soon", -- the one disabled button in the Robux section. Never sells a gameplay stat
+	Sections = {
+		{ Id = "Featured", Title = "FEATURED", Icon = "Star", Items = { "Cosmetics.Gold", "Species.Parrot" } }, -- placeholders
+		{ Id = "Birds", Title = "BIRDS", Icon = "Bird", From = "Species" },
+		{ Id = "Collars", Title = "COLLARS", Icon = "Collar", From = "Cosmetics" },
+		{ Id = "Skins", Title = "BIRD SKINS", Icon = "Bird", Items = {} }, -- needs a skin slot on the bird
+		{ Id = "Squawks", Title = "SQUAWKS", Icon = "GlyphSquawk", Items = {} }, -- needs custom squawk sounds
+		{ Id = "Server", Title = "FOR THE WHOLE SERVER", Icon = "Crown", Items = {} }, -- needs Feast for All
+	},
 }
 
 -- Grab hold time for a prompt: trophies have a fixed hold, food's grows with Weight. The server sets it on
