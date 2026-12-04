@@ -1,8 +1,8 @@
 # Whole watermelon with one lengthwise wedge cut out. Rebuilds the whole model from an empty scene.
 # Run: blender.exe -b --factory-startup --python build_watermelon.py
 # 1 Blender unit = 1 stud. Blender Z up; FBX export converts to Roblox Y up.
-# Two objects: Melon (melon with a 90 deg gap on top, leaning to the back, +Y) and Wedge (the cut-out
-# wedge, swung up 60 deg like a lid on the gap's back rind edge, red face turned to the front camera).
+# Two objects: Melon (melon with a 90 deg gap centred straight up) and Wedge (the cut-out
+# wedge, seated in its own gap and raised LIFT straight up so the red cut faces show).
 # Both have their origin at the melon's base centre on the ground.
 # Helpers srgb/make_obj copied from ../pizza (not imported, so that folder stays untouched).
 import bpy, bmesh, os, math
@@ -20,13 +20,13 @@ LENGTH = 3.8                      # long axis, Blender X (Roblox X)
 DIAM = 3.0                        # the two short axes
 SEGS = 16                         # rind+stripe pairs round the long axis
 RIND_DEG, STRIPE_DEG = 14.5, 8.0  # uneven meridians: thin dark stripe on a wider rind band
-OFFSET_DEG = 11.25                # first pair starts here (phi=0 is +Y, 90 is up)
+OFFSET_DEG = 45.0                 # first pair starts here (phi=0 is +Y, 90 is up): the gap is centred straight up
 RING_T = [30, 60, 90, 120, 150]   # ellipse profile angles of the rings along the long axis
 CAP_R = 0.4                       # flat end caps instead of pointed poles
-WEDGE_PAIRS = range(0, 4)         # 4 pairs = 90 deg gap: 11.25..101.25, both melon cut faces look up
+WEDGE_PAIRS = range(0, 4)         # 4 pairs = 90 deg gap: 45..135, centred on straight up
 HINGE_EDGE = "back"               # lid swings open on this rind edge of the gap
-HINGE_DEG = -60                   # swing about +X (negative opens a back-hinged lid)
-LIFT = 0.0                        # no lift: 0.1 more would break the 4-stud height
+HINGE_DEG = 0                     # no swing: the wedge sits in its own gap
+LIFT = 0.6                        # raised straight up out of the cut so both red cut faces show
 RIND_IN = 0.88                    # flesh = cut face scaled to 88 %, the outer 12 % is a green rind band
 SEED_POS = [(-1.1, 0.5), (-0.35, 0.66), (0.4, 0.45), (1.1, 0.58)]  # (x, fraction of radius) on each cut face
 SEED_LEN, SEED_W, SEED_H = 0.32, 0.18, 0.06

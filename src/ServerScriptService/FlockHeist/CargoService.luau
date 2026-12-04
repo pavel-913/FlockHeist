@@ -136,7 +136,23 @@ local function setRoll(cargo, roll: string?)
 end
 
 -- A guarded post's stock for this spawn: its usual item, or Config.Spawns.PostStock's at AltChance.
+-- A snacker's snack: drawn from Config.Snacker.Snacks by its usual snack.
 local function stockFor(entry): string
+	local weights = entry.Holder and Config.Snacker.Snacks[entry.Id]
+	if weights then
+		local total = 0
+		for _, weight in weights do
+			total += weight
+		end
+		local draw = math.random() * total
+		for id, weight in weights do
+			draw -= weight
+			if draw < 0 then
+				return id
+			end
+		end
+		return entry.Id
+	end
 	local alt = entry.Guard and Config.Spawns.PostStock[entry.Guard]
 	return if alt and math.random() < Config.Spawns.AltChance then alt else entry.Id
 end
@@ -303,6 +319,8 @@ local function removeCargo(cargo)
 	cargo.Part:Destroy()
 end
 
+local spawnAt -- defined below; a food spot's respawn, and a snacker's new snack
+
 local function resetHome(cargo)
 	local trophy = cargo.Trophy
 	if trophy and trophy.Nest.Owner ~= trophy.Owner then
@@ -311,6 +329,12 @@ local function resetHome(cargo)
 	end
 	if cargo.Loose and cargo.Taken then
 		removeCargo(cargo) -- abandoned loose loot is gone: LootSpawner already replaced it
+		return
+	end
+	if cargo.Holder and not cargo.InHand then
+		-- The snacker gets a new snack, rolled again (Config.Snacker.Snacks), with a fresh rarity roll.
+		removeCargo(cargo)
+		spawnAt(cargo.Source)
 		return
 	end
 	for _, player in table.clone(cargo.Carriers) do
@@ -326,11 +350,6 @@ local function resetHome(cargo)
 	part.AssemblyLinearVelocity = Vector3.zero
 	part.AssemblyAngularVelocity = Vector3.zero
 	if cargo.Holder then
-		-- Held loot goes back into the holder's hand: a fresh snack, with a fresh roll.
-		if not cargo.InHand then
-			setRoll(cargo, rollRarity())
-		end
-		cargo.InHand = true
 		cargo.RegrowAt = nil
 		part.CanCollide = false
 		part.CFrame = cargo.Holder.CFrame * cargo.HoldOffset
@@ -348,7 +367,6 @@ local function resetHome(cargo)
 end
 
 local createCargo -- defined below; banking makes a trophy copy with it
-local spawnAt -- defined below; a food spot's respawn
 
 -- A trophy carried into a nest moves there. Into someone else's nest, that is a successful raid.
 local function moveTrophy(cargo, nest)
@@ -1106,7 +1124,7 @@ end
 
 -- Loot that a human carries around (a snacker's lunch). Called by HumanService.
 function CargoService.addHeldCargo(entry)
-	createCargo(entry, lootFolder)
+	spawnAt(entry)
 end
 
 function CargoService.init(options)
