@@ -632,6 +632,7 @@ end
 UIStyle.LineIcons = {
 	Up = { { "L", 0.5, 0.82, 0.5, 0.2 }, { "L", 0.24, 0.46, 0.5, 0.2, 0.76, 0.46 } },
 	Down = { { "L", 0.5, 0.18, 0.5, 0.8 }, { "L", 0.24, 0.54, 0.5, 0.8, 0.76, 0.54 } },
+	Back = { { "L", 0.8, 0.5, 0.22, 0.5 }, { "L", 0.48, 0.22, 0.2, 0.5, 0.48, 0.78 } }, -- stand-in for glyph_back until it is uploaded
 	Chevrons = { { "L", 0.22, 0.5, 0.5, 0.24, 0.78, 0.5 }, { "L", 0.22, 0.78, 0.5, 0.52, 0.78, 0.78 } },
 	Lock = {
 		rect(0.22, 0.46, 0.78, 0.84),
@@ -667,7 +668,7 @@ end
 function UIStyle.lineIcon(name: string, props)
 	local shapes = UIStyle.LineIcons[name]
 	assert(shapes, "UIStyle.lineIcon: no line icon " .. tostring(name))
-	local w = Hud.IconStroke
+	local w = props.Stroke or Hud.IconStroke
 	local holder = Instance.new("Frame")
 	holder.BackgroundTransparency = 1
 	holder.Interactable = false
@@ -1231,6 +1232,32 @@ UIStyle.Lobby = {
 	-- At the normal field of view: FlightClient eases the FOV back to its own every frame, so the menu leaves it.
 	CameraAt = Vector3.new(8, 7.6, -39.8),
 	CameraLookAt = Vector3.new(6, 7.1, -32), -- the head stays under the logo, the perch bar above the bottom panels
+}
+
+-- The menu's own screens (UI Kit v1 - Menu Screens, section 3): Bird, Shop, Skills, Quests, each full screen
+-- under one shared header. Points at 844 x 390 inside the device safe area, like the Lobby.
+UIStyle.Screens = {
+	Titles = { Bird = "CHOOSE YOUR BIRD", Shop = "SHOP", Skills = "SKILLS", Quests = "QUESTS" },
+	HeaderTop = 4,
+	BackSize = Vector2.new(50, 46), -- right of Roblox's buttons
+	BackGlyph = 24,
+	BackStroke = 4, -- the drawn arrow's line weight
+	TitleGap = 10, -- Back to the title
+	FeathersSize = Vector2.new(104, 46), -- right 12; no "+"
+	FeathersIcon = 22,
+	ChipSize = Vector2.new(128, 34), -- "Next match 0:20", left of the Feathers
+	ChipGap = 8,
+	ContentTop = 60, -- content runs from here to the margin at the bottom
+	Shade = hex("222849"), -- navy over the blurred scene
+	ShadeTransparency = 0.5,
+	ShadeTransparencyBird = 0.7, -- lighter on Bird select, where the bird is the point
+	Blur = 14, -- BlurEffect size on the scene while a screen is open
+	ToastSize = Vector2.new(250, 56), -- "The match is on": bottom centre, tap to go back
+	ToastBottom = 12,
+	-- Hub buttons that open a screen dim while a match runs: a NavyLip shade inside the piece's border.
+	DimInset = Vector2.new(4, 6), -- total, across and down (the lip is at the bottom)
+	DimCorner = 10,
+	DimTransparency = 0.45,
 }
 
 -- The results screen (Kit guide section 7 "Results"), in points at 844 x 390 inside the device safe area.

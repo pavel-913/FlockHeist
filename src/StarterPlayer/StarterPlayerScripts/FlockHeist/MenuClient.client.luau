@@ -6,9 +6,11 @@
 --             puts a pigeon of your own on a perch in the park and points the camera at it.
 --   Hub       the first screen, UI Kit v1 (UIStyle.Kit, UIStyle.Lobby): logo, profile, Shop/Bird/Skills,
 --             Records/Invite, daily quests, the match panel and PLAY (Ready, Ready and waiting, Play).
---   Tabs      behind the hub buttons, still the plain cream panel: Bird (level, XP, Feathers, species, collar,
---             records), Skills (the tree, free points, Reset), Shop (species and collars for Feathers, and a
---             disabled Robux placeholder), Quests (the daily list). Back returns to the hub.
+--   Screens   Bird (also the profile and Records), Shop, Skills and Quests (the daily quests panel) each fill the
+--             screen under a shared header (UIStyle.Screens: Back, title, next-match chip, Feathers). Back returns
+--             to the hub. They never open while a match runs (their hub buttons dim); if the match starts while one
+--             is open, a "The match is on" toast takes the player back. Inside, each still draws its old list on
+--             the cream panel until its own layout is built (UI Kit v1 - Menu Screens).
 --   Data      the Progress remote sends the saved progress; every press goes out on the Menu remote and the
 --             answer comes back as a new Progress. Lists and numbers: Config.Progress, Skills, Species,
 --             Cosmetics, Quests, Shop.
@@ -36,9 +38,9 @@ local I = UIStyle.Icons
 local K = UIStyle.Kit
 local KC = K.Colors
 local L = UIStyle.Lobby
+local S = UIStyle.Screens
 local ROW_COLOR = Config.Menu.RowColor
 local GAP = UIStyle.Size.Gap
-local TABS = { "Bird", "Skills", "Shop", "Quests" }
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "FlockHeistLobby" -- "FlockHeistMenu" is HudClient's Upgrades panel
@@ -49,7 +51,8 @@ gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets -- full height (the logo s
 gui.Parent = player:WaitForChild("PlayerGui")
 local uiScale = UIStyle.attachScale(gui)
 
--- The tabs sit on their own layer over a shade; the hub hides while one is open.
+-- A screen (Bird, Shop, Skills, Quests) fills the screen over the blurred scene, under the shared header (built with
+-- the hub pieces below). The hub hides while one is open.
 local sheet = Instance.new("Frame")
 sheet.Name = "Sheet"
 sheet.BackgroundTransparency = 1
@@ -62,26 +65,26 @@ shade.Name = "Shade"
 shade.Size = UDim2.fromScale(3, 3) -- past every edge at any UIScale
 shade.Position = UDim2.fromScale(0.5, 0.5)
 shade.AnchorPoint = Vector2.new(0.5, 0.5)
-shade.BackgroundColor3 = C.Charcoal
-shade.BackgroundTransparency = 0.25
+shade.BackgroundColor3 = S.Shade
+shade.BorderSizePixel = 0
 shade.Active = true -- presses stop here
 shade.Parent = sheet
 
-local panel = UIStyle.panel({ Name = "Panel", Size = UDim2.fromOffset(P.MenuWidth, P.MenuHeight), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = sheet })
+local blur = Instance.new("BlurEffect")
+blur.Name = "FlockHeistMenuBlur"
+blur.Size = S.Blur
+blur.Enabled = false
 
-local tabBar = Instance.new("Frame")
-tabBar.Name = "Tabs"
-tabBar.BackgroundTransparency = 1
-tabBar.Position = UDim2.fromOffset(P.MenuMargin, P.MenuMargin)
-tabBar.Size = UDim2.new(1, -2 * P.MenuMargin, 0, P.TabHeight)
-tabBar.Parent = panel
+-- shortcut: each screen still draws its old list in the cream panel under the header; steps 2 to 5 of the Menu
+-- Screens build replace it screen by screen.
+local panel = UIStyle.panel({ Name = "Panel", Position = UDim2.fromOffset(L.Margin, S.ContentTop), Size = UDim2.new(1, -2 * L.Margin, 1, -S.ContentTop - L.Margin), Parent = sheet })
 
 local content = Instance.new("ScrollingFrame")
 content.Name = "Content"
 content.BackgroundTransparency = 1
 content.BorderSizePixel = 0
-content.Position = UDim2.fromOffset(P.MenuMargin, P.MenuMargin + P.TabHeight + GAP)
-content.Size = UDim2.new(1, -2 * P.MenuMargin, 1, -(2 * P.MenuMargin + P.TabHeight + GAP))
+content.Position = UDim2.fromOffset(P.MenuMargin, P.MenuMargin)
+content.Size = UDim2.new(1, -2 * P.MenuMargin, 1, -2 * P.MenuMargin)
 content.ScrollBarThickness = 4
 content.ScrollBarImageColor3 = C.Charcoal
 content.CanvasSize = UDim2.new()
@@ -98,8 +101,8 @@ contentEdge.PaddingBottom = UDim.new(0, P.MenuEdge)
 contentEdge.Parent = content
 
 local state = nil -- the last Progress from the server
-local tab: string? = nil -- the open tab, nil on the hub
-local contentWidth = P.MenuWidth - 2 * P.MenuMargin
+local tab: string? = nil -- the open screen, nil on the hub
+local contentWidth = 0 -- set by render()
 
 local function commas(n: number): string
 	local s = tostring(math.floor(n))
@@ -333,10 +336,16 @@ hub.BackgroundTransparency = 1
 hub.Size = UDim2.fromScale(1, 1)
 hub.Parent = gui
 
-local render: () -> () -- below; the hub buttons open tabs through it
+local render: () -> () -- below; the hub buttons open screens through it
+local toast: ImageButton -- "The match is on", built with the header below
 
-local function openTab(name: string)
+-- Opens a screen, or the hub (nil). The screens never open while a match runs.
+local function openTab(name: string?)
+	if name and running() then
+		return
+	end
 	tab = name
+	toast.Visible = false
 	content.CanvasPosition = Vector2.zero
 	render()
 end
@@ -404,6 +413,55 @@ local function menuButton(name: string, image: string, onPress: () -> ()): Image
 	item.Activated:Connect(onPress)
 	return item
 end
+
+-- A shade over a hub button that opens a screen: shown while a match runs, when the screens stay shut.
+local function dimmer(item: GuiObject): Frame
+	local frame = box(item, "Dim", UDim2.new(1, -S.DimInset.X, 1, -S.DimInset.Y), UDim2.fromOffset(S.DimInset.X / 2, S.DimInset.X / 2))
+	frame.BackgroundColor3 = KC.NavyLip
+	frame.BackgroundTransparency = S.DimTransparency
+	frame.BorderSizePixel = 0
+	frame.ZIndex = 5 -- over the button's icon and text
+	frame.Visible = false
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, S.DimCorner)
+	corner.Parent = frame
+	return frame
+end
+
+-- The screens' shared header: Back, title, next-match chip, Feathers. Placed by arrange().
+local back = UIStyle.slice({ Name = "Back", Piece = "Navy", Button = true, SliceScale = K.SliceScale.Button, Size = UDim2.fromOffset(S.BackSize.X, S.BackSize.Y), Parent = sheet })
+UIStyle.lineIcon("Back", { Stroke = S.BackStroke, Size = UDim2.fromOffset(S.BackGlyph, S.BackGlyph), Position = UDim2.new(0.5, 0, 0.5, -L.LipShift), AnchorPoint = Vector2.new(0.5, 0.5), Parent = back })
+back.Activated:Connect(function()
+	openTab(nil)
+end)
+local title = fitted(UIStyle.kitText({ Name = "Title", TextSize = K.Text.Title, XAlign = Enum.TextXAlignment.Left, Parent = sheet }))
+local purse = UIStyle.slice({ Name = "Feathers", Piece = "Navy", SliceScale = K.SliceScale.Button, Size = UDim2.fromOffset(S.FeathersSize.X, S.FeathersSize.Y), Position = UDim2.new(1, -L.Margin, 0, S.HeaderTop), AnchorPoint = Vector2.new(1, 0), Parent = sheet })
+local purseLine = box(purse, "Line", UDim2.fromScale(1, 1), UDim2.fromOffset(0, -L.LipShift))
+local purseList = Instance.new("UIListLayout")
+purseList.FillDirection = Enum.FillDirection.Horizontal
+purseList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+purseList.VerticalAlignment = Enum.VerticalAlignment.Center
+purseList.Padding = UDim.new(0, 6)
+purseList.SortOrder = Enum.SortOrder.LayoutOrder
+purseList.Parent = purseLine
+UIStyle.icon({ Image = K.Images.Feather, Size = UDim2.fromOffset(S.FeathersIcon, S.FeathersIcon), LayoutOrder = 1, Parent = purseLine })
+local purseText = UIStyle.kitText({ Name = "Count", TextSize = K.Text.Button, Size = UDim2.fromOffset(0, 22), LayoutOrder = 2, Parent = purseLine })
+purseText.AutomaticSize = Enum.AutomaticSize.X
+local chip = UIStyle.slice({ Name = "NextMatch", Piece = "Panel", SliceScale = K.SliceScale.Panel, Size = UDim2.fromOffset(S.ChipSize.X, S.ChipSize.Y), Position = UDim2.new(1, -(L.Margin + S.FeathersSize.X + S.ChipGap), 0, S.HeaderTop + (S.FeathersSize.Y - S.ChipSize.Y) / 2), AnchorPoint = Vector2.new(1, 0), Parent = sheet })
+local chipText = fitted(UIStyle.kitText({ Name = "Text", TextSize = K.Text.Panel, Size = UDim2.new(1, -2 * GAP, 1, 0), Position = UDim2.fromOffset(GAP, 0), Parent = chip }))
+
+-- "The match is on": shows once on an open screen when the match starts; a tap goes back to the hub (and PLAY).
+toast = UIStyle.slice({ Name = "MatchOn", Piece = "Navy", Button = true, SliceScale = K.SliceScale.Button, Size = UDim2.fromOffset(S.ToastSize.X, S.ToastSize.Y), Position = UDim2.new(0.5, 0, 1, -S.ToastBottom), AnchorPoint = Vector2.new(0.5, 1), Visible = false, Parent = sheet })
+toast.ZIndex = 10
+toast.Activated:Connect(function()
+	openTab(nil)
+end)
+local toastDot = circle(toast, "Live", L.Dot, KC.Live)
+toastDot.Position = UDim2.new(0, L.ButtonPad + 4, 0.5, -L.LipShift)
+toastDot.AnchorPoint = Vector2.new(0, 0.5)
+local toastLeft = L.ButtonPad + 4 + L.Dot + L.ButtonPad
+UIStyle.kitText({ Name = "Text", Text = "The match is on", TextSize = K.Text.Button, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -toastLeft, 0, 22), Position = UDim2.fromOffset(toastLeft, 6), Parent = toast })
+UIStyle.kitText({ Name = "Sub", Text = "Tap to go back and play", TextSize = K.Text.Small, Color = KC.Secondary, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -toastLeft, 0, 14), Position = UDim2.fromOffset(toastLeft, 28), Parent = toast })
 
 UIStyle.icon({ Name = "Logo", Image = K.Images.Logo, Size = UDim2.fromOffset(math.round(L.LogoHeight * K.LogoAspect), L.LogoHeight), Position = UDim2.fromScale(0.5, 0), AnchorPoint = Vector2.new(0.5, 0), Parent = hub })
 
@@ -512,9 +570,21 @@ playText.AutomaticSize = Enum.AutomaticSize.X
 local playCheck = UIStyle.icon({ Name = "Check", Image = I.Check, Size = UDim2.fromOffset(L.PlayCheck, L.PlayCheck), LayoutOrder = 2, Parent = playLine })
 local playSub = UIStyle.kitText({ Name = "Sub", TextSize = K.Text.Small, Dark = true, Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0.5, 0, 1, -24), AnchorPoint = Vector2.new(0.5, 1), Parent = play })
 
+local dims = {}
+for _, item in { shopButton, birdButton, skillsButton, recordsButton, quests } do
+	table.insert(dims, dimmer(item))
+end
+
 -- Places everything for the screen's size: on a narrow screen the match panel moves above PLAY.
 local function arrange()
 	local view = gui.AbsoluteSize / uiScale.Scale
+	-- The screens' header: Back just right of Roblox's buttons, the title after it, up to the chip.
+	local backX = math.max(L.Margin, (GuiService.TopbarInset.Min.X - gui.AbsolutePosition.X) / uiScale.Scale)
+	back.Position = UDim2.fromOffset(backX, S.HeaderTop)
+	local titleX = backX + S.BackSize.X + S.TitleGap
+	title.Position = UDim2.fromOffset(titleX, S.HeaderTop)
+	title.Size = UDim2.fromOffset(math.max(0, view.X - L.Margin - S.FeathersSize.X - S.ChipGap - S.ChipSize.X - S.ChipGap - titleX), S.BackSize.Y - 2 * L.LipShift)
+
 	local top = math.max(L.ProfileTop, GuiService.TopbarInset.Max.Y / uiScale.Scale + L.Gap)
 	profile.Position = UDim2.fromOffset(L.Margin, top)
 	-- Short screens: the gaps shrink so Skills still ends above the quests panel.
@@ -547,7 +617,12 @@ local function arrange()
 		dot.Parent = if wide then dotRow else nil -- too narrow for the dots: the count says it
 	end
 end
-gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(arrange)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	arrange()
+	if tab then
+		render() -- the open screen's lists are laid out for the old width
+	end
+end)
 GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(arrange)
 arrange()
 
@@ -559,6 +634,7 @@ local function refreshProgress()
 	local floor, ceiling = P.LevelXp[state.Level], P.LevelXp[state.Level + 1]
 	levelText.Text = tostring(state.Level)
 	featherText.Text = commas(state.Feathers)
+	purseText.Text = featherText.Text
 	xpText.Text = if ceiling then string.format("%s / %s XP", commas(state.XP), commas(ceiling)) else "Top level"
 	xpFill.Size = UDim2.fromScale(if ceiling then math.clamp((state.XP - floor) / (ceiling - floor), 0, 1) else 1, 1)
 
@@ -585,6 +661,9 @@ end
 local function refreshMatch()
 	local on = running()
 	local ready = player:GetAttribute("Ready") == true
+	for _, dim in dims do
+		dim.Visible = on
+	end
 	UIStyle.setPiece(play, if ready and not on then "Green" else "Yellow")
 	playText.Text = if on then "PLAY" else "READY"
 	playCheck.Visible = ready and not on
@@ -665,32 +744,14 @@ function render()
 	refreshProgress()
 	hub.Visible = tab == nil
 	sheet.Visible = tab ~= nil
+	blur.Parent = Workspace.CurrentCamera
+	blur.Enabled = tab ~= nil
 	if tab == nil then
 		return
 	end
-	-- The panel fits the screen under Roblox's top bar; the Back and tab buttons share its width.
-	local view = gui.AbsoluteSize / uiScale.Scale
-	local inset = GuiService.TopbarInset.Max.Y / uiScale.Scale
-	local width = math.min(P.MenuWidth, view.X - 2 * P.MenuMargin)
-	local height = math.min(P.MenuHeight, view.Y - inset - 2 * P.MenuMargin)
-	panel.Size = UDim2.fromOffset(width, height)
-	panel.Position = UDim2.new(0.5, 0, 0.5, inset / 2)
-	contentWidth = width - 2 * P.MenuMargin
-
-	tabBar:ClearAllChildren()
-	local names = { "Back", table.unpack(TABS) }
-	local tabWidth = math.floor((contentWidth - (#names - 1) * GAP) / #names)
-	for index, name in names do
-		local item = UIStyle.button({ Name = name, Color = if name == tab then "Yellow" else "Cream", Text = name, Size = UDim2.fromOffset(tabWidth, P.TabHeight), Position = UDim2.fromOffset((index - 1) * (tabWidth + GAP), 0), Parent = tabBar })
-		item.Button.Activated:Connect(function()
-			if name == "Back" then
-				tab = nil
-				render()
-			else
-				openTab(name)
-			end
-		end)
-	end
+	title.Text = S.Titles[tab]
+	shade.BackgroundTransparency = if tab == "Bird" then S.ShadeTransparencyBird else S.ShadeTransparency
+	contentWidth = gui.AbsoluteSize.X / uiScale.Scale - 2 * L.Margin - 2 * P.MenuMargin
 
 	local scrolled = content.CanvasPosition
 	for _, child in content:GetChildren() do
@@ -716,6 +777,7 @@ local function onMenuChanged()
 		tab = nil
 	end
 	gui.Enabled = open
+	blur.Enabled = open and tab ~= nil
 	setScene(open)
 	arrange()
 	-- The menu owns the screen, like the results (MatchClient uses the same rule).
@@ -757,8 +819,18 @@ task.spawn(function()
 	ContentProvider:PreloadAsync(images)
 end)
 
+-- The match starts while a screen is open: one toast, and the chip says so.
+sharedFolder:GetAttributeChangedSignal("MatchState"):Connect(function()
+	toast.Visible = gui.Enabled and tab ~= nil and running()
+end)
+
 RunService.RenderStepped:Connect(function()
-	if gui.Enabled and tab == nil then
+	if not gui.Enabled then
+		return
+	elseif tab == nil then
 		refreshMatch()
+	else
+		local left = math.max(0, math.ceil((sharedFolder:GetAttribute("NextMatchAt") or 0) - Workspace:GetServerTimeNow()))
+		chipText.Text = if running() then "The match is on" else string.format("Next match %d:%02d", left // 60, left % 60)
 	end
 end)

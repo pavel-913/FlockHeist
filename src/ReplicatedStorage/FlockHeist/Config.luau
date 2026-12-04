@@ -780,10 +780,7 @@ Config.Progress = {
 	AlarmTickSeconds = 0.2, -- Guardian "Alarm": how often nests are checked for a landed raider
 	ExplorerTickSeconds = 0.5, -- Explorer sparkles and "Treasure nose": how often the client looks over the loot
 	XpBarHeight = 16, -- menu: the XP bar and quest bars
-	MenuWidth = 720, -- menu panel, in menu points, at most (it shrinks to the screen)
-	MenuHeight = 400,
-	MenuMargin = 12,
-	TabHeight = 40,
+	MenuMargin = 12, -- inside the cream panel that the screens still use (UIStyle.Screens places it)
 	NodeHeight = 52,
 	MenuEdge = 3, -- room inside the scrolling list for a button outline (UIStyle Outline) -- one skill node button
 }

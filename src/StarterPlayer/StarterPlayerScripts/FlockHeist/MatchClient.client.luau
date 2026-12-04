@@ -320,6 +320,9 @@ plates.Name = "Plates"
 plates.Parent = results
 
 local function showResults(list)
+	if player:GetAttribute("InMenu") then
+		return -- sat the whole match out in the menu, which owns the screen (else the results draw under it)
+	end
 	clearScene()
 	plates:ClearAllChildren()
 	for _, child in rewards:GetChildren() do
