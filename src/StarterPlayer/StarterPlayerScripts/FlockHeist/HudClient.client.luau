@@ -145,7 +145,7 @@ local function column(name: string, firstHeight: number, right: boolean): GuiObj
 	return f
 end
 local leftColumn = column("TopLeft", H.ScorePillHeight, false)
-local rightColumn = column("TopRight", H.ChipHeight, true)
+local rightColumn = column("TopRight", H.TimerHeight, true)
 
 -- Bottom left: zero size, so it never blocks a tap (it must stay Interactable, or its buttons stop working).
 local bottomLeft = Instance.new("Frame")
@@ -230,52 +230,28 @@ local function chipText(props): TextLabel
 	return label
 end
 
--- Top left, H.Margin right of Roblox's top-bar buttons (the strip starts at their real inset): one score pill,
--- the score then the golden crumb, the green income under them. Reading only (the standings are the tap).
+-- Top left, H.Margin right of Roblox's top-bar buttons (the strip starts at their real inset): one score pill, one
+-- line (UI Kit v1): the crumb, the score, the green income, the heat dots. Reading only (the standings are the tap).
 local scorePill = UIStyle.infoChip({ Name = "ScorePill", Size = UDim2.fromOffset(0, H.ScorePillHeight), LayoutOrder = 1, Parent = leftColumn })
-chipRow(scorePill, H.Gap)
-local scoreColumn = Instance.new("Frame")
-scoreColumn.Name = "ScoreColumn"
-scoreColumn.BackgroundTransparency = 1
-scoreColumn.AutomaticSize = Enum.AutomaticSize.XY
-scoreColumn.LayoutOrder = 1
-scoreColumn.Interactable = false
-scoreColumn.Parent = scorePill
-local columnLayout = Instance.new("UIListLayout")
-columnLayout.SortOrder = Enum.SortOrder.LayoutOrder
-columnLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-columnLayout.Parent = scoreColumn
-local scoreRow = Instance.new("Frame")
-scoreRow.Name = "ScoreRow"
-scoreRow.BackgroundTransparency = 1
-scoreRow.AutomaticSize = Enum.AutomaticSize.X
-scoreRow.Size = UDim2.fromOffset(0, H.ScoreText + 4)
-scoreRow.LayoutOrder = 1
-scoreRow.Interactable = false
-scoreRow.Parent = scoreColumn
-local scoreRowLayout = Instance.new("UIListLayout")
-scoreRowLayout.FillDirection = Enum.FillDirection.Horizontal
-scoreRowLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-scoreRowLayout.SortOrder = Enum.SortOrder.LayoutOrder
-scoreRowLayout.Padding = UDim.new(0, 4)
-scoreRowLayout.Parent = scoreRow
-local scoreLabel = chipText({ Name = "Score", TextSize = H.ScoreText, LayoutOrder = 1, Parent = scoreRow })
-scoreLabel.Size = UDim2.fromOffset(0, H.ScoreText + 4)
-UIStyle.crumb({ Name = "Crumb", Size = UDim2.fromOffset(H.ChipIcon, H.ChipIcon), LayoutOrder = 2, Parent = scoreRow })
-local incomeLabel = chipText({ Name = "Income", TextSize = H.ScoreIncomeText, LayoutOrder = 2, Parent = scoreColumn })
-incomeLabel.Size = UDim2.fromOffset(0, H.ScoreIncomeText + 2)
+chipRow(scorePill, 4)
+UIStyle.icon({ Name = "Crumb", Image = UIStyle.Kit.Images.Crumb, Size = UDim2.fromOffset(H.ScoreIcon, H.ScoreIcon), LayoutOrder = 1, Parent = scorePill })
+local scoreLabel = chipText({ Name = "Score", TextSize = H.ScoreText, LayoutOrder = 2, Parent = scorePill })
+scoreLabel.Size = UDim2.fromOffset(0, H.ScorePillHeight)
+local incomeLabel = chipText({ Name = "Income", TextSize = H.ScoreIncomeText, LayoutOrder = 3, Parent = scorePill })
+incomeLabel.Size = UDim2.fromOffset(0, H.ScorePillHeight)
 
--- Heat (spec 4 "Heat dots"): three small pips in the score pill, right of the score, filling from the bottom. None
--- under UIStyle.Layout.HeatShowFrom of the server's Heat; then one pip per place of its HeatLevel in Config.Heat.Levels:
+-- Heat (spec 4 "Heat dots"): three small dots at the end of the score pill, filling from the left. None under
+-- UIStyle.Layout.HeatShowFrom of the server's Heat; then one dot per place of its HeatLevel in Config.Heat.Levels:
 -- 1 grey (Calm), 2 yellow (Wary), 3 red and pulsing (update()) at Wanted.
 local heatColumn = Instance.new("Frame")
 heatColumn.Name = "Heat"
 heatColumn.BackgroundTransparency = 1
 heatColumn.AutomaticSize = Enum.AutomaticSize.XY
-heatColumn.LayoutOrder = 2
+heatColumn.LayoutOrder = 4
 heatColumn.Interactable = false
 heatColumn.Parent = scorePill
 local heatLayout = Instance.new("UIListLayout")
+heatLayout.FillDirection = Enum.FillDirection.Horizontal
 heatLayout.SortOrder = Enum.SortOrder.LayoutOrder
 heatLayout.Padding = UDim.new(0, L.HeatPipGap)
 heatLayout.Parent = heatColumn
@@ -286,7 +262,7 @@ for index = 1, L.HeatPips do
 	pip.Name = "Pip" .. index
 	pip.Size = UDim2.fromOffset(L.HeatPip, L.HeatPip)
 	pip.BackgroundTransparency = 1
-	pip.LayoutOrder = L.HeatPips - index -- pip 1 at the bottom
+	pip.LayoutOrder = index -- pip 1 on the left
 	pip.Parent = heatColumn
 	local round = Instance.new("UICorner")
 	round.CornerRadius = UDim.new(1, 0)
@@ -331,10 +307,10 @@ for index = 1, L.StandingsMaxRows + 1 do
 	row.Interactable = false
 	row.Parent = standings
 	local nameX = L.StandingsRank + L.StandingsGap + L.StandingsCrown + L.StandingsGap
-	local rank = text({ Name = "Rank", TextSize = H.SmallText, Stroke = H.ChipTextStroke, XAlign = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(L.StandingsRank, H.Top5Row), Parent = row })
+	local rank = text({ Name = "Rank", TextSize = L.StandingsText, Stroke = H.ChipTextStroke, XAlign = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(L.StandingsRank, H.Top5Row), Parent = row })
 	local crown = UIStyle.icon({ Image = UIStyle.Icons.Crown, Size = UDim2.fromOffset(L.StandingsCrown, L.StandingsCrown), Position = UDim2.new(0, L.StandingsRank + L.StandingsGap, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = row, Visible = false })
-	local name = text({ Name = "Name", TextSize = H.SmallText, Stroke = H.ChipTextStroke, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -(nameX + L.StandingsScore + L.StandingsGap), 1, 0), Position = UDim2.fromOffset(nameX, 0), Parent = row })
-	local score = text({ Name = "Score", TextSize = H.SmallText, Stroke = H.ChipTextStroke, XAlign = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(L.StandingsScore, H.Top5Row), Position = UDim2.new(1, -L.StandingsScore, 0, 0), Parent = row })
+	local name = text({ Name = "Name", TextSize = L.StandingsText, Stroke = H.ChipTextStroke, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -(nameX + L.StandingsScore + L.StandingsGap), 1, 0), Position = UDim2.fromOffset(nameX, 0), Parent = row })
+	local score = text({ Name = "Score", TextSize = L.StandingsText, Stroke = H.ChipTextStroke, XAlign = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(L.StandingsScore, H.Top5Row), Position = UDim2.new(1, -L.StandingsScore, 0, 0), Parent = row })
 	name.TextTruncate = Enum.TextTruncate.AtEnd
 	-- Bots: the mark between the name (which narrows for it) and the score.
 	local botMark = text({ Name = "Bot", Text = UIStyle.BotMark, TextSize = L.BotMarkText, Stroke = H.ChipTextStroke, Color = C.Grey, Size = UDim2.fromOffset(L.BotMarkWidth, H.Top5Row), Position = UDim2.new(1, -(L.StandingsScore + L.StandingsGap), 0, 0), AnchorPoint = Vector2.new(1, 0), Parent = row })
@@ -360,10 +336,10 @@ end)
 -- keycaps (U, L) at the end of the centred key row, labels under them. Spendable Crumbs are a badge on Upgrades'
 -- top-right corner. Upgrades has no ring; Lock has a teal ring (drawn as dots while it drains or refills).
 -- Phone, first match: a 12-point label under each. PC: always.
-local upgrades = UIStyle.roundButton({ Name = "Upgrades", Size = H.RoundButton, Line = "Chevrons", Rim = 0, Parent = bottomLeft })
+local upgrades = UIStyle.roundButton({ Name = "Upgrades", Size = H.RoundButton, Icon = UIStyle.Kit.Images.GlyphUpgrades, Rim = 0, Parent = bottomLeft })
 local upgradesPop = pulse(upgrades.Face)
 local crumbsBadge, crumbsLabel = UIStyle.pill("0", upgrades.Face, H.Badge)
-local lock = UIStyle.roundButton({ Name = "Lock", Size = H.RoundButton, Line = "Lock", RimColor = H.LockRing, Parent = bottomLeft })
+local lock = UIStyle.roundButton({ Name = "Lock", Size = H.RoundButton, Icon = UIStyle.Kit.Images.GlyphLock, RimColor = H.LockRing, Parent = bottomLeft })
 local lockPop = pulse(lock.Face)
 local setLockRing = UIStyle.dotRing(lock.Face, H.LockRingDots, H.RoundButton / 2 + H.ActionOutline / 2, H.LockRingDot)
 -- Too far from your nest: a small house on the face's bottom-right edge (spec 3).
@@ -777,21 +753,24 @@ end)
 
 -- Timer and Order Up --------------------------------------------------------
 
--- Top right: the timer pill (clock icon), the standings under it. Top left, under the score: Order Up.
-local timerChip = UIStyle.infoChip({ Name = "TimerChip", Size = UDim2.fromOffset(0, H.ChipHeight), LayoutOrder = 1, Parent = rightColumn })
+-- Top right: the timer pill (just the time, UI Kit v1), the standings under it. Top left, under the score: Order Up.
+local timerChip = UIStyle.infoChip({ Name = "TimerChip", Size = UDim2.fromOffset(0, H.TimerHeight), LayoutOrder = 1, Parent = rightColumn })
 chipRow(timerChip, 4)
-UIStyle.lineIcon("Clock", { Name = "Clock", Size = UDim2.fromOffset(H.ChipIcon, H.ChipIcon), LayoutOrder = 1, Parent = timerChip })
 local timerLabel = chipText({ Name = "Timer", TextSize = H.TimerText, LayoutOrder = 2, Parent = timerChip })
--- Order Up: the food's icon, "x3" and the seconds left.
-local orderRow = UIStyle.infoChip({ Name = "Order", Size = UDim2.fromOffset(0, H.ChipHeight), LayoutOrder = 2, Parent = leftColumn, Visible = false })
+timerLabel.Size = UDim2.fromOffset(0, H.TimerHeight)
+-- Order Up: the food's icon, "x3" in yellow and the seconds left.
+local orderRow = UIStyle.infoChip({ Name = "Order", Size = UDim2.fromOffset(0, H.OrderHeight), LayoutOrder = 2, Parent = leftColumn, Visible = false })
 chipRow(orderRow, 4)
 local orderIcon = UIStyle.icon({ Size = UDim2.fromOffset(H.ChipIcon + 4, H.ChipIcon + 4), LayoutOrder = 1, Parent = orderRow })
-local orderLabel = chipText({ Name = "Text", TextSize = H.TimerText, LayoutOrder = 2, Parent = orderRow })
+local orderLabel = chipText({ Name = "Text", TextSize = H.OrderMultText, Color = C.Yellow, LayoutOrder = 2, Parent = orderRow })
+orderLabel.Size = UDim2.fromOffset(0, H.OrderHeight)
+local orderTime = chipText({ Name = "Time", TextSize = H.OrderTimeText, LayoutOrder = 3, Parent = orderRow })
+orderTime.Size = UDim2.fromOffset(0, H.OrderHeight)
 
 -- Toasts --------------------------------------------------------------------
 
 local PRIORITY = { Danger = 3, Reward = 2, Hint = 1 }
-local TOAST_ICON = { Danger = UIStyle.Icons.Warning, Reward = "Crumb" } -- "Crumb": the drawn golden crumb
+local TOAST_ICON = { Danger = UIStyle.Icons.Warning, Reward = UIStyle.Kit.Images.Crumb }
 
 -- shortcut: the server sends plain text, so the kind is guessed from words in it. Give Notify a kind
 -- argument at each call site if a toast ever lands in the wrong colour.
@@ -835,13 +814,12 @@ end
 -- yellow for rewards. Its width follows the rendered text, capped by a size constraint (the text truncates past it);
 -- update() drops it under the top groups when it is wider than the gap between them.
 -- A toast with an Action (a raid banner with a trophy to track) can be tapped: the chip is the button, pressable only then.
-local TOAST_ICON_SIZE = H.ChipIcon + 4
+local TOAST_ICON_SIZE = H.ChipIcon + 4 -- a Danger toast (the banner) uses H.BannerIcon
 local toastFrame = UIStyle.infoChip({ ClassName = "TextButton", Name = "Toast", Size = UDim2.fromOffset(0, H.ChipHeight), Position = UDim2.new(0.5, 0, 0, H.Margin), AnchorPoint = Vector2.new(0.5, 0), Parent = gui, Visible = false })
 chipRow(toastFrame, 4)
 local toastOutline = toastFrame:WaitForChild("Outline") :: UIStroke
 local toastTap = toastFrame
 local toastIcon = UIStyle.icon({ Name = "Icon", Size = UDim2.fromOffset(TOAST_ICON_SIZE, TOAST_ICON_SIZE), LayoutOrder = 1, Parent = toastFrame })
-local toastCrumb = UIStyle.crumb({ Name = "Crumb", Size = UDim2.fromOffset(TOAST_ICON_SIZE, TOAST_ICON_SIZE), LayoutOrder = 1, Parent = toastFrame, Visible = false })
 local toastText = chipText({ Name = "Headline", TextSize = H.ToastText, LayoutOrder = 2, Parent = toastFrame })
 toastText.TextTruncate = Enum.TextTruncate.AtEnd
 local toastLimit = Instance.new("UISizeConstraint")
@@ -863,7 +841,7 @@ end
 
 -- Padding, icon, text, padding: the whole chip at most toastMaxWidth.
 local function layoutToast()
-	local icon = if toastIcon.Visible or toastCrumb.Visible then TOAST_ICON_SIZE + 4 else 0
+	local icon = if toastIcon.Visible then toastIcon.Size.X.Offset + 4 else 0
 	toastLimit.MaxSize = Vector2.new(math.max(0, toastMaxWidth - 2 * H.ChipPadding - icon), math.huge)
 end
 
@@ -873,13 +851,19 @@ local function display(item)
 	showToken += 1
 	local token = showToken
 	local image = item.Icon or TOAST_ICON[item.Kind]
-	toastCrumb.Visible = image == "Crumb"
-	toastIcon.Image = if image and image ~= "Crumb" then image else ""
+	toastIcon.Image = image or ""
 	toastIcon.Visible = toastIcon.Image ~= ""
-	toastIcon.ImageColor3 = if image == UIStyle.Icons.Warning then C.Red else C.White -- the danger toast's red warning
+	-- The danger banner (UI Kit v1 section 7): taller, a bigger warning, smaller text.
+	local banner = item.Kind == "Danger"
+	local iconSize = if banner then H.BannerIcon else TOAST_ICON_SIZE
+	toastIcon.Size = UDim2.fromOffset(iconSize, iconSize)
+	local textSize = if banner then H.BannerText else H.ToastText
+	toastText:SetAttribute("BaseTextSize", textSize)
+	toastText.TextSize = math.max(textSize, math.ceil(H.MinTextPx / UIStyle.hudScale())) -- as attachHudScale would
 	-- A tappable raid banner gets a small second line saying so; the chip grows to fit it.
 	local tappable = item.Action ~= nil
-	local height = if tappable then H.ChipHeight + H.LabelText + 2 else H.ChipHeight
+	local base = if banner then H.BannerHeight else H.ChipHeight
+	local height = if tappable then base + H.LabelText + 2 else base
 	toastText.RichText = tappable
 	toastText.Text = if tappable
 		then (string.gsub(item.Headline, "[&<>]", { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;" })) .. "\n" .. string.format('<font size="%d">%s</font>', H.LabelText, TAP_TO_TRACK)
@@ -1284,7 +1268,7 @@ local function update(dt: number)
 	local labels = not touch or player:GetAttribute("Guide") == true -- phone: labels in the first match only, the buttons rise to fit them
 	upgradesCaption.Visible, lockCaption.Visible = labels, labels
 	upgradesKey.Visible, lockKey.Visible = not touch, not touch
-	upgrades.Line.Frame.Visible, lock.Line.Frame.Visible = touch, touch
+	upgrades.Icon.Visible, lock.Icon.Visible = touch, touch
 	if touch then
 		local bottomY = view.Y - H.Margin - H.RoundButton - faceInset - (if labels then H.ActionLabelLift else 0)
 		local startX = H.Margin - faceInset
@@ -1312,8 +1296,7 @@ local function update(dt: number)
 	local readyIn = (player:GetAttribute("LockReadyAt") or 0) - now
 	local off = player:GetAttribute("LockOff")
 	local function lockGlyph(color: Color3, transparency: number)
-		lock.Line.setColor(color)
-		lock.Line.setTransparency(transparency)
+		lock.Icon.ImageColor3, lock.Icon.ImageTransparency = color, transparency -- the white glyph takes the tint
 		lockKey.TextColor3, lockKey.TextTransparency = color, transparency
 	end
 	local face = lock.Face
@@ -1389,7 +1372,8 @@ local function update(dt: number)
 		local foodIcon, glyph = UIStyle.foodIcon(orderName)
 		orderIcon.Image = foodIcon or ""
 		orderIcon.Visible = foodIcon ~= nil
-		orderLabel.Text = string.format("%sx%d  %ds", glyph or "", Config.Order.Multiplier, math.ceil(endsAt - now))
+		orderLabel.Text = string.format("%sx%d", glyph or "", Config.Order.Multiplier)
+		orderTime.Text = string.format("%ds", math.ceil(endsAt - now))
 		orderRow.Visible = true
 	else
 		orderRow.Visible = false
@@ -1413,7 +1397,7 @@ local function update(dt: number)
 	end
 	if toastFrame.Visible then -- measured only while a toast shows
 		local highRoom = room(leftEdge, view.X - standingsBox.Min.X)
-		local iconRoom = if toastIcon.Visible or toastCrumb.Visible then TOAST_ICON_SIZE + 4 else 0
+		local iconRoom = if toastIcon.Visible then toastIcon.Size.X.Offset + 4 else 0
 		local need = TextService:GetTextSize(toastText.Text, toastText.TextSize, toastText.Font, Vector2.new(math.huge, math.huge)).X + iconRoom + 2 * H.ChipPadding
 		if need <= highRoom then
 			toastFrame.Position = UDim2.new(0.5, 0, 0, highY)

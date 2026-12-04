@@ -1124,11 +1124,27 @@ actions.AnchorPoint = Vector2.new(1, 1)
 actions.Position = UDim2.new(1, -H.Margin, 1, -H.Margin)
 actions.Parent = gui
 
--- `right` and `bottom` place the circle's centre, in points from the cluster's corner. `icon` is a Config.Icons name.
-local function actionButton(name: string, size: number, right: number, bottom: number, icon: string, label: string?, rim: number?, ring: Color3?)
+-- `right` and `bottom` place the circle's centre, in points from the cluster's corner. `icon` is a Config.Icons name;
+-- `share` its size as a share of the button (default Config.Hud.ActionIconShare).
+local function actionButton(name: string, size: number, right: number, bottom: number, icon: string, label: string?, rim: number?, ring: Color3?, share: number?)
 	local round = UIStyle.roundButton({ Name = name, Size = size, Rim = rim, RimColor = ring, Position = UDim2.fromOffset(-right, -bottom), AnchorPoint = Vector2.new(0.5, 0.5), Parent = actions })
 	local button, face = round.Button, round.Face
-	local iconSize = math.floor(size * H.ActionIconShare)
+	-- The solid yellow look (Grab/Drop) stands on an amber shadow, the face's size, just below it.
+	local shadow = Instance.new("Frame")
+	shadow.Name = "Shadow"
+	shadow.Size = face.Size
+	shadow.AnchorPoint = face.AnchorPoint
+	shadow.Position = face.Position + UDim2.fromOffset(0, H.GrabShadow)
+	shadow.BackgroundColor3 = C.Amber
+	shadow.BorderSizePixel = 0
+	shadow.ZIndex = 0
+	shadow.Interactable = false
+	shadow.Visible = false
+	local shadowCorner = Instance.new("UICorner")
+	shadowCorner.CornerRadius = UDim.new(0.5, 0)
+	shadowCorner.Parent = shadow
+	shadow.Parent = button
+	local iconSize = math.floor(size * (share or H.ActionIconShare))
 	local view, setIcon, setTransparency, setIconColor = UIStyle.iconView({ Icon = icon, Size = UDim2.fromOffset(iconSize, iconSize), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = face })
 	local caption = nil
 	if label then
@@ -1147,7 +1163,10 @@ local function actionButton(name: string, size: number, right: number, bottom: n
 		self.Color, self.Opacity = color, opacity
 		local normal = color == C.White
 		face.BackgroundColor3 = if normal then C.Charcoal else color
-		round.Rim.Color = if normal then ring or C.White else color
+		local yellow = color == C.Yellow
+		round.Rim.Color = if normal then ring or C.White elseif yellow then C.Charcoal else color -- yellow: a dark outline
+		round.Rim.Thickness = if yellow then H.GrabOutline else rim or H.ActionOutline
+		shadow.Visible = yellow
 		setIconColor(if color == C.Yellow then C.Charcoal else C.White)
 		face.BackgroundTransparency = 1 - (if self.Held then math.max(opacity, H.ActionPressedOpacity) else opacity)
 	end
@@ -1174,9 +1193,9 @@ local ARC = UIStyle.ThumbArc
 local DIVE_AT = Vector2.new(ARC.Peck.X + PK / 2 + H.ActionOutline + G + H.ActionOutline + DV / 2, DV / 2)
 local flapButton = actionButton("Flap", FL, ARC.Flap.X, ARC.Flap.Y, "Flap", "Flap", H.FlapOutline, H.FlapRing)
 local squawkButton = actionButton("Squawk", SQ, ARC.Squawk.X, ARC.Squawk.Y, "Squawk", "Squawk", nil, H.SquawkRing)
-local peckButton = actionButton("Peck", PK, ARC.Peck.X, ARC.Peck.Y, "Peck", "Peck", nil, H.PeckRing)
+local peckButton = actionButton("Peck", PK, ARC.Peck.X, ARC.Peck.Y, "Peck", "Peck", nil, H.PeckRing, H.PeckIconShare)
 local diveButton = actionButton("Dive", DV, DIVE_AT.X, DIVE_AT.Y, "Dive", "Dive") -- Classic only
-local grabButton = actionButton("Grab", GR, ARC.Grab.X, ARC.Grab.Y, "Grab", "Grab")
+local grabButton = actionButton("Grab", GR, ARC.Grab.X, ARC.Grab.Y, "Grab", "Grab", nil, nil, H.GrabIconShare)
 grabButton.Button.Visible = false
 grabButton:setLook(C.Yellow, H.GrabOpacity)
 -- Squawk's first-match label goes left of it: under it, it would touch Peck's face and Flap's ring.

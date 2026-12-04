@@ -523,7 +523,8 @@ remotes:WaitForChild("RaidAlert").OnClientEvent:Connect(function()
 	raidUntil = os.clock() + Config.Raid.AlertSeconds
 end)
 
--- Width: at most CompassWidth, centred on the screen, H.Gap clear of the score pill and the timer column.
+-- Width: at most CompassWidth, H.Gap clear of the score pill and the timer column. Centred on the screen when that
+-- fits; on a narrow phone it slides toward the wider side instead of overlapping the score pill.
 local function layoutCompass(): number
 	local scale = math.max(topScale.Scale, 0.01)
 	local centre = hud.AbsolutePosition.X + hud.AbsoluteSize.X / 2
@@ -532,8 +533,11 @@ local function layoutCompass(): number
 	local score = left and left:FindFirstChild("ScorePill", true)
 	local right = strip:FindFirstChild("TopRight")
 	if score and right then
-		local room = math.min(centre - (score.AbsolutePosition.X + score.AbsoluteSize.X), right.AbsolutePosition.X - centre) / scale - H.Gap
-		width = math.clamp(2 * room, L.CompassMinWidth, L.CompassWidth)
+		local from = score.AbsolutePosition.X + score.AbsoluteSize.X + H.Gap * scale
+		local to = right.AbsolutePosition.X - H.Gap * scale
+		width = math.clamp((to - from) / scale, L.CompassMinWidth, L.CompassWidth)
+		local half = width * scale / 2
+		centre = if from + half <= to - half then math.clamp(centre, from + half, to - half) else (from + to) / 2
 	end
 	compass.Size = UDim2.fromOffset(math.floor(width), L.CompassHeight)
 	compass.Position = UDim2.new(0, (centre - strip.AbsolutePosition.X) / scale, 0.5, -L.CompassLine) -- the line level with the top pills' centres
