@@ -434,15 +434,23 @@ end
 
 -- Is this a touch-first screen (phone or tablet)? Decides the feed length and whether key names show.
 -- PreferredInput is Roblox's answer to that; older clients fall back to "touch and no keyboard".
+-- Once touch, always touch: PreferredInput follows the last input, so a key press (Space to fly in Studio's phone
+-- emulator, a touch laptop's keyboard) would swap the phone buttons for the PC key row mid-game. Keys still work.
+local touchSeen = false
 function UIStyle.isTouch(): boolean
+	if touchSeen then
+		return true
+	end
 	local UserInputService = game:GetService("UserInputService")
 	local ok, preferred = pcall(function()
 		return UserInputService.PreferredInput
 	end)
 	if ok and preferred then
-		return preferred == Enum.PreferredInput.Touch
+		touchSeen = preferred == Enum.PreferredInput.Touch
+	else
+		touchSeen = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	end
-	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	return touchSeen
 end
 
 -- How big the layout is drawn: phone size on small screens, up to 1.6x on a big PC screen.
