@@ -50,7 +50,7 @@ Claude Code can't read this project. Save a copy in the vault (`docs/01 Design/`
 | Daily quests panel | Quests |
 
 - **Back** returns to the main menu. PLAY and READY live only on the main menu.
-- **Next-match reminder (to add):** a player inside one of these screens can miss the match start. Show a small "Next match 0:20" chip in the header of every screen, and when the match starts show one toast, "The match is on", that takes them back to the main menu when tapped. This is not in the mockups.
+- **Next-match reminder (to add):** a player inside one of these screens can miss the match start. Show a small "Next match 0:20" chip in the header of every screen, and when the match starts show one toast, "The match is on", that takes them back to the main menu when tapped. This is not in the mockups. (Built as the chip only: Pavel removed the toast and the chip's "The match is on" text on 4 December 2026; the chip hides while a match runs.)
 - These screens open from the menu at any time, a running match too: a bird in the menu is not in the match. Changed on 4 December 2026 from "never during a match", which locked a player who joined mid-match out of them for the whole match. See [[Decisions]].
 
 ### Shared header

@@ -10,7 +10,7 @@
 --   Screens   Bird (also the profile), Shop, Skills, Quests (from the quests panel) and Records each fill the
 --             screen under a shared header (UIStyle.Screens: Back, title, next-match chip, Feathers). Back returns
 --             to the hub. They open whenever the bird is in the menu, a running match too (purchases apply when it
---             next spawns); if the match starts while one is open, a "The match is on" toast takes the player back. Bird, Quests and Skills have their own layouts
+--             next spawns). The chip counts down to the next match and hides while one runs. Bird, Quests and Skills have their own layouts
 --             (UI Kit v1 - Menu Screens): Bird select (species cards, the real bird unblurred, a detail panel with
 --             collars and UNLOCK / SELECT), navy Daily and (Config.WeeklyQuests on) Weekly quest panels, the
 --             skill tree (a row of nodes per branch, a detail panel with LEARN and Reset), and the Shop (jump tabs,
@@ -54,7 +54,7 @@ gui.DisplayOrder = 6 -- over the results (4) and banners (5); the admin panel st
 gui.Enabled = false
 gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets -- full height (the logo sits between Roblox's buttons), clear of the notch
 gui.Parent = player:WaitForChild("PlayerGui")
-local uiScale = UIStyle.attachScale(gui)
+local uiScale = UIStyle.attachScale(gui, UIStyle.menuScaleFor)
 
 -- A screen (Bird, Shop, Skills, Quests) fills the screen over the blurred scene, under the shared header (built with
 -- the hub pieces below). The hub hides while one is open.
@@ -210,14 +210,12 @@ hub.Size = UDim2.fromScale(1, 1)
 hub.Parent = gui
 
 local render: () -> () -- below; the hub buttons open screens through it
-local toast: ImageButton -- "The match is on", built with the header below
 
 -- Opens a screen, or the hub (nil). Also while a match runs: a bird in the menu is not in the match.
 local function openTab(name: string?)
 	tab = name
 	viewed = nil
 	shopY, shopTab = 0, nil
-	toast.Visible = false
 	content.CanvasPosition = Vector2.zero
 	render()
 end
@@ -267,12 +265,23 @@ local function kitBar(parent: Instance, size: UDim2, position: UDim2): Frame
 	return fill
 end
 
--- A small line of text that shrinks rather than spill (long quest names, narrow panels).
+-- A small line of text that shrinks rather than spill (long quest names, narrow panels). Its cap is in pixels,
+-- which the UIScale does not grow, so it follows the scale (caps: constraint -> size in points).
+local caps: { [UITextSizeConstraint]: number } = {} -- not weak: Luau may drop the key of an instance still in use
+uiScale:GetPropertyChangedSignal("Scale"):Connect(function()
+	for cap, size in caps do
+		cap.MaxTextSize = math.floor(size * uiScale.Scale)
+	end
+end)
 local function fitted(label: TextLabel): TextLabel
 	label.TextScaled = true
 	local cap = Instance.new("UITextSizeConstraint")
-	cap.MaxTextSize = label.TextSize
+	cap.MaxTextSize = math.floor(label.TextSize * uiScale.Scale)
 	cap.Parent = label
+	caps[cap] = label.TextSize
+	cap.Destroying:Connect(function()
+		caps[cap] = nil
+	end)
 	return label
 end
 
@@ -322,18 +331,6 @@ purseText.AutomaticSize = Enum.AutomaticSize.X
 local chip = UIStyle.slice({ Name = "NextMatch", Piece = "Panel", SliceScale = K.SliceScale.Panel, Size = UDim2.fromOffset(S.ChipSize.X, S.ChipSize.Y), Position = UDim2.new(1, -(L.Margin + S.FeathersSize.X + S.ChipGap), 0, S.HeaderTop + (S.FeathersSize.Y - S.ChipSize.Y) / 2), AnchorPoint = Vector2.new(1, 0), Parent = sheet })
 local chipText = fitted(UIStyle.kitText({ Name = "Text", TextSize = K.Text.Panel, Size = UDim2.new(1, -2 * GAP, 1, 0), Position = UDim2.fromOffset(GAP, 0), Parent = chip }))
 
--- "The match is on": shows once on an open screen when the match starts; a tap goes back to the hub (and PLAY).
-toast = UIStyle.slice({ Name = "MatchOn", Piece = "Navy", Button = true, SliceScale = K.SliceScale.Button, Size = UDim2.fromOffset(S.ToastSize.X, S.ToastSize.Y), Position = UDim2.new(0.5, 0, 1, -S.ToastBottom), AnchorPoint = Vector2.new(0.5, 1), Visible = false, Parent = sheet })
-toast.ZIndex = 10
-toast.Activated:Connect(function()
-	openTab(nil)
-end)
-local toastDot = circle(toast, "Live", L.Dot, KC.Live)
-toastDot.Position = UDim2.new(0, L.ButtonPad + 4, 0.5, -L.LipShift)
-toastDot.AnchorPoint = Vector2.new(0, 0.5)
-local toastLeft = L.ButtonPad + 4 + L.Dot + L.ButtonPad
-UIStyle.kitText({ Name = "Text", Text = "The match is on", TextSize = K.Text.Button, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -toastLeft, 0, 22), Position = UDim2.fromOffset(toastLeft, 6), Parent = toast })
-UIStyle.kitText({ Name = "Sub", Text = "Tap to go back and play", TextSize = K.Text.Small, Color = KC.Secondary, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -toastLeft, 0, 14), Position = UDim2.fromOffset(toastLeft, 28), Parent = toast })
 
 -- The Quests screen (Menu Screens section 7): navy panels in place of the cream one. Daily, and Weekly while
 -- Config.WeeklyQuests is on. Rebuilt by render(); the countdowns tick every frame (RenderStepped).
@@ -438,6 +435,7 @@ local function renderQuests()
 		math.floor(math.min(Q.PanelSize.Y, view.Y - S.ContentTop - L.Margin))
 	)
 	local x = math.floor((view.X - count * size.X - (count - 1) * Q.PanelGap) / 2)
+	questScreen.Position = UDim2.fromOffset(0, S.ContentTop + math.floor((view.Y - S.ContentTop - L.Margin - size.Y) / 2)) -- centred down a tall screen
 
 	local daily, footerTop = questPanel("Daily", K.Images.Quests, "DAILY", Config.Quests, state.Quests, x, size, function(now)
 		return (now // 86400 + 1) * 86400 -- the next UTC midnight, when ProgressService starts the day again
@@ -823,6 +821,10 @@ local function renderSkills()
 	local gap = math.min(SK.NodeGap, (spare - panelWidth) / (count - 1))
 	local treeWidth = SK.LabelWidth + ends + (count - 1) * gap
 	local panelX = view.X - L.Margin - panelWidth
+	local height = view.Y - S.ContentTop - L.Margin
+	local panelHeight = math.floor(math.min(SK.PanelSize.Y, height))
+	local block = math.max(panelHeight, 2 * SK.RowFirst + (#Config.Skills - 1) * SK.RowGap)
+	skillScreen.Position = UDim2.fromOffset(0, S.ContentTop + math.max(0, math.floor((height - block) / 2))) -- centred down a tall screen
 	local x0 = L.Margin + math.max(0, math.floor((panelX - SK.TreeGap - L.Margin - treeWidth) / 2)) -- centred left of the panel
 
 	-- The viewed node: the one tapped, else the first one that can be learned next.
@@ -860,7 +862,7 @@ local function renderSkills()
 			end
 			skillNode(branch, index, center, status, node == viewedNode)
 			if node == viewedNode then
-				skillPanel(branch, index, status, free, panelX, Vector2.new(panelWidth, math.floor(math.min(SK.PanelSize.Y, view.Y - S.ContentTop - L.Margin))))
+				skillPanel(branch, index, status, free, panelX, Vector2.new(panelWidth, panelHeight))
 			end
 		end
 	end
@@ -1185,7 +1187,7 @@ local playSub = UIStyle.kitText({ Name = "Sub", TextSize = K.Text.Small, Dark = 
 local function arrange()
 	local view = gui.AbsoluteSize / uiScale.Scale
 	-- The screens' header: Back just right of Roblox's buttons, the title after it, up to the chip.
-	local backX = math.max(L.Margin, (GuiService.TopbarInset.Min.X - gui.AbsolutePosition.X) / uiScale.Scale)
+	local backX = math.max(L.Margin, (GuiService.TopbarInset.Min.X - gui.AbsolutePosition.X) / uiScale.Scale + S.BackGap)
 	back.Position = UDim2.fromOffset(backX, S.HeaderTop)
 	local titleX = backX + S.BackSize.X + S.TitleGap
 	title.Position = UDim2.fromOffset(titleX, S.HeaderTop)
@@ -1226,12 +1228,14 @@ local function arrange()
 		dot.Parent = if wide then dotRow else nil -- too narrow for the dots: the count says it
 	end
 end
-gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+local function resized()
 	arrange()
 	if tab then
-		render() -- the open screen's lists are laid out for the old width
+		render() -- the open screen is laid out for the old size
 	end
-end)
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resized)
+uiScale:GetPropertyChangedSignal("Scale"):Connect(resized) -- may change after the size, as the window resizes
 GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(arrange)
 arrange()
 
@@ -1446,10 +1450,6 @@ task.spawn(function()
 	ContentProvider:PreloadAsync(images)
 end)
 
--- The match starts while a screen is open: one toast, and the chip says so.
-sharedFolder:GetAttributeChangedSignal("MatchState"):Connect(function()
-	toast.Visible = gui.Enabled and tab ~= nil and running()
-end)
 
 RunService.RenderStepped:Connect(function()
 	if not gui.Enabled then
@@ -1458,7 +1458,8 @@ RunService.RenderStepped:Connect(function()
 		refreshMatch()
 	else
 		local left = math.max(0, math.ceil((sharedFolder:GetAttribute("NextMatchAt") or 0) - Workspace:GetServerTimeNow()))
-		chipText.Text = if running() then "The match is on" else string.format("Next match %d:%02d", left // 60, left % 60)
+		chip.Visible = not running()
+		chipText.Text = string.format("Next match %d:%02d", left // 60, left % 60)
 		if tab == "Quests" then
 			refreshTimers()
 		end

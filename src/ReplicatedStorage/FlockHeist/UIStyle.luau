@@ -450,16 +450,26 @@ function UIStyle.scaleFor(viewport: Vector2): number
 	return math.clamp(math.min(viewport.Y / 560, viewport.X / 1000), 1, 1.6)
 end
 
+-- The between-matches menu (MenuClient): its screens are laid out for an 844 x 390 phone, so a bigger screen
+-- (a PC, a tablet) scales the whole layout up until it fills the width or the height, at most MenuMaxScale.
+UIStyle.MenuDesign = Vector2.new(844, 390)
+UIStyle.MenuMaxScale = 2
+function UIStyle.menuScaleFor(viewport: Vector2): number
+	local fit = math.min(viewport.X / UIStyle.MenuDesign.X, viewport.Y / UIStyle.MenuDesign.Y)
+	return math.clamp(fit, 1, UIStyle.MenuMaxScale)
+end
+
 -- Prepares a HUD ScreenGui: a UIScale that follows the camera's viewport size, and Sibling z-order so
--- a panel's contents always draw above the panel. Returns the UIScale.
-function UIStyle.attachScale(gui: ScreenGui): UIScale
+-- a panel's contents always draw above the panel. scaleFor: viewport -> scale (default UIStyle.scaleFor).
+-- Returns the UIScale.
+function UIStyle.attachScale(gui: ScreenGui, scaleFor: ((Vector2) -> number)?): UIScale
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	local scale = Instance.new("UIScale")
 	scale.Parent = gui
 	local function update()
 		local camera = Workspace.CurrentCamera
 		if camera then
-			scale.Scale = UIStyle.scaleFor(camera.ViewportSize)
+			scale.Scale = (scaleFor or UIStyle.scaleFor)(camera.ViewportSize)
 		end
 	end
 	update()
@@ -490,6 +500,7 @@ local function selfCheck(ok: any, message: string)
 end
 
 -- Self-check: phones stay at 1x, a 1080p PC screen is scaled up.
+selfCheck(UIStyle.menuScaleFor(Vector2.new(844, 390)) == 1 and UIStyle.menuScaleFor(Vector2.new(1920, 1080)) == 2 and UIStyle.menuScaleFor(Vector2.new(1366, 768)) > 1.6, "UIStyle menu scale self-check")
 selfCheck(UIStyle.scaleFor(Vector2.new(844, 390)) == 1 and UIStyle.scaleFor(Vector2.new(1920, 1080)) > 1.5, "UIStyle scale self-check")
 
 -- The quiet in-match HUD -----------------------------------------------------------------------------
@@ -1250,6 +1261,7 @@ UIStyle.Screens = {
 	Titles = { Bird = "CHOOSE YOUR BIRD", Shop = "SHOP", Skills = "SKILLS", Quests = "QUESTS", Records = "RECORDS" },
 	HeaderTop = 4,
 	BackSize = Vector2.new(50, 46), -- right of Roblox's buttons
+	BackGap = 12, -- from Roblox's buttons (the chat button) to Back
 	BackGlyph = 24,
 	TitleGap = 10, -- Back to the title
 	FeathersSize = Vector2.new(104, 46), -- right 12; no "+"
@@ -1261,8 +1273,6 @@ UIStyle.Screens = {
 	ShadeTransparency = 0.5,
 	ShadeTransparencyBird = 0.7, -- lighter on Bird select, where the bird is the point
 	Blur = 14, -- BlurEffect size on the scene while a screen is open
-	ToastSize = Vector2.new(250, 56), -- "The match is on": bottom centre, tap to go back
-	ToastBottom = 12,
 	-- Hub buttons that open a screen dim while a match runs: a NavyLip shade inside the piece's border.
 	DimInset = Vector2.new(4, 6), -- total, across and down (the lip is at the bottom)
 	DimCorner = 10,
