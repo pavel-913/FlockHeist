@@ -1241,4 +1241,58 @@ UIStyle.Lobby = {
 	CameraLookAt = Vector3.new(6, 7.1, -32), -- the head stays under the logo, the perch bar above the bottom panels
 }
 
+-- The results screen (Kit guide section 7 "Results"), in points at 844 x 390 inside the device safe area.
+UIStyle.Results = {
+	Margin = 12, -- from the safe area's edges
+	Gap = 6, -- rewards to CONTINUE; the podium's space ends this far left of the column
+	ColumnWidth = 232, -- ribbon, rewards and CONTINUE, on the right
+	RibbonSize = Vector2.new(220, 66), -- the ribbon image (773 x 227), centred on the column
+	RibbonTop = 4,
+	RibbonOverlap = 2, -- the rewards panel starts this far up under the ribbon
+	RibbonTextLift = 4, -- the title sits on the ribbon's band, above its middle
+	ButtonHeight = 80, -- CONTINUE
+	ButtonMinHeight = 64, -- on a short screen CONTINUE gives up height first, down to this
+	ButtonBottom = 10,
+	ButtonLabelLift = 2, -- "CONTINUE" ends this far above the middle; the countdown starts CountdownDrop below it
+	CountdownDrop = 0,
+	PanelPad = 10, -- inside the rewards panel
+	HeaderHeight = 18, -- "REWARDS"
+	RowHeight = 29,
+	RowIcon = 24,
+	RowIconGap = 8,
+	ValueWidth = 56, -- the value column on the right of a row ("+296")
+	AwardWidth = 110, -- wider for the award's name
+	RuleGap = 4, -- above and below the line over the level-up row
+	RuleTransparency = 0.6,
+	LevelRowHeight = 56,
+	Burst = 46,
+	LevelBar = 9,
+	PlateSize = Vector2.new(118, 42), -- one under each block
+	PlateBottom = 10,
+	PlateGap = 3, -- block feet to plate
+	PlatePad = 6,
+	Medal = 30,
+	LipShift = 2, -- contents sit this much above a plate's middle (its bottom border is the lip)
+	PlateNameTop = 5,
+	PlateScoreTop = 20,
+	PlateCrumb = 14,
+	TopMargin = 10, -- the crown stays this far under the top
+	PodiumFill = 0.85, -- the podium fills at most this share of the width left of the column
+	-- The 3D podium, built on the client in front of the plaza fountain (Workspace.Map), facing the camera.
+	PodiumAt = Vector3.new(6, 1.3, -32), -- its centre on the ground (the ground is found by a ray; this Y is the fallback)
+	Facing = Vector3.new(0, 0, -1), -- from the podium toward the camera
+	BlockWidth = 3.2,
+	BlockDepth = 3,
+	BlockGap = 0.15,
+	BlockHeights = { 2.2, 1.6, 1.1 }, -- by place
+	BlockColors = { hex("F5B323"), hex("C9CED8"), hex("D9894A") }, -- gold, silver, bronze
+	NumberShade = 0.35, -- the place number: the block colour this much toward black
+	NumberPixelsPerStud = 50,
+	PodiumTop = 6.6, -- studs from the feet to the top of the crown (raised wings), for the framing
+	WinnerPose = { Raise = 1.1, Sweep = 0.2, Twist = 0.3 }, -- PigeonModel pose: first place cheers, wings up
+	BirdTurn = 20, -- degrees: second and third turn a little toward first
+	CrownLift = 0.5, -- studs above the bird
+	CrownSize = 1.4, -- studs
+}
+
 return UIStyle

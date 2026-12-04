@@ -33,7 +33,7 @@ Claude Code can't read this project. Save a copy of this doc in the vault (`docs
 | Pieces published to Roblox | **Done, 4 December 2026.** 33 images on Pavel's Roblox account (user 1006087597), all approved by Roblox moderation |
 | Menu built in Roblox | **Done, 4 December 2026** (cloud version 210). Differences in the session log of that day |
 | HUD re-skinned in Roblox | **Done, 4 December 2026** (cloud version 212). Differences in the session log of that day |
-| Results re-skinned in Roblox | Not started |
+| Results re-skinned in Roblox | **Done, 4 December 2026** (cloud version 214). Differences in the session log of that day |
 | Slice numbers checked in Studio | **Done:** stored sizes match section 5; UIScale scales the corners, so SliceScale stays as given |
 | Real-phone check | Not done |
 | Second asset batch (section 8) | Not started |

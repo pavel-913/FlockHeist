@@ -592,25 +592,7 @@ Config.Menu = {
 	RowColor = Color3.fromHex("F3E3C5"), -- each row's box, a shade darker than the cream panel
 	RowIcon = 32,
 	PriceWidth = 120,
-	-- Results screen: one centred group. The podium (one column per player, at most three; their bird models),
-	-- rewards on the right (top level with the tallest block), one Next match button centred below both.
-	ResultsMarginTouch = 12, -- from the screen edges
-	ResultsMarginMouse = 48,
-	ResultsHeight = 400, -- at most; smaller screens get less
-	ResultsGap = 16, -- podium to rewards, and both to the Next match button
-	ColumnWidth = 160, -- one podium column, at most
-	RewardsWidth = 280, -- at most
-	RewardsShare = 0.4, -- and at most this share of the space inside the margins (small screens)
-	BirdHeight = 140, -- each podium bird's viewport, at most (45% of the podium height on small screens)
-	BirdFieldOfView = 30,
-	PlateHeight = 40, -- the name plate under each podium block
-	PlateGap = 4, -- block to plate
-	CrownIcon = 26, -- on first place
-	NextButtonWidth = 300,
-	NextButtonHeight = 54,
-	RewardRow = 30,
-	RewardGap = 8,
-	YourPlateGap = 12, -- below third: your plate sits this far right of the Next match button
+	-- The results screen's numbers are UIStyle.Results (UI Kit v1).
 }
 
 -- Every HUD icon by name. Swap the art by changing one line: a value is an image ("rbxassetid://...") or, until
