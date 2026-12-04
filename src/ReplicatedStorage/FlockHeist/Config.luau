@@ -32,6 +32,9 @@ Config.Flight = {
 	-- "Look": fly where the camera looks (Config.FlyLook). "Classic": hold-to-flap, Ctrl dives (the table above).
 	-- In Studio, Config.FlyLook.SwapKey swaps the two mid-session.
 	Scheme = "Look",
+	-- Look scheme only. "Boost": stamina is a tank you hold Boost to spend on speed; climbing is free but slower
+	-- (Config.Boost, docs/02 Build/Flight Boost Design.md). "Climb": the old rules, stamina pays for climbs and flaps.
+	StaminaMode = "Boost",
 	-- On the ground (both schemes): a tap of Space / Flap hops; holding it or pressing again mid-hop takes off.
 	HopHeight = 4, -- studs
 	HopHoldSeconds = 0.25, -- hold this long on the ground to take off
@@ -90,6 +93,39 @@ Config.FlyLook = {
 	CrosshairOpacity = 0.85,
 	CursorKey = Enum.KeyCode.LeftAlt, -- PC: toggles the camera (walking and flying) between locked (mouse aims) and free (cursor moves, right-drag turns)
 }
+
+-- Boost (Config.Flight.StaminaMode = "Boost", Look scheme): hold Boost (Left Shift, L2, the phone's Boost button)
+-- while flying and steering to go faster. The tank is max stamina (Flight.StaminaMax, the Stamina stat, Explorer1).
+Config.Boost = {
+	Drain = 35, -- tank per second while boosting (a full 100 lasts about 3 s)
+	RegenDelay = 1.5, -- seconds after letting go before the tank refills
+	RegenAir = 12, -- per second in the air after the delay (standing: Flight.StaminaRegenGround)
+	RecoverShare = 0.3, -- run dry: no boost until the tank is back to this share
+	LowShare = 0.25, -- the arc is red below this share, and while locked
+	Extra = 0.6, -- boost adds this share of cruise speed...
+	HeavyShare = 0.25, -- ...times how far cargo Weight is from your Lift, never below this share of it
+	Acceleration = 60, -- studs/s^2 toward boosted speed
+	MaxSpeed = 90, -- boost never pushes speed past this (studs/s)
+	ClimbSpeedShare = 0.6, -- climbing is free but slower: cruise falls to this share at the steepest climb
+}
+
+-- Boosted cruise speed: `cruise` (already times carry and Speed bonuses) plus Boost.Extra of it, scaled by how
+-- light the cargo is (CarrySpeed 1 = full, Cargo.MinCarrySpeed = Weight at Lift = HeavyShare), capped at MaxSpeed.
+function Config.boostTarget(cruise: number, carrySpeed: number): number
+	local B = Config.Boost
+	local light = math.clamp((carrySpeed - Config.Cargo.MinCarrySpeed) / (1 - Config.Cargo.MinCarrySpeed), 0, 1)
+	return math.max(cruise, math.min(B.MaxSpeed, cruise + B.Extra * cruise * math.max(B.HeavyShare, light)))
+end
+
+-- Climbs are slower in Boost mode: the cruise share at climb angle `pitch` (radians), 1 when level or descending,
+-- Boost.ClimbSpeedShare at the steepest allowed climb `maxClimb`.
+function Config.climbSpeedShare(pitch: number, maxClimb: number): number
+	if pitch <= 0 or maxClimb <= 0 then
+		return 1
+	end
+	local steep = math.clamp(math.sin(pitch) / math.sin(maxClimb), 0, 1)
+	return 1 - (1 - Config.Boost.ClimbSpeedShare) * steep
+end
 
 -- The bird itself (PigeonModel, BirdService, BirdClient): a grey-box pigeon replaces the player's avatar.
 -- Sizes are at 1x; Config.Admin.BirdScales picks the scale. -Z is forward.
@@ -294,6 +330,10 @@ Config.Bots = {
 	PerchMaxSeconds = 8,
 	GuardSeconds = 10, -- Defend with no raider about: sits on its nest this long
 	FleeSeconds = 4, -- flies away from the danger this long
+	-- Boost (Config.Flight.StaminaMode = "Boost"): a bot holds boost while fleeing, while carrying home with a danger
+	-- in sight, chasing a raider this close, and racing to rare loot while its tank is above BoostRaceShare.
+	BoostChaseRadius = 60, -- studs
+	BoostRaceShare = 0.6,
 	HideSeconds = 6, -- a bird that hides in leaves stays this long
 	FleeDistance = 60, -- studs: where it flees to, away from the danger
 	JobGiveUpSeconds = 45, -- a job not done by then is dropped
@@ -574,9 +614,16 @@ Config.Hud = {
 	GrabIconShare = 0.74, -- the foot on Grab, the carried food on Drop
 	GrabShadow = 3, -- the amber shadow under the yellow Grab/Drop circle
 	GrabOutline = 2, -- its dark outline
-	StaminaRing = 24, -- the stamina ring beside the bird (pixels); hidden when full, red under 25%
-	StaminaDot = 4,
+	-- The stamina (boost tank) arc beside the bird: short segments along an arc, reading as one thin line. Always shown.
+	StaminaArc = 34, -- the arc's circle (pixels)
+	StaminaArcDegrees = 110, -- how much of the circle it covers, centred on the bird's side
+	StaminaArcSegments = 22,
+	StaminaArcThickness = 3, -- segment width (pixels)
+	StaminaArcEmptyTransparency = 0.6, -- the empty part: charcoal, this see-through
 	StaminaOffset = Vector3.new(3.2, 0.6, 0), -- studs right of and above the bird's centre, so it sits beside it
+	-- Boost button (phone, Boost mode): in Dive's slot left of Peck (Dive is Classic only), held like Flap.
+	Boost = 52,
+	BoostRing = Color3.fromHex("6FB3FF"), -- stamina blue: boosting is what spends it
 }
 
 -- Menus (chunky look: cream panels, 3 px outline, lipped buttons). Sizes in menu points (UIStyle.scaleFor).
@@ -610,6 +657,7 @@ Config.Icons = {
 	-- ForgeGUI set on Pavel's account (docs/01 Design/UI Kit v1 - Assets and Build Guide.md section 4).
 	Flap = "rbxassetid://77739317315072", -- UI Kit glyph_flap: white wing
 	Dive = "line:Down", -- no kit glyph yet
+	Boost = "line:Boost", -- no kit glyph yet
 	Squawk = "rbxassetid://109251914254699", -- UI Kit glyph_squawk: white megaphone
 	Peck = "rbxassetid://139848351261272", -- UI Kit glyph_peck: white bird head
 	Grab = "rbxassetid://87040401964647", -- UI Kit glyph_grab: dark bird foot, for the yellow button
@@ -1403,6 +1451,27 @@ Config.Admin = {
 
 function Config.isAdmin(userId: number): boolean
 	return table.find(Config.Admin.UserIds, userId) ~= nil or game:GetService("RunService"):IsStudio()
+end
+
+-- Boost mode: the Stamina stat buys a bigger boost tank (same numbers, new words in the Upgrades panel).
+if Config.Flight.StaminaMode == "Boost" then
+	Config.Stats.Stamina.Effect = string.format("+%d boost tank", Config.Stats.Stamina.PerLevel)
+	Config.Stats.Stamina.Short = "Bigger boost"
+end
+
+-- Self-check: the boost maths (Config.boostTarget, Config.climbSpeedShare).
+do
+	local function near(a: number, b: number): boolean
+		return math.abs(a - b) < 0.01
+	end
+	local B, cruise = Config.Boost, Config.FlyLook.CruiseSpeed
+	assert(near(Config.boostTarget(cruise, 1), cruise * (1 + B.Extra)), "Config.boostTarget: an empty beak gets the full boost")
+	assert(near(Config.boostTarget(cruise, Config.Cargo.MinCarrySpeed), cruise * (1 + B.Extra * B.HeavyShare)), "Config.boostTarget: cargo at Lift gets HeavyShare")
+	assert(Config.boostTarget(B.MaxSpeed, 1) == B.MaxSpeed, "Config.boostTarget: capped at MaxSpeed")
+	assert(Config.boostTarget(B.MaxSpeed + 10, 1) == B.MaxSpeed + 10, "Config.boostTarget: never slows a faster bird")
+	local steepest = math.rad(Config.FlyLook.MaxClimbDegrees)
+	assert(Config.climbSpeedShare(0, steepest) == 1 and Config.climbSpeedShare(-0.5, steepest) == 1, "Config.climbSpeedShare: level and descending are full speed")
+	assert(near(Config.climbSpeedShare(steepest, steepest), B.ClimbSpeedShare), "Config.climbSpeedShare: the steepest climb is ClimbSpeedShare")
 end
 
 return Config

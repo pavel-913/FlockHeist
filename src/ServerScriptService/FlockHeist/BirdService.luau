@@ -10,6 +10,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
 
+local Config = require(ReplicatedStorage:WaitForChild("FlockHeist"):WaitForChild("Config"))
 local PigeonModel = require(ReplicatedStorage:WaitForChild("FlockHeist"):WaitForChild("PigeonModel"))
 
 local BirdService = {}
@@ -28,6 +29,9 @@ end
 
 function BirdService.init()
 	StarterPlayer.LoadCharacterAppearance = false -- no hats, clothes or face on the pigeon
+	if Config.Flight.StaminaMode == "Boost" then
+		StarterPlayer.EnableMouseLockOption = false -- Shift is Boost, not Roblox's shift-lock (Look flying locks the camera itself)
+	end
 	local old = StarterPlayer:FindFirstChild("StarterCharacter")
 	if old then
 		old:Destroy()

@@ -7,6 +7,7 @@
 --   Space / Flap button   ground: tap hops, hold (or tap again mid-hop) takes off; air: one flap per tap
 --   W / move stick        fly where the camera faces: look up to climb, down to dive
 --   mouse                 aims (cursor locked to centre, walking too, unless a menu is open; Left Alt frees it)
+--   Left Shift / L2 / Boost button   Boost mode (Config.Flight.StaminaMode): hold to fly faster, spending the tank
 -- Classic
 --   Space / Flap button   flap (hold to keep flapping). On the ground as Look: tap hops, hold takes off.
 --   Move stick / WASD     steer, relative to the camera
@@ -16,9 +17,9 @@
 --   Q / Squawk            squawk (distracts humans)
 --   R / Peck              peck
 --
--- Model: once airborne the bird always glides (slow fall). Flaps add height and cost
--- stamina; diving trades height for speed. The server only sees the resulting motion,
--- because the client owns its own character.
+-- Model: once airborne the bird always glides (slow fall). Flaps add height; diving trades height for speed.
+-- Climb mode: flaps and climbs cost stamina. Boost mode: they are free (climbs slower), stamina is the boost tank.
+-- The server only sees the resulting motion, because the client owns its own character.
 
 local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
@@ -37,7 +38,10 @@ local UIStyle = require(sharedFolder:WaitForChild("UIStyle"))
 local remotes = sharedFolder:WaitForChild("Remotes")
 local F = Config.Flight
 local LK = Config.FlyLook
+local BO = Config.Boost
 local lookMode = F.Scheme == "Look"
+-- Stamina is a boost tank (Config.Boost) instead of paying for climbs; Look scheme only, so check lookMode too.
+local boostMode = F.StaminaMode == "Boost"
 
 local player = Players.LocalPlayer
 
@@ -67,6 +71,11 @@ local bird = {
 	SplatUntil = 0, -- hit the ground while stunned: lying flat until this os.clock() (Config.Flight.SplatSeconds)
 	Feathers = nil :: ParticleEmitter?, -- the splat's feather puff
 	Stars = nil :: ParticleEmitter?, -- the splat's dizzy stars
+	-- Boost mode (Config.Boost): the tank is Stamina.
+	BoostHeld = false, -- Shift, L2 or the Boost button is down
+	Boosting = false, -- boost is actually being spent this frame
+	BoostLocked = false, -- ran dry: no boost until the tank is back to Boost.RecoverShare
+	BoostSpentAt = -math.huge, -- os.clock() of the last boost; the tank refills Boost.RegenDelay after it
 }
 
 local baseFov = Workspace.CurrentCamera and Workspace.CurrentCamera.FieldOfView or 70
@@ -165,34 +174,40 @@ local gui = player:WaitForChild("PlayerGui"):WaitForChild("FlockHeistHud")
 --   HintTarget   (Vector3) the nearest food you can lift, in the guide's first step
 --   NoseTarget   (Vector3) Explorer "Treasure nose": the nearest Shiny-or-better item nobody holds
 
--- Stamina ring beside the bird (Config.Hud.StaminaRing, offset to its side): 12 dots, hidden when full, red under 25%.
-local RING_DOTS = 12
-local staminaRing = Instance.new("BillboardGui")
-staminaRing.Name = "StaminaRing"
-staminaRing.Size = UDim2.fromOffset(H.StaminaRing, H.StaminaRing)
-staminaRing.StudsOffset = H.StaminaOffset
-staminaRing.AlwaysOnTop = false -- nothing shows through walls but the threat icon and the own-nest pointer
-staminaRing.Enabled = false
-local ringDots = {}
-for index = 1, RING_DOTS do
-	local angle = (index - 1) / RING_DOTS * 2 * math.pi
-	local dot = Instance.new("Frame")
-	local radius = (H.StaminaRing - H.StaminaDot) / 2
-	dot.Size = UDim2.fromOffset(H.StaminaDot, H.StaminaDot)
-	dot.AnchorPoint = Vector2.new(0.5, 0.5)
-	dot.Position = UDim2.new(0.5, math.sin(angle) * radius, 0.5, -math.cos(angle) * radius)
-	dot.BorderSizePixel = 0
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(1, 0)
-	round.Parent = dot
-	local outline = Instance.new("UIStroke")
-	outline.Color = C.Charcoal
-	outline.Thickness = 1
-	outline.Parent = dot
-	dot.Parent = staminaRing
-	ringDots[index] = dot
+-- Stamina arc beside the bird (Config.Hud.StaminaArc*, offset to its side): short segments along an arc on the
+-- bird's right that read as one thin line, filling from the bottom. Always shown; red when low (and, in Boost mode,
+-- while boost is locked).
+local ARC_SEGMENTS = H.StaminaArcSegments
+local staminaArc = Instance.new("BillboardGui")
+staminaArc.Name = "StaminaArc"
+staminaArc.Size = UDim2.fromOffset(H.StaminaArc, H.StaminaArc)
+staminaArc.StudsOffset = H.StaminaOffset
+staminaArc.AlwaysOnTop = false -- nothing shows through walls but the threat icon and the own-nest pointer
+staminaArc.Enabled = false
+staminaArc.ResetOnSpawn = false -- built once: a respawn (menu to match) would delete it, and nothing rebuilds it
+local arcSegments = {}
+do
+	local radius = (H.StaminaArc - H.StaminaArcThickness) / 2
+	local span = H.StaminaArcDegrees
+	local length = 2 * math.pi * radius * span / 360 / ARC_SEGMENTS * 0.8 -- a small gap between segments
+	for index = 1, ARC_SEGMENTS do
+		-- Degrees clockwise from the top: 90 is the bird's side; segment 1 is the bottom end.
+		local angle = 90 + span / 2 - (index - 0.5) * span / ARC_SEGMENTS
+		local a = math.rad(angle)
+		local segment = Instance.new("Frame")
+		segment.Size = UDim2.fromOffset(H.StaminaArcThickness, length)
+		segment.AnchorPoint = Vector2.new(0.5, 0.5)
+		segment.Position = UDim2.new(0.5, math.sin(a) * radius, 0.5, -math.cos(a) * radius)
+		segment.Rotation = angle - 90 -- along the arc
+		segment.BorderSizePixel = 0
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(1, 0)
+		round.Parent = segment
+		segment.Parent = staminaArc
+		arcSegments[index] = segment
+	end
 end
-staminaRing.Parent = player:WaitForChild("PlayerGui")
+staminaArc.Parent = player:WaitForChild("PlayerGui")
 
 -- Flight -------------------------------------------------------------------
 
@@ -242,11 +257,12 @@ local function flap()
 	end
 	local now = os.clock()
 	local cooldown = if lookMode then LK.FlapCooldown else F.FlapCooldown
-	local cost = if lookMode then LK.FlapCost else F.FlapCost
+	local free = boostMode and lookMode -- Boost mode: flaps and climbs cost nothing; the tank is for speed
+	local cost = if free then 0 elseif lookMode then LK.FlapCost else F.FlapCost
 	if now - bird.LastFlap < cooldown then
 		return
 	end
-	if isDizzy() or bird.Stamina < cost or (lookMode and bird.Tired) then
+	if isDizzy() or bird.Stamina < cost or (lookMode and not free and bird.Tired) then
 		return
 	end
 	bird.LastFlap = now
@@ -336,6 +352,24 @@ local function tryLanding(root: BasePart, vertical: number)
 	end
 end
 
+-- Boost mode: one frame of the tank (Config.Boost). Drains while boosting; refills at `regen` per second once
+-- Boost.RegenDelay has passed since the last boost; running dry locks boost until Boost.RecoverShare.
+local function stepTank(dt: number, boosting: boolean, regen: number)
+	local now = os.clock()
+	if boosting then
+		bird.Stamina = math.max(0, bird.Stamina - BO.Drain * dt)
+		bird.BoostSpentAt = now
+		bird.BoostLocked = bird.Stamina <= 0
+	elseif now - bird.BoostSpentAt >= BO.RegenDelay then
+		bird.Stamina = math.min(staminaMax(), bird.Stamina + regen * dt)
+	end
+	if bird.BoostLocked and bird.Stamina >= staminaMax() * BO.RecoverShare then
+		bird.BoostLocked = false
+	end
+	bird.Boosting = boosting
+	bird.Tired = false -- Boost mode has no tired state: climbing is free
+end
+
 -- Look scheme: one frame of flight (Config.FlyLook). The path eases toward where the camera aims; speed has
 -- momentum (diving gains, climbing spends); with no input the bird settles into a slow sinking glide.
 local function stepLook(dt: number, humanoid: Humanoid, root: BasePart, mover: LinearVelocity, aligner: AlignOrientation)
@@ -347,6 +381,10 @@ local function stepLook(dt: number, humanoid: Humanoid, root: BasePart, mover: L
 	local heading = if vel.Magnitude > 1 then vel.Unit else bird.Facing
 	local wish = if dizzy then Vector3.zero else humanoid.MoveDirection
 	local steering = wish.Magnitude > 0.05 and camera ~= nil
+	-- Boost mode: held, steering, not stunned, dashing or in leaves, and the tank not dry or locked.
+	local boost = boostMode
+	local dashing = os.clock() < (bird.DashUntil or 0)
+	local boosting = boost and bird.BoostHeld and steering and not dashing and not inLeaves() and not bird.BoostLocked and bird.Stamina > 0
 
 	if steering then
 		-- MoveDirection is flat and camera-relative: split it into forward and sideways, then tilt forward to the camera's pitch.
@@ -360,7 +398,7 @@ local function stepLook(dt: number, humanoid: Humanoid, root: BasePart, mover: L
 		local aim = look * wish:Dot(flatLook) + right * wish:Dot(right)
 		aim = if aim.Magnitude > 1e-3 then aim.Unit else heading
 		-- Pitch limits: cargo lowers the climb, no stamina forbids it, the ground levels a dive into a skim.
-		local maxClimb = if bird.Tired then -math.rad(LK.TiredGlideDegrees) else math.rad(LK.MaxClimbDegrees) * carry
+		local maxClimb = if bird.Tired and not boost then -math.rad(LK.TiredGlideDegrees) else math.rad(LK.MaxClimbDegrees) * carry
 		local minPitch = -math.rad(LK.MaxDiveDegrees)
 		-- The skim zone grows with sink speed, so a fast dive starts levelling out in time.
 		local skimRange = math.max(LK.SkimHeight, -vel.Y * LK.SkimSeconds)
@@ -382,17 +420,27 @@ local function stepLook(dt: number, humanoid: Humanoid, root: BasePart, mover: L
 		end
 
 		-- Momentum: descending adds speed, climbing spends it; the wings push back toward cruise.
+		-- Boost mode: climbs aim lower than cruise (Config.climbSpeedShare); boosting raises the aim (Config.boostTarget).
+		local target = cruise
+		local accel = LK.Acceleration
+		if boost then
+			target = cruise * Config.climbSpeedShare(math.asin(math.clamp(heading.Y, -1, 1)), maxClimb)
+			if boosting then
+				target = Config.boostTarget(target, carry)
+				accel = BO.Acceleration
+			end
+		end
 		local before = vel.Magnitude
 		local speed = before - heading.Y * LK.SlopeGravity * dt
-		speed = if speed < cruise then math.min(cruise, speed + LK.Acceleration * dt) else math.max(cruise, speed - LK.Drag * dt)
+		speed = if speed < target then math.min(target, speed + accel * dt) else math.max(target, speed - LK.Drag * dt)
 		-- Gains stop at MaxSpeed; a bird already faster (cargo just grabbed) bleeds down instead of snapping.
 		speed = math.min(speed, math.max(LK.MaxSpeed * carry * speedBonus(), math.min(before, speed)))
 		if inLeaves() then
 			speed = math.min(speed, cruise) -- leaves brake at once: no diving or coasting through them
 		end
 		vel = heading * speed
-		-- Climbing on wing power costs stamina; climbing on spare dive speed is free.
-		if vel.Y > 0 and speed <= cruise + 0.5 then
+		-- Climb mode: climbing on wing power costs stamina; climbing on spare dive speed is free.
+		if not boost and vel.Y > 0 and speed <= cruise + 0.5 then
 			bird.Stamina = math.max(0, bird.Stamina - vel.Y * LK.ClimbDrain * dt)
 		end
 	elseif dizzy then
@@ -404,14 +452,18 @@ local function stepLook(dt: number, humanoid: Humanoid, root: BasePart, mover: L
 		flat = if flat.Magnitude > 1e-3 then flat.Unit else bird.Facing
 		vel = vel:Lerp(flat * LK.GlideSpeed * carry - Vector3.yAxis * LK.GlideSinkSpeed, 1 - math.exp(-LK.GlideEase * dt))
 	end
-	if not steering or vel.Y < -1 then
-		bird.Stamina = math.min(staminaMax(), bird.Stamina + LK.StaminaRegenAir * dt)
-	end
-	-- Out of stamina: no climbing until it is back to TiredRecoverShare, so the bird cannot dribble upward on scraps.
-	if bird.Stamina <= 0 then
-		bird.Tired = true
-	elseif bird.Stamina >= staminaMax() * LK.TiredRecoverShare then
-		bird.Tired = false
+	if boost then
+		stepTank(dt, boosting, BO.RegenAir)
+	else
+		if not steering or vel.Y < -1 then
+			bird.Stamina = math.min(staminaMax(), bird.Stamina + LK.StaminaRegenAir * dt)
+		end
+		-- Out of stamina: no climbing until it is back to TiredRecoverShare, so the bird cannot dribble upward on scraps.
+		if bird.Stamina <= 0 then
+			bird.Tired = true
+		elseif bird.Stamina >= staminaMax() * LK.TiredRecoverShare then
+			bird.Tired = false
+		end
 	end
 
 	if os.clock() < (bird.DashUntil or 0) then
@@ -465,9 +517,13 @@ local function step(dt: number)
 	end
 
 	if not bird.Flying then
-		bird.Stamina = math.min(staminaMax(), bird.Stamina + F.StaminaRegenGround * dt)
-		if bird.Stamina >= staminaMax() * LK.TiredRecoverShare then
-			bird.Tired = false -- rested on the ground; stepLook only clears it in the air, and flap() refuses while Tired
+		if boostMode and lookMode then
+			stepTank(dt, false, F.StaminaRegenGround) -- no boost on the ground; the tank refills after Boost.RegenDelay
+		else
+			bird.Stamina = math.min(staminaMax(), bird.Stamina + F.StaminaRegenGround * dt)
+			if bird.Stamina >= staminaMax() * LK.TiredRecoverShare then
+				bird.Tired = false -- rested on the ground; stepLook only clears it in the air, and flap() refuses while Tired
+			end
 		end
 		-- Space / Flap on the ground: a tap hops; holding it, or pressing again mid-hop, takes off (flap()).
 		local held = humanoid.Jump or bird.FlapHeld == true
@@ -570,6 +626,8 @@ local function onCharacter(character: Model)
 	bird.Velocity = Vector3.zero
 	bird.Stamina = staminaMax()
 	bird.Tired = false
+	bird.BoostLocked = false
+	bird.BoostSpentAt = -math.huge
 	bird.StunUntil = 0
 	bird.Character = character
 
@@ -581,7 +639,7 @@ local function onCharacter(character: Model)
 	-- whose spot the Flap button takes.
 	humanoid.UseJumpPower = false
 	humanoid.JumpHeight = 0
-	staminaRing.Adornee = root
+	staminaArc.Adornee = root
 
 	local attachment = Instance.new("Attachment")
 	attachment.Name = "FlightAttachment"
@@ -687,6 +745,14 @@ ContextActionService:BindAction("FlockDive", function(_name, inputState)
 	setDiving(inputState == Enum.UserInputState.Begin)
 	return Enum.ContextActionResult.Pass
 end, false, Enum.KeyCode.LeftControl, Enum.KeyCode.C, Enum.KeyCode.ButtonB)
+
+-- Boost mode: hold Left Shift or L2 (the phone's Boost button below). stepLook decides whether it is spent.
+if boostMode then
+	ContextActionService:BindAction("FlockBoost", function(_name, inputState)
+		bird.BoostHeld = inputState == Enum.UserInputState.Begin
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL2)
+end
 
 local lastSquawk = 0
 local function squawk()
@@ -1195,6 +1261,8 @@ local flapButton = actionButton("Flap", FL, ARC.Flap.X, ARC.Flap.Y, "Flap", "Fla
 local squawkButton = actionButton("Squawk", SQ, ARC.Squawk.X, ARC.Squawk.Y, "Squawk", "Squawk", nil, H.SquawkRing)
 local peckButton = actionButton("Peck", PK, ARC.Peck.X, ARC.Peck.Y, "Peck", "Peck", nil, H.PeckRing, H.PeckIconShare)
 local diveButton = actionButton("Dive", DV, DIVE_AT.X, DIVE_AT.Y, "Dive", "Dive") -- Classic only
+-- Boost (Look scheme, Boost mode) takes Dive's slot: the two never show together.
+local boostButton = actionButton("Boost", H.Boost, DIVE_AT.X, DIVE_AT.Y, "Boost", "Boost", nil, H.BoostRing)
 local grabButton = actionButton("Grab", GR, ARC.Grab.X, ARC.Grab.Y, "Grab", "Grab", nil, nil, H.GrabIconShare)
 grabButton.Button.Visible = false
 grabButton:setLook(C.Yellow, H.GrabOpacity)
@@ -1215,7 +1283,7 @@ local function keycap(name: string, ring: Color3?)
 	caption.Interactable = false
 	return { Name = name, Button = round.Button, Face = round.Face, Key = text, Caption = caption }
 end
-local keycaps = { keycap("Flap", H.FlapRing), keycap("Grab"), keycap("Squawk", H.SquawkRing), keycap("Peck", H.PeckRing) }
+local keycaps = { keycap("Flap", H.FlapRing), keycap("Grab"), keycap("Squawk", H.SquawkRing), keycap("Peck", H.PeckRing), keycap("Boost", H.BoostRing) }
 local grabKey = keycaps[2]
 -- Hold progress for a trophy grab: a ring around the Grab button.
 local setHoldRing = UIStyle.dotRing(grabButton.Face, H.RingDots, GR / 2 + 4, 5)
@@ -1231,6 +1299,16 @@ end)
 flapButton.Button.InputEnded:Connect(function(input)
 	if isPress(input) then
 		bird.FlapHeld = false
+	end
+end)
+boostButton.Button.InputBegan:Connect(function(input)
+	if isPress(input) then
+		bird.BoostHeld = true
+	end
+end)
+boostButton.Button.InputEnded:Connect(function(input)
+	if isPress(input) then
+		bird.BoostHeld = false
 	end
 end)
 diveButton.Button.InputBegan:Connect(function(input)
@@ -1318,10 +1396,12 @@ local function updateControls()
 	local resultsUp = results ~= nil and results.Visible
 	actions.Visible = touch and not resultsUp
 	diveButton.Button.Visible = not lookMode
+	boostButton.Button.Visible = lookMode and boostMode
+	boostButton:setDim(bird.BoostLocked) -- ran dry: dimmed until the tank is back to Boost.RecoverShare
 	grabButton.Button.Visible = grabShown
 	-- First match: labels under the buttons, the arc raised to fit them.
 	local labels = player:GetAttribute("Guide") == true
-	for _, button in { flapButton, squawkButton, peckButton, diveButton, grabButton } do
+	for _, button in { flapButton, squawkButton, peckButton, diveButton, boostButton, grabButton } do
 		if button.Caption then
 			button.Caption.Visible = labels
 		end
@@ -1358,13 +1438,16 @@ local function updateControls()
 	squawkButton:setLook(C.White, if squawkReady then H.ActionOpacity else H.ActionCooldownOpacity)
 	squawkButton:setDim(not squawkReady)
 
-	-- Stamina ring: hidden when full, red under 25%.
+	-- Stamina arc: always shown; red when low, while boost is locked (Boost mode) or dizzy (Climb mode).
 	local fraction = math.clamp(bird.Stamina / staminaMax(), 0, 1)
-	staminaRing.Enabled = fraction < 0.999 and bird.Root ~= nil and not resultsUp
-	local lit = math.ceil(fraction * RING_DOTS)
-	local color = if fraction < 0.25 or isDizzy() then C.Red else C.Blue
-	for index, dot in ringDots do
-		dot.BackgroundColor3 = if index <= lit then color else C.Charcoal
+	staminaArc.Enabled = bird.Root ~= nil and not resultsUp
+	local lit = math.ceil(fraction * ARC_SEGMENTS)
+	local alarm = if boostMode and lookMode then bird.BoostLocked else isDizzy()
+	local color = if fraction < BO.LowShare or alarm then C.Red else C.Blue
+	for index, segment in arcSegments do
+		local on = index <= lit
+		segment.BackgroundColor3 = if on then color else C.Charcoal
+		segment.BackgroundTransparency = if on then 0 else H.StaminaArcEmptyTransparency
 	end
 end
 

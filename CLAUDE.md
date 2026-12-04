@@ -167,6 +167,8 @@ mean the change is fun. I approve after a playtest.
 - **Loot models** (`experiment/match`): Fries, Hot dog, Soda six-pack, Bread piece, Pizza, Wedding cake, Pretzel, Watermelon, Picnic basket and Donut show imported models welded inside their invisible grey-box part (LootLook). The templates are `ServerStorage.LootModels`, kept in `src/ServerStorage/LootModels.rbxm` (Rojo syncs it to Studio, not back). See Architecture "How loot models work".
 - **Admin panel** (`experiment/match`): F2 on PC, hammer button on phone, for `Config.Admin.UserIds` (anyone in Studio). Its GUI template is `ServerStorage.FlockHeistAdminGui`, saved in the place (the Admin Panel v3 look), not in `src/`. `/event` and `/growth` now work for admins in live servers. See Architecture "How the admin panel works".
 
+- **Flight boost** (`experiment/match`): `Config.Flight.StaminaMode` is "Boost" (stamina is a boost tank: hold Shift, L2 or the phone Boost button; climbing is free but slower; bots boost by the same rules) or "Climb" (the old stamina). See Architecture "How flight works" and [[Flight Boost Design]].
+
 - **Saving and the stat ladder exist on `experiment/raid` only** (Progression Plan steps 1 and 2). Saves go to the test store `Config.Data.StoreName` = "FlockHeist_Test_v1"; the Lift upgrade perch is replaced by the Upgrades panel (U).
 
 - The six prototype scripts are installed in Studio and run without errors. In scripted playtests these all work: flight, landing, banking, Lift upgrade, the Vendor's chase and swat, squawk distraction, and abandoned loot returning home.

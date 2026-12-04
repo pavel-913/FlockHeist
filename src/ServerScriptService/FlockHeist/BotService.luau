@@ -16,8 +16,10 @@
 --             StuckSeconds it re-routes through the nearest waypoint. It never teleports. Arriving (food, trophy,
 --             perch, nest) it slows within ArriveSlowRadius and sinks straight down within ArriveStopRadius; a carrier
 --             standing in its bank zone does not take off until the bank completes.
---   Debug     Debug* attributes on its Folder (Banks, Raids, Pecks, Stuck, Target, TargetAt) feed the admin debug
---             view and the soak test.
+--   Debug     Debug* attributes on its Folder (Banks, Raids, Pecks, Stuck, Target, TargetAt, Boost, Tank) feed the
+--             admin debug view and the soak test.
+--   Boost     in Config.Flight.StaminaMode "Boost" it spends its tank by the player's rules (Config.Boost) when
+--             wantsBoost says so: fleeing, chasing a near raider, carrying home after a danger, racing to rare loot.
 --   Grabbing  it lands within the grab prompt's reach, holds for Config.grabSeconds, then grabs through the
 --             same CargoService path as the prompt. Loot too heavy for its Lift: it lets go.
 --   Jobs      Gather (food, home, land, bank), Raid (a trophy off another nest, home), Defend (home when
@@ -50,6 +52,9 @@ local Hawk = require(script.Parent:WaitForChild("Hawk"))
 local B = Config.Bots
 local F = Config.Flight
 local LK = Config.FlyLook
+local BO = Config.Boost
+-- Config.Flight.StaminaMode "Boost": the tank is a boost (Config.Boost), climbs and flaps are free, as for a player.
+local boostMode = F.StaminaMode == "Boost"
 
 local BotService = {}
 
@@ -80,6 +85,12 @@ local function newBrain(bot, personality: string)
 		Stamina = F.StaminaMax,
 		Tired = false,
 		LastFlap = -math.huge,
+		WantBoost = false, -- set by think (wantsBoost); stepFlight boosts only when the rules allow
+		Boosting = false,
+		BoostLocked = false, -- ran dry: no boost until the tank is back to Boost.RecoverShare
+		BoostSpentAt = -math.huge,
+		DangerUntil = 0, -- a danger was seen: a carrier boosts home until then
+		RaceSpent = false, -- a race to rare loot used its share of the tank: no race boost until full
 		StunUntil = 0,
 		SpinUntil = 0,
 		WindupUntil = 0,
@@ -182,11 +193,13 @@ end
 
 -- One flap, by FlightClient's Look rules: cooldown, stamina, not tired or dizzy; weaker with heavy cargo.
 local function flap(b, now: number): boolean
-	if now - b.LastFlap < LK.FlapCooldown or isDizzy(b, now) or b.Stamina < LK.FlapCost or b.Tired then
+	if now - b.LastFlap < LK.FlapCooldown or isDizzy(b, now) or (not boostMode and (b.Stamina < LK.FlapCost or b.Tired)) then
 		return false
 	end
 	b.LastFlap = now
-	b.Stamina -= LK.FlapCost
+	if not boostMode then
+		b.Stamina -= LK.FlapCost
+	end
 	Sfx.play("Flap", b.Root)
 	if not b.Flying then
 		startFlying(b)
@@ -228,6 +241,34 @@ local function groundBelow(b, distance: number): boolean
 	return Workspace:Raycast(b.Root.Position, Vector3.new(0, -distance, 0), groundParams) ~= nil
 end
 
+-- Boost mode's tank, as FlightClient's stepTank: drains while boosting, refills Boost.RegenDelay after the last boost,
+-- locks at empty until Boost.RecoverShare.
+local function stepTank(b, dt: number, now: number, boosting: boolean, regen: number)
+	local full = staminaMax(b.Bot)
+	if boosting then
+		b.Stamina = math.max(0, b.Stamina - BO.Drain * dt)
+		b.BoostSpentAt = now
+		b.BoostLocked = b.Stamina <= 0
+	elseif now - b.BoostSpentAt >= BO.RegenDelay then
+		b.Stamina = math.min(full, b.Stamina + regen * dt)
+	end
+	if b.BoostLocked and b.Stamina >= full * BO.RecoverShare then
+		b.BoostLocked = false
+	end
+	b.Tired = false
+	if b.Boosting ~= boosting then
+		b.Boosting = boosting
+		b.Bot:SetAttribute("DebugBoost", boosting) -- for playtests and the soak test
+	end
+end
+
+-- Climb mode's air regen (gliding, sinking, arriving); Boost mode refills through stepTank instead.
+local function regenAir(b, dt: number)
+	if not boostMode then
+		b.Stamina = math.min(staminaMax(b.Bot), b.Stamina + LK.StaminaRegenAir * dt)
+	end
+end
+
 local function stepFlight(b, dt: number, now: number)
 	local root = b.Root
 	if not root or root.Anchored then
@@ -243,14 +284,19 @@ local function stepFlight(b, dt: number, now: number)
 	impactParams.FilterDescendantsInstances = own
 	groundParams.FilterDescendantsInstances = own
 	if not b.Flying then
-		b.Stamina = math.min(staminaMax(bot), b.Stamina + F.StaminaRegenGround * dt)
-		if b.Stamina >= staminaMax(bot) * LK.TiredRecoverShare then
-			b.Tired = false -- rested on the ground (the flap below refuses while Tired)
+		if boostMode then
+			stepTank(b, dt, now, false, F.StaminaRegenGround)
+		else
+			b.Stamina = math.min(staminaMax(bot), b.Stamina + F.StaminaRegenGround * dt)
+			if b.Stamina >= staminaMax(bot) * LK.TiredRecoverShare then
+				b.Tired = false -- rested on the ground (the flap below refuses while Tired)
+			end
 		end
-		-- It rests until it has the stamina for a real flight, rather than hopping up and sinking straight back.
+		-- It rests until it has the stamina for a real flight, rather than hopping up and sinking straight back
+		-- (Boost mode: flying costs nothing, so it rests only while dizzy or banking).
 		-- A carrier standing in its nest's bank zone stays down until the bank completes (Config.Bank.LandSeconds).
 		local banking = bot:GetAttribute("Carrying") ~= nil and NestService.findBankNest(root.Position, { bot }) ~= nil
-		b.Resting = b.WantFly and (dizzy or banking or b.Stamina < staminaMax(bot) * B.TakeOffShare)
+		b.Resting = b.WantFly and (dizzy or banking or (not boostMode and b.Stamina < staminaMax(bot) * B.TakeOffShare))
 		if b.WantFly and not b.Resting then
 			flap(b, now)
 		end
@@ -273,6 +319,7 @@ local function stepFlight(b, dt: number, now: number)
 	-- the powered flight's back-off climb brings it up first.
 	local arriving = b.Land and #b.Path == 1 and spot ~= nil and toSpot.Magnitude <= B.ArriveSlowRadius and root.Position.Y > spot.Y
 	local overSpot = arriving and toSpot.Magnitude <= B.ArriveStopRadius
+	local boosting = false -- only in powered flight below, as a player only boosts while steering
 	if dizzy then
 		local ease = math.exp(-LK.GlideEase * dt)
 		vel = Vector3.new(vel.X * ease, math.max(vel.Y - F.Gravity * dt, -F.DizzySinkSpeed), vel.Z * ease)
@@ -287,7 +334,7 @@ local function stepFlight(b, dt: number, now: number)
 			up = math.clamp((goal.Y - root.Position.Y) * 2, -B.DescendSpeed, B.DescendSpeed)
 		end
 		vel = vel:Lerp(horizontal + Vector3.yAxis * up, 1 - math.exp(-B.ArriveEase * dt))
-		b.Stamina = math.min(staminaMax(bot), b.Stamina + LK.StaminaRegenAir * dt)
+		regenAir(b, dt)
 	elseif not goal or b.Tired then
 		-- The no-input glide (Look scheme), turning toward the landing spot if there is one. A tired bird lets go
 		-- of the input too (as a player would), so it sinks, gets stamina back in the air and lands to rest.
@@ -296,7 +343,7 @@ local function stepFlight(b, dt: number, now: number)
 			heading = Hawk.turnToward(heading, flat(goal - root.Position).Unit, math.rad(B.TurnRateDegrees) * dt)
 		end
 		vel = vel:Lerp(heading * LK.GlideSpeed * carry - Vector3.yAxis * LK.GlideSinkSpeed, 1 - math.exp(-LK.GlideEase * dt))
-		b.Stamina = math.min(staminaMax(bot), b.Stamina + LK.StaminaRegenAir * dt)
+		regenAir(b, dt)
 	else
 		local to = goal - root.Position
 		local want = if to.Magnitude > 0.1 then to.Unit else b.Facing
@@ -319,25 +366,38 @@ local function stepFlight(b, dt: number, now: number)
 		end
 		local aim = level * math.cos(pitch) + Vector3.yAxis * math.sin(pitch)
 		local heading = Hawk.turnToward(if vel.Magnitude > 1 then vel.Unit else b.Facing, aim, math.rad(B.TurnRateDegrees) * dt)
+		-- Boost mode, as FlightClient: climbs aim lower than cruise; boosting raises the aim (Config.boostTarget).
+		local target, accel = cruise, LK.Acceleration
+		if boostMode then
+			local dashing = now < b.DashUntil
+			boosting = b.WantBoost and not dashing and not bot:GetAttribute("InLeaves") and not b.BoostLocked and b.Stamina > 0
+			target = cruise * Config.climbSpeedShare(math.asin(math.clamp(heading.Y, -1, 1)), maxClimb)
+			if boosting then
+				target, accel = Config.boostTarget(target, carry), BO.Acceleration
+			end
+		end
 		local speed = vel.Magnitude - heading.Y * LK.SlopeGravity * dt
-		speed = if speed < cruise then math.min(cruise, speed + LK.Acceleration * dt) else math.max(cruise, speed - LK.Drag * dt)
+		speed = if speed < target then math.min(target, speed + accel * dt) else math.max(target, speed - LK.Drag * dt)
 		speed = math.min(speed, LK.MaxSpeed * carry * speedBonus(bot))
 		if bot:GetAttribute("InLeaves") then
 			speed = math.min(speed, cruise)
 		end
 		vel = heading * speed
-		if vel.Y > 0 and speed <= cruise + 0.5 then
+		if not boostMode and vel.Y > 0 and speed <= cruise + 0.5 then
 			b.Stamina = math.max(0, b.Stamina - vel.Y * LK.ClimbDrain * dt)
 		elseif vel.Y < -1 then
-			b.Stamina = math.min(staminaMax(bot), b.Stamina + LK.StaminaRegenAir * dt)
+			regenAir(b, dt)
 		end
 		b.Velocity = vel
 		-- Flaps only while it has stamina to spare: flapping at every chance ran bots dry and grounded them.
-		if to.Y > B.FlapBelowStuds and b.Stamina >= staminaMax(bot) * B.FlapReserveShare and flap(b, now) then
+		-- Boost mode: flaps are free.
+		if to.Y > B.FlapBelowStuds and (boostMode or b.Stamina >= staminaMax(bot) * B.FlapReserveShare) and flap(b, now) then
 			vel = b.Velocity
 		end
 	end
-	if b.Stamina <= 0 then
+	if boostMode then
+		stepTank(b, dt, now, boosting, BO.RegenAir)
+	elseif b.Stamina <= 0 then
 		b.Tired = true
 	elseif b.Stamina >= staminaMax(bot) * LK.TiredRecoverShare then
 		b.Tired = false
@@ -838,6 +898,34 @@ local function stepJob(b, now: number)
 	end
 end
 
+-- When a bot spends boost (Flight Boost Design): fleeing; chasing a raider within BoostChaseRadius; carrying home
+-- after a danger; racing to a Shiny-or-better (Roll) or announced (Rare) loot while the tank is above BoostRaceShare.
+-- stepFlight still refuses it while arriving, dizzy, dashing, in leaves or locked.
+local function wantsBoost(b, now: number): boolean
+	local bot = b.Bot
+	if b.Job == "Flee" then
+		return true
+	end
+	if bot:GetAttribute("Carrying") ~= nil then
+		return now < b.DangerUntil
+	end
+	if b.Job == "Defend" then
+		local thief = b.JobData and b.JobData.Thief
+		local thiefRoot = thief and thief.Parent and rootOf(thief)
+		return thiefRoot ~= nil and (thiefRoot.Position - b.Root.Position).Magnitude <= B.BoostChaseRadius
+	end
+	-- A race stops at BoostRaceShare and waits for a full tank before the next, not a 0.2 s blip each time it refills past it.
+	local full = staminaMax(bot)
+	if b.Stamina <= full * B.BoostRaceShare then
+		b.RaceSpent = true
+	elseif b.Stamina >= full then
+		b.RaceSpent = false
+	end
+	local part = b.Target
+	local special = part ~= nil and (part:GetAttribute("Roll") ~= nil or part:GetAttribute("Rare") ~= nil)
+	return special and not b.RaceSpent
+end
+
 local function think(b, now: number)
 	local bot = b.Bot
 	if not b.Root or not b.Root.Parent then
@@ -861,6 +949,7 @@ local function think(b, now: number)
 	b.WasCarrying = carrying
 
 	if not running() then
+		b.WantBoost = false
 		if b.Job ~= "Rest" then
 			b.Pending = nil
 			startJob(b, "Rest", nil)
@@ -873,6 +962,9 @@ local function think(b, now: number)
 
 	-- A danger: flee (FleeChance), after the reaction delay, so a dodge can come late.
 	local from = danger(b)
+	if from then
+		b.DangerUntil = now + B.FleeSeconds -- a carrier boosts home for as long as a flee would last
+	end
 	if from and b.Job ~= "Flee" and now >= b.DangerQuietUntil and not (b.Pending and b.Pending.Job == "Flee") then
 		b.DangerQuietUntil = now + B.FleeSeconds
 		local p = B.Personalities[b.Personality]
@@ -926,6 +1018,8 @@ local function think(b, now: number)
 		setStep(b, "Idle")
 	end
 	stepRoute(b, now)
+	b.WantBoost = boostMode and wantsBoost(b, now)
+	bot:SetAttribute("DebugTank", math.floor(b.Stamina))
 	-- For the admin debug view (AdminClient): where it is headed and what that is.
 	local thief = b.Job == "Defend" and b.JobData and b.JobData.Thief
 	bot:SetAttribute("DebugTargetAt", b.LandSpot or b.Goal)

@@ -515,6 +515,7 @@ selfCheck(UIStyle.scaleFor(Vector2.new(844, 390)) == 1 and UIStyle.scaleFor(Vect
 -- One scaling rule for the whole HUD (Config.Hud): touch scales from a 375-point-high phone, mouse and
 -- keyboard from a 720-high screen, each clamped. Menus keep scaleFor above.
 local Hud = require(script.Parent:WaitForChild("Config")).Hud
+local Flight = require(script.Parent:WaitForChild("Config")).Flight
 
 function UIStyle.hudScaleFor(viewport: Vector2, touch: boolean): number
 	if touch then
@@ -652,6 +653,7 @@ UIStyle.LineIcons = {
 	Up = { { "L", 0.5, 0.82, 0.5, 0.2 }, { "L", 0.24, 0.46, 0.5, 0.2, 0.76, 0.46 } },
 	Down = { { "L", 0.5, 0.18, 0.5, 0.8 }, { "L", 0.24, 0.54, 0.5, 0.8, 0.76, 0.54 } },
 	Chevrons = { { "L", 0.22, 0.5, 0.5, 0.24, 0.78, 0.5 }, { "L", 0.22, 0.78, 0.5, 0.52, 0.78, 0.78 } },
+	Boost = { { "L", 0.36, 0.24, 0.6, 0.5, 0.36, 0.76 }, { "L", 0.58, 0.24, 0.82, 0.5, 0.58, 0.76 }, { "L", 0.12, 0.5, 0.3, 0.5 } }, -- forward chevrons and a speed line
 	Lock = {
 		rect(0.22, 0.46, 0.78, 0.84),
 		{ "C", 0.5, 0.42, 0.18, { 0, 0, 1, 0.42 } },
@@ -984,20 +986,23 @@ UIStyle.Layout = {
 -- PC: one centred row of round keycaps on the bottom margin, labels under them. Each script places its own
 -- keycaps with UIStyle.keyRowOffset (FlightClient: Flap, Grab, Squawk, Peck; HudClient: Upgrades, Lock).
 UIStyle.KeyRow = {
-	Order = { "Flap", "Grab", "Squawk", "Peck", "Upgrades", "Lock" },
-	Keys = { Flap = "Space", Grab = "E", Squawk = "Q", Peck = "R", Upgrades = "U", Lock = "L" },
+	Order = { "Flap", "Boost", "Grab", "Squawk", "Peck", "Upgrades", "Lock" },
+	Keys = { Flap = "Space", Boost = "Shift", Grab = "E", Squawk = "Q", Peck = "R", Upgrades = "U", Lock = "L" },
 	Size = 44, -- keycap face
 	Gap = 24, -- between faces (room for an "Upgrades" label under each)
 	Label = Hud.ActionLabelLift, -- label height under the face; the labels sit on the bottom margin
 }
 
 -- A keycap's face centre: (x from the screen centre, height above the screen bottom), in points. Upgrades
--- drops out of the row in WildPigeons growth (no shop) and the row closes up. nil for a name not in the row.
+-- drops out of the row in WildPigeons growth (no shop), Boost outside Boost mode, and the row closes up. nil for a
+-- name not in the row.
 function UIStyle.keyRowOffset(name: string): Vector2?
 	local row = UIStyle.KeyRow
+	local boost = Flight.StaminaMode == "Boost" and Flight.Scheme == "Look"
 	local names = {}
 	for _, n in row.Order do
-		if n ~= "Upgrades" or script.Parent:GetAttribute("GrowthMode") ~= "WildPigeons" then
+		local shown = if n == "Upgrades" then script.Parent:GetAttribute("GrowthMode") ~= "WildPigeons" elseif n == "Boost" then boost else true
+		if shown then
 			table.insert(names, n)
 		end
 	end

@@ -593,6 +593,7 @@ function createCargo(entry, folder: Instance)
 	local look = LootLook.build(part, def)
 	if entry.Rarity then
 		dressRare(part, entry.Rarity)
+		part:SetAttribute("Rare", entry.Rarity) -- bots race for it (BotService.wantsBoost), as they see a player's view
 		if entry.OneOff then
 			CollectionService:AddTag(part, "FlockHeistRare") -- the compass shows loose rare spawns
 		end
