@@ -9,7 +9,7 @@
 --   outline(part, color)      a rarity outline on the look (or the grey-box part); "rainbow" cycles its colour
 --   setPiece(look, name, on)  shows or hides one piece; setVisible(look, on) the whole look
 --
--- Loot without a Model (Pretzel, Watermelon, Picnic basket, Donut) keeps its grey-box part; build returns nil.
+-- Loot without a Model keeps its grey-box part; build returns nil.
 
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")

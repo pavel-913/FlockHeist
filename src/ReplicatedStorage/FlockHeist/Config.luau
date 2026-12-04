@@ -1148,6 +1148,7 @@ Config.Loot = {
 		Value = 21,
 		SpawnSize = "Medium",
 		Size = Vector3.new(3, 0.8, 2.6),
+		Model = "pretzel",
 		Color = Color3.fromRGB(165, 95, 40),
 	},
 	{
@@ -1159,6 +1160,7 @@ Config.Loot = {
 		SpawnSize = "Large",
 		Size = Vector3.new(4, 4, 4),
 		Shape = "Ball",
+		Model = "watermelon",
 		Color = Color3.fromRGB(60, 150, 70),
 	},
 	{
@@ -1169,6 +1171,7 @@ Config.Loot = {
 		Value = 91,
 		SpawnSize = "Large",
 		Size = Vector3.new(5, 3, 3.5),
+		Model = "picnic_basket",
 		Color = Color3.fromRGB(190, 140, 80),
 	},
 }
