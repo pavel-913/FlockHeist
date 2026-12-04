@@ -1025,7 +1025,6 @@ end
 -- Birds in the match (Difficulty spec 4): the players, then the server's bots in ReplicatedStorage.FlockHeist.Bots
 -- (one Folder each: attributes UserId, DisplayName, Bot; children leaderstats and Character, an ObjectValue).
 -- A bird: { UserId, DisplayName, Bot, Instance (the Player or the bot's Folder; both hold leaderstats), Player?, Character? }.
-UIStyle.BotMark = "bot" -- the mark beside a bot's name
 local function birdOf(source: Instance)
 	if source:IsA("Player") then
 		return { UserId = source.UserId, DisplayName = source.DisplayName, Bot = false, Instance = source, Player = source, Character = source.Character }
@@ -1075,11 +1074,6 @@ function UIStyle.bird(userId: number?)
 		end
 	end
 	return nil
-end
-
--- A name with the bot mark after it for a bot (where the mark has no room of its own: plates, world tags).
-function UIStyle.birdName(name: string, bot: boolean?): string
-	return if bot then string.format("%s (%s)", name, UIStyle.BotMark) else name
 end
 
 -- UI Kit v1 (docs/01 Design/UI Kit v1 - Assets and Build Guide.md): ForgeGUI image pieces on Pavel's account.

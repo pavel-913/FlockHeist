@@ -185,7 +185,7 @@ RunService.RenderStepped:Connect(function()
 	elseif tagNest then
 		local ownerId = tagNest:GetAttribute("OwnerId")
 		local owner = UIStyle.bird(ownerId) -- a player or a bot
-		tagText.Text = if owner then UIStyle.birdName(owner.DisplayName, owner.Bot) elseif ownerId then "Someone" else string.format("Free spot x%.3g", tagNest:GetAttribute("Multiplier") or 1)
+		tagText.Text = if owner then owner.DisplayName elseif ownerId then "Someone" else string.format("Free spot x%.3g", tagNest:GetAttribute("Multiplier") or 1)
 		local icon = if owner then nestLocked(tagNest, now) else nil
 		tagIcon.Image = icon or ""
 		tagIcon.Visible = icon ~= nil
@@ -195,7 +195,7 @@ RunService.RenderStepped:Connect(function()
 		tag.Enabled = true
 		tagBird = nil
 	elseif tagBird then
-		tagText.Text = UIStyle.birdName(tagBird.DisplayName, tagBird.Bot)
+		tagText.Text = tagBird.DisplayName
 		tagIcon.Visible = false
 		tag.Adornee = tagBird.Character.Head
 		tag.StudsOffset = Vector3.new(0, L.NameHeight, 0)

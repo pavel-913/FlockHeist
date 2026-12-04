@@ -308,7 +308,7 @@ local function plate(parent: Instance, place: number, entry, x: number, y: numbe
 		left += R.Medal + R.PlatePad / 2
 	end
 	local textWidth = R.PlateSize.X - left - R.PlatePad
-	local name = UIStyle.kitText({ Name = "Name", Text = if you then "You" else UIStyle.birdName(entry.Name, entry.Bot), Dark = you, TextSize = K.Text.Small, XAlign = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(textWidth, K.Text.Small + 2), Position = UDim2.fromOffset(left, R.PlateNameTop), Parent = item })
+	local name = UIStyle.kitText({ Name = "Name", Text = if you then "You" else entry.Name, Dark = you, TextSize = K.Text.Small, XAlign = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(textWidth, K.Text.Small + 2), Position = UDim2.fromOffset(left, R.PlateNameTop), Parent = item })
 	name.TextTruncate = Enum.TextTruncate.AtEnd
 	UIStyle.icon({ Image = K.Images.Crumb, Size = UDim2.fromOffset(R.PlateCrumb, R.PlateCrumb), Position = UDim2.fromOffset(left, R.PlateScoreTop), Parent = item })
 	UIStyle.kitText({ Name = "Score", Text = commas(entry.Score), Dark = you, TextSize = K.Text.Panel, XAlign = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(textWidth - R.PlateCrumb - 4, R.PlateCrumb), Position = UDim2.fromOffset(left + R.PlateCrumb + 4, R.PlateScoreTop), Parent = item })

@@ -71,7 +71,7 @@ A lone player always has rivals to raid and rivals who raid them. Bots must be *
 ### Rules
 
 - **Fill to 6 birds** per server when there are fewer players (Config.Bots.FillTo). When a player joins, a bot leaves at the next match start.
-- A bot owns a nest spot like a player and counts in the standings under its name only, with no bot mark (Pavel, 2026-12-04: nobody cares whether a bird is a bot), and silly names ("Pidge", "Gary", "Crumbs McGee").
+- A bot owns a nest spot like a player and shows under its name only, in the standings and everywhere else, with no bot mark (Pavel, 2026-12-04: nobody cares whether a bird is a bot), and silly names ("Pidge", "Gary", "Crumbs McGee").
 - **Bots follow every player rule:** Lift, carry speed, grab time, land to bank, lock only at their nest, heat, humans, hawk. **No hidden bonuses, no loot or Crumbs from nothing.**
 - They don't earn XP or Feathers, and their results don't count for quests.
 

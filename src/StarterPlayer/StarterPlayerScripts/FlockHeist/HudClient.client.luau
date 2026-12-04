@@ -1115,7 +1115,7 @@ remotes:WaitForChild("RaidAlert").OnClientEvent:Connect(function(_nestPosition: 
 	local takenAt = os.clock()
 	push({
 		Kind = "Danger",
-		Headline = if thief then string.format(RAID_TEXT, UIStyle.birdName(thief.DisplayName, typeof(thief) == "table" and thief.Bot == true)) else RAID_TEXT_NO_THIEF,
+		Headline = if thief then string.format(RAID_TEXT, thief.DisplayName) else RAID_TEXT_NO_THIEF,
 		Seconds = Config.Raid.AlertSeconds,
 		Track = if part and part.Parent and seconds then part else nil, -- showNext() drops it if the trophy goes first
 		Action = if part and part.Parent and seconds

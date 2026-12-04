@@ -7,11 +7,11 @@ updated: 2026-12-04
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
-## 2026-12-04: The standings don't mark bots
+## 2026-12-04: Bots are never marked as bots
 
-**Decision:** The standings show every bird by name; the grey "bot" mark is gone. The pill is 184 wide (the kit's 156 cut most names to three letters).
+**Decision:** Every bird shows by name only: the standings lost the grey "bot" mark, and world tags, the raid banner and the podium lost "(bot)". The pill is 184 wide (the kit's 156 cut most names to three letters).
 **Why:** Pavel: nobody cares whether a bird is a bot or a player.
-**Trade-off:** Name tags, the raid banner and the podium still add "(bot)" (`UIStyle.birdName`); not changed yet.
+**Trade-off:** Players can't tell a bot from a person. Ties still rank players above bots.
 
 ## 2026-12-04: The pigeon is the imported mesh model, animated by code on the old joints
 
