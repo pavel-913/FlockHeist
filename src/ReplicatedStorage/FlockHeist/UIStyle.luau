@@ -1116,6 +1116,8 @@ UIStyle.Kit = {
 		GlyphUpgrades = ConfigIcons.Upgrades,
 		GlyphBack = asset(75374749030777), -- 256 x 256, UI Kit v1 - Menu Screens section 8
 		Chest = asset(99389505961362), -- the weekly chest; Menu Screens section 8
+		SpeciesCrow = asset(82440771059965), -- Bird select portraits (section 8); the Pigeon's is Bird
+		Collar = asset(112613373516919), -- white, tinted with the collar colour
 		GlyphLock = asset(80646373082736), -- not in Config.Icons: its Lock is the coloured padlock on world tags
 		GlyphGrab = ConfigIcons.Grab,
 		Ribbon = asset(106480247321420), -- 773 x 227
@@ -1238,7 +1240,7 @@ UIStyle.Lobby = {
 -- The menu's own screens (UI Kit v1 - Menu Screens, section 3): Bird, Shop, Skills, Quests, each full screen
 -- under one shared header. Points at 844 x 390 inside the device safe area, like the Lobby.
 UIStyle.Screens = {
-	Titles = { Bird = "CHOOSE YOUR BIRD", Shop = "SHOP", Skills = "SKILLS", Quests = "QUESTS" },
+	Titles = { Bird = "CHOOSE YOUR BIRD", Shop = "SHOP", Skills = "SKILLS", Quests = "QUESTS", Records = "RECORDS" },
 	HeaderTop = 4,
 	BackSize = Vector2.new(50, 46), -- right of Roblox's buttons
 	BackGlyph = 24,
@@ -1275,6 +1277,33 @@ UIStyle.Screens = {
 		ChestIcon = 50,
 		DividerTransparency = 0.6, -- a 1-point Outline line
 		DailyNote = "Rewards are paid the moment a quest is done. Nothing to claim, nothing to miss.",
+	},
+	-- Bird select (section 4): species cards on the left, the real bird on its perch unblurred in the middle with its
+	-- name under it, the detail panel on the right.
+	Bird = {
+		CardSize = Vector2.new(190, 56),
+		CardGap = 6,
+		CardPad = 10, -- card edge to portrait, portrait to text
+		Portrait = 40,
+		CardCorner = 12, -- the yellow outline round the card being viewed
+		ViewedStroke = 3,
+		StatusIcon = 14, -- padlock and feather on a locked card
+		PanelSize = Vector2.new(260, 318), -- at most; shorter to fit
+		Pad = 14,
+		LabelGap = 6, -- a section label (PLAYSTYLE, COLLAR) to what it names
+		LineIcon = 16, -- the strength and weakness arrows
+		Swatch = 44,
+		SwatchGap = 10,
+		SwatchCorner = 10,
+		SwatchStroke = 3, -- the yellow box round the equipped collar
+		SwatchFill = hex("13172F"), -- behind each collar
+		LockedTransparency = 0.55, -- a collar not owned yet
+		DividerTransparency = 0.6,
+		ButtonHeight = 46,
+		NameBottom = 14, -- the name and tagline under the bird, this far above the bottom
+		NoAbility = "No ability yet: every bird plays the same for now.",
+		EarnText = "Earn %d more by playing matches and quests",
+		EnoughText = "You have enough Feathers",
 	},
 }
 

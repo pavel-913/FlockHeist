@@ -7,12 +7,13 @@
 --             the camera at it.
 --   Hub       the first screen, UI Kit v1 (UIStyle.Kit, UIStyle.Lobby): logo, profile, Shop/Bird/Skills,
 --             Records/Invite, daily quests, the match panel and PLAY (Ready, Ready and waiting, Play).
---   Screens   Bird (also the profile and Records), Shop, Skills and Quests (from the quests panel) each fill the
+--   Screens   Bird (also the profile), Shop, Skills, Quests (from the quests panel) and Records each fill the
 --             screen under a shared header (UIStyle.Screens: Back, title, next-match chip, Feathers). Back returns
 --             to the hub. They never open while a match runs (their hub buttons dim); if the match starts while one
---             is open, a "The match is on" toast takes the player back. Inside, each still draws its old list on
---             the cream panel until its own layout is built (UI Kit v1 - Menu Screens). Quests has its own: navy
---             Daily and (Config.WeeklyQuests on) Weekly panels with their reset countdowns.
+--             is open, a "The match is on" toast takes the player back. Bird and Quests have their own layouts
+--             (UI Kit v1 - Menu Screens): Bird select (species cards, the real bird unblurred, a detail panel with
+--             collars and UNLOCK / SELECT), and navy Daily and (Config.WeeklyQuests on) Weekly quest panels. Shop,
+--             Skills and Records still draw their old lists on the cream panel.
 --   Data      the Progress remote sends the saved progress; every press goes out on the Menu remote and the
 --             answer comes back as a new Progress. Lists and numbers: Config.Progress, Skills, Species,
 --             Cosmetics, Quests, Shop.
@@ -104,6 +105,7 @@ contentEdge.Parent = content
 
 local state = nil -- the last Progress from the server
 local tab: string? = nil -- the open screen, nil on the hub
+local viewed: string? = nil -- Bird select: the species in the panel; nil: the selected one (openTab resets it)
 local contentWidth = 0 -- set by render()
 
 local function commas(n: number): string
@@ -207,28 +209,8 @@ end
 
 -- Tabs -----------------------------------------------------------------------
 
--- One picker (species or collar) on the Bird tab: owned ones select, the selected one is yellow, locked ones lie flat.
-local function picker(title: string, list, slot, selectAction: string)
-	header(title)
-	local holder = grid(4, 48, #list)
-	for _, item in list do
-		local props = { Name = item.Id, Text = item.Name, TextSize = T.Body, Size = UDim2.fromOffset(0, 48), Parent = holder }
-		if not owns(slot, item) then
-			props.Color, props.Sub = "Grey", string.format("Shop: %d Feathers", item.Price)
-			button(props)
-		elseif slot.Selected == item.Id then
-			props.Color, props.Sub = "Yellow", "Selected"
-			button(props, function() end)
-		else
-			props.Color = "Cream"
-			button(props, function()
-				send(selectAction, item.Id)
-			end)
-		end
-	end
-end
-
-local function renderBird()
+-- Records (the hub's Records button): level, XP and the records, on the cream panel until they get a screen of their own.
+local function renderRecords()
 	local top = row(28)
 	UIStyle.label({ Text = string.format("Bird Level %d", state.Level), TextSize = T.Heading, XAlign = Enum.TextXAlignment.Left, Parent = top })
 	UIStyle.label({ Text = string.format("%s Feathers", commas(state.Feathers)), TextSize = T.Label, XAlign = Enum.TextXAlignment.Right, Parent = top })
@@ -236,9 +218,6 @@ local function renderBird()
 	local xpRow = row(20)
 	bar(xpRow, if ceiling then (state.XP - floor) / (ceiling - floor) else 1, UDim2.new(0.7, 0, 0, P.XpBarHeight), UDim2.fromScale(0, 0.5))
 	UIStyle.label({ Text = if ceiling then string.format("%s / %s XP", commas(state.XP), commas(ceiling)) else "Top level", TextSize = T.Body, XAlign = Enum.TextXAlignment.Right, Size = UDim2.fromScale(0.3, 1), Position = UDim2.fromScale(0.7, 0), Parent = xpRow })
-
-	picker("Species", Config.Species, state.Species, "SelectSpecies")
-	picker("Collar", Config.Cosmetics, state.Cosmetics, "SelectCosmetic")
 
 	header("Records")
 	local records = state.Records
@@ -314,7 +293,7 @@ local function renderShop()
 	button({ Name = "Robux", Color = "Grey", Text = Config.Shop.RobuxPlaceholder, TextSize = T.Body, Size = UDim2.fromOffset(170, 40), Position = UDim2.new(1, -4, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), Parent = box })
 end
 
-local RENDER = { Bird = renderBird, Skills = renderSkills, Shop = renderShop } -- Quests: below, with its own layout
+local RENDER = { Records = renderRecords, Skills = renderSkills, Shop = renderShop } -- Quests and Bird: below, with their own layouts
 
 -- The hub ----------------------------------------------------------------------
 -- Built once; refreshHub() fills it from the Progress and the match attributes.
@@ -334,6 +313,7 @@ local function openTab(name: string?)
 		return
 	end
 	tab = name
+	viewed = nil
 	toast.Visible = false
 	content.CanvasPosition = Vector2.zero
 	render()
@@ -459,6 +439,14 @@ local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
 local questScreen = box(sheet, "QuestScreen", UDim2.new(1, 0, 1, -S.ContentTop), UDim2.fromOffset(0, S.ContentTop))
 local timers: { [TextLabel]: (number) -> number } = {} -- countdown label -> when its quests renew, from a time
 
+-- A thin Outline line across a navy panel.
+local function divider(parent: Instance, x: number, y: number, width: number, transparency: number)
+	local line = box(parent, "Divider", UDim2.fromOffset(width, 1), UDim2.fromOffset(x, y))
+	line.BackgroundTransparency = transparency
+	line.BackgroundColor3 = KC.Outline
+	line.BorderSizePixel = 0
+end
+
 local function untilText(seconds: number): string
 	seconds = math.max(0, math.floor(seconds))
 	if seconds >= 86400 then
@@ -529,10 +517,7 @@ local function questPanel(name: string, icon: string, heading: string, list, que
 			Feathers = quest.Feathers,
 		})
 	end
-	local divider = box(frame, "Divider", UDim2.fromOffset(inner, 1), UDim2.fromOffset(Q.Pad, footerTop))
-	divider.BackgroundTransparency = Q.DividerTransparency
-	divider.BackgroundColor3 = KC.Outline
-	divider.BorderSizePixel = 0
+	divider(frame, Q.Pad, footerTop, inner, Q.DividerTransparency)
 	return frame, footerTop
 end
 
@@ -579,6 +564,194 @@ local function renderQuests()
 end
 RENDER.Quests = renderQuests
 
+-- Bird select (Menu Screens section 4): species cards on the left, the bird on its perch (the menu scene, unblurred)
+-- with the viewed species' name under it, the detail panel on the right. Rebuilt by render().
+local BS = S.Bird
+local birdScreen = box(sheet, "BirdScreen", UDim2.new(1, 0, 1, -S.ContentTop), UDim2.fromOffset(0, S.ContentTop))
+birdScreen.Interactable = true -- box() makes frames pass presses through; the cards and collars take them
+
+local function find(list, id: string)
+	for _, item in list do
+		if item.Id == id then
+			return item
+		end
+	end
+	return nil
+end
+
+-- A row of [padlock] feather price, laid out left to right (or centred) in `parent`. LayoutOrder 2 is free for a word.
+local function priceRow(parent: Instance, price: number, iconSize: number, textSize: number, lock: boolean, dark: boolean?)
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.VerticalAlignment = Enum.VerticalAlignment.Center
+	list.Padding = UDim.new(0, 4)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = parent
+	if lock then
+		UIStyle.icon({ Image = K.Images.GlyphLock, Size = UDim2.fromOffset(iconSize, iconSize), LayoutOrder = 1, Parent = parent })
+	end
+	UIStyle.icon({ Image = K.Images.Feather, Size = UDim2.fromOffset(iconSize, iconSize), LayoutOrder = 3, Parent = parent })
+	local amount = UIStyle.kitText({ Name = "Price", Text = commas(price), TextSize = textSize, Dark = dark, Size = UDim2.fromOffset(0, iconSize + 4), LayoutOrder = 4, Parent = parent })
+	amount.AutomaticSize = Enum.AutomaticSize.X
+	return list
+end
+
+local function speciesCard(species, y: number, isViewed: boolean)
+	local card = UIStyle.slice({ Name = species.Id, Piece = "Navy", Button = true, SliceScale = K.SliceScale.Button, Size = UDim2.fromOffset(BS.CardSize.X, BS.CardSize.Y), Position = UDim2.fromOffset(L.Margin, y), Parent = birdScreen })
+	card.Activated:Connect(function()
+		viewed = species.Id
+		render()
+	end)
+	if isViewed then -- a frame round the card, not a UICorner on it: clipping the 9-slice left marks at its corners
+		local ring = box(card, "Viewed", UDim2.new(1, 0, 1, 0), UDim2.new())
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, BS.CardCorner)
+		corner.Parent = ring
+		local outline = Instance.new("UIStroke")
+		outline.Color = C.Yellow
+		outline.Thickness = BS.ViewedStroke
+		outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		outline.Parent = ring
+	end
+	UIStyle.icon({ Image = K.Images[species.Portrait or "Bird"], Size = UDim2.fromOffset(BS.Portrait, BS.Portrait), Position = UDim2.new(0, BS.CardPad, 0.5, -L.LipShift), AnchorPoint = Vector2.new(0, 0.5), Parent = card })
+	local left = 2 * BS.CardPad + BS.Portrait
+	UIStyle.kitText({ Name = "Name", Text = species.Name, TextSize = K.Text.Panel, XAlign = LEFT, Size = UDim2.new(1, -left, 0, 18), Position = UDim2.new(0, left, 0.5, -L.LipShift - 18), Parent = card })
+	local status = box(card, "Status", UDim2.new(1, -left, 0, 16), UDim2.new(0, left, 0.5, -L.LipShift + 1))
+	if state.Species.Selected == species.Id then
+		UIStyle.kitText({ Name = "Selected", Text = "Selected", TextSize = K.Text.Small, Color = C.Yellow, XAlign = LEFT, Parent = status })
+	elseif owns(state.Species, species) then
+		UIStyle.kitText({ Name = "Owned", Text = "Owned", TextSize = K.Text.Small, Color = C.Green, XAlign = LEFT, Parent = status })
+	else
+		priceRow(status, species.Price, BS.StatusIcon, K.Text.Small, true)
+	end
+end
+
+-- The main button at the bottom of the panel: UNLOCK (dimmed without the Feathers), SELECT or SELECTED.
+local function speciesButton(panel: Instance, species, y: number, width: number)
+	local owned = owns(state.Species, species)
+	local selected = state.Species.Selected == species.Id
+	local afford = state.Feathers >= species.Price
+	local piece = if selected then "Green" elseif owned or afford then "Yellow" else "Navy"
+	local pressable = not selected and (owned or afford)
+	local main = UIStyle.slice({ Name = "Main", Piece = piece, Button = pressable, SliceScale = K.SliceScale.Button, Size = UDim2.fromOffset(width, BS.ButtonHeight), Position = UDim2.fromOffset(BS.Pad, y), Parent = panel })
+	local line = box(main, "Line", UDim2.fromScale(1, 1), UDim2.fromOffset(0, -L.LipShift))
+	local dark = piece == "Yellow"
+	if owned then
+		UIStyle.kitText({ Name = "Label", Text = if selected then "SELECTED" else "SELECT", TextSize = K.Text.Button, Dark = dark, Parent = line })
+	else
+		local list = priceRow(line, species.Price, K.Text.Button, K.Text.Button, not afford, dark)
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		list.Padding = UDim.new(0, 6)
+		local word = UIStyle.kitText({ Name = "Label", Text = "UNLOCK", TextSize = K.Text.Button, Dark = dark, Size = UDim2.fromOffset(0, 22), LayoutOrder = 2, Parent = line })
+		word.AutomaticSize = Enum.AutomaticSize.X
+	end
+	if pressable then
+		main.Activated:Connect(function()
+			send(if owned then "SelectSpecies" else "BuySpecies", species.Id)
+		end)
+	elseif not selected then
+		dimmer(main).Visible = true
+	end
+end
+
+local function detailPanel(species, height: number)
+	local panel = UIStyle.slice({ Name = "Detail", Piece = "Panel", SliceScale = K.SliceScale.Panel, Size = UDim2.fromOffset(BS.PanelSize.X, height), Position = UDim2.new(1, -L.Margin, 0, 0), AnchorPoint = Vector2.new(1, 0), Parent = birdScreen })
+	local inner = BS.PanelSize.X - 2 * BS.Pad
+	local y = BS.Pad
+	local function label(text: string)
+		UIStyle.kitText({ Name = text, Text = text, TextSize = K.Text.Small, Color = KC.Secondary, XAlign = LEFT, Size = UDim2.fromOffset(inner, 14), Position = UDim2.fromOffset(BS.Pad, y), Parent = panel })
+		y += 14 + BS.LabelGap
+	end
+
+	label("PLAYSTYLE")
+	if species.Strength then
+		for _, item in { { "Up", species.Strength, C.Green }, { "Down", species.Weakness, C.Grey } } do
+			UIStyle.lineIcon(item[1], { Color = item[3], Size = UDim2.fromOffset(BS.LineIcon, BS.LineIcon), Position = UDim2.fromOffset(BS.Pad, y + 1), Parent = panel })
+			fitted(UIStyle.kitText({ Text = item[2], TextSize = K.Text.Panel, XAlign = LEFT, Size = UDim2.fromOffset(inner - BS.LineIcon - 6, 18), Position = UDim2.fromOffset(BS.Pad + BS.LineIcon + 6, y), Parent = panel }))
+			y += 24
+		end
+	else
+		UIStyle.kitText({ Name = "NoAbility", Text = BS.NoAbility, TextSize = K.Text.Small, XAlign = LEFT, Wrapped = true, Size = UDim2.fromOffset(inner, 32), Position = UDim2.fromOffset(BS.Pad, y), Parent = panel })
+		y += 36
+	end
+	divider(panel, BS.Pad, y + 4, inner, BS.DividerTransparency)
+	y += 14
+
+	-- Collars belong to the bird's owner, not the species: tap an owned one to wear it; others are bought in the Shop.
+	label("COLLAR")
+	for index, item in Config.Cosmetics do -- shortcut: one row; wrap when there are more collars than fit (5 at 260)
+		local have = owns(state.Cosmetics, item)
+		local worn = state.Cosmetics.Selected == item.Id
+		local swatch = Instance.new("ImageButton")
+		swatch.Name = item.Id
+		swatch.AutoButtonColor = false
+		swatch.BackgroundColor3 = BS.SwatchFill
+		swatch.Image = K.Images.Collar
+		swatch.ImageColor3 = item.Color or Config.Bird.Colors.Neck
+		swatch.ImageTransparency = if have then 0 else BS.LockedTransparency
+		swatch.ScaleType = Enum.ScaleType.Fit
+		swatch.Size = UDim2.fromOffset(BS.Swatch, BS.Swatch)
+		swatch.Position = UDim2.fromOffset(BS.Pad + (index - 1) * (BS.Swatch + BS.SwatchGap), y)
+		swatch.Parent = panel
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, BS.SwatchCorner)
+		corner.Parent = swatch
+		if worn then
+			local outline = Instance.new("UIStroke")
+			outline.Color = C.Yellow
+			outline.Thickness = BS.SwatchStroke
+			outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+			outline.Parent = swatch
+		end
+		if not have then
+			UIStyle.icon({ Image = K.Images.GlyphLock, Size = UDim2.fromOffset(BS.StatusIcon, BS.StatusIcon), Position = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0.9, 0.9), Parent = swatch })
+		elseif not worn then
+			swatch.Activated:Connect(function()
+				send("SelectCosmetic", item.Id)
+			end)
+		end
+	end
+	y += BS.Swatch + 10
+
+	if not owns(state.Species, species) then
+		divider(panel, BS.Pad, y, inner, BS.DividerTransparency)
+		y += 10
+		UIStyle.kitText({ Name = "Unlock", Text = "Feathers to unlock", TextSize = K.Text.Panel, XAlign = LEFT, Size = UDim2.fromOffset(inner, 18), Position = UDim2.fromOffset(BS.Pad, y), Parent = panel })
+		local have = box(panel, "Have", UDim2.fromOffset(inner / 2, 18), UDim2.fromOffset(BS.Pad + inner, y), Vector2.new(1, 0))
+		local haveList = priceRow(have, species.Price, BS.StatusIcon, K.Text.Small, false)
+		haveList.HorizontalAlignment = Enum.HorizontalAlignment.Right
+		have.Price.Text = string.format("%s / %s", commas(math.min(state.Feathers, species.Price)), commas(species.Price))
+		y += 24
+		local fill = kitBar(panel, UDim2.fromOffset(inner, L.XpBar), UDim2.fromOffset(BS.Pad, y))
+		fill.Size = UDim2.fromScale(math.clamp(state.Feathers / math.max(1, species.Price), 0, 1), 1)
+		y += 10
+		local short = species.Price - state.Feathers
+		UIStyle.kitText({ Name = "Earn", Text = if short > 0 then string.format(BS.EarnText, short) else BS.EnoughText, TextSize = K.Text.Small, Color = KC.Secondary, XAlign = LEFT, Wrapped = true, Size = UDim2.fromOffset(inner, 30), Position = UDim2.fromOffset(BS.Pad, y), Parent = panel })
+	end
+
+	speciesButton(panel, species, height - BS.Pad - BS.ButtonHeight, inner)
+end
+
+local function renderBird()
+	for _, child in birdScreen:GetChildren() do
+		child:Destroy()
+	end
+	local species = find(Config.Species, viewed or state.Species.Selected) or Config.Species[1]
+	for index, item in Config.Species do
+		speciesCard(item, (index - 1) * (BS.CardSize.Y + BS.CardGap), item == species)
+	end
+	local view = gui.AbsoluteSize / uiScale.Scale
+	detailPanel(species, math.floor(math.min(BS.PanelSize.Y, view.Y - S.ContentTop - L.Margin)))
+	-- The name and tagline under the bird: centred between the cards and the panel.
+	local gapLeft = L.Margin + BS.CardSize.X
+	local gapWidth = view.X - L.Margin - BS.PanelSize.X - gapLeft
+	local names = box(birdScreen, "Names", UDim2.fromOffset(gapWidth, 48), UDim2.new(0, gapLeft, 1, -BS.NameBottom), Vector2.new(0, 1))
+	fitted(UIStyle.kitText({ Name = "Species", Text = string.upper(species.Name), TextSize = K.Text.Title, Size = UDim2.new(1, 0, 0, 28), Parent = names }))
+	fitted(UIStyle.kitText({ Name = "Tagline", Text = species.Tagline or "", TextSize = K.Text.Panel, Color = C.Cream, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 30), Parent = names }))
+end
+RENDER.Bird = renderBird
+local OWN_SCREENS = { Quests = questScreen, Bird = birdScreen } -- screens with their own layout, in place of the cream panel
+
 UIStyle.icon({ Name = "Logo", Image = K.Images.Logo, Size = UDim2.fromOffset(math.round(L.LogoHeight * K.LogoAspect), L.LogoHeight), Position = UDim2.fromScale(0.5, 0), AnchorPoint = Vector2.new(0.5, 0), Parent = hub })
 
 -- Profile: portrait with the level, name, Feathers, XP. Opens the Bird tab.
@@ -616,7 +789,7 @@ end)
 local skillsBadge, skillsCount = badge(skillsButton, "Points", L.Badge)
 skillsBadge.Position = UDim2.new(1, -L.ButtonPad - L.Badge / 2, 0.5, -L.LipShift)
 local recordsButton = menuButton("Records", K.Images.Records, function()
-	openTab("Bird") -- the records live on the Bird tab until they get a screen of their own
+	openTab("Records")
 end)
 local inviteButton = menuButton("Invite", K.Images.Invite, function()
 	task.spawn(function()
@@ -877,13 +1050,15 @@ function render()
 	hub.Visible = tab == nil
 	sheet.Visible = tab ~= nil
 	blur.Parent = Workspace.CurrentCamera
-	blur.Enabled = tab ~= nil
+	blur.Enabled = tab ~= nil and tab ~= "Bird" -- Bird select shows the real bird on its perch
 	if tab == nil then
 		return
 	end
 	title.Text = S.Titles[tab]
-	panel.Visible = tab ~= "Quests"
-	questScreen.Visible = tab == "Quests"
+	panel.Visible = OWN_SCREENS[tab] == nil
+	for name, screen in OWN_SCREENS do
+		screen.Visible = tab == name
+	end
 	shade.BackgroundTransparency = if tab == "Bird" then S.ShadeTransparencyBird else S.ShadeTransparency
 	contentWidth = gui.AbsoluteSize.X / uiScale.Scale - 2 * L.Margin - 2 * P.MenuMargin
 
@@ -911,7 +1086,7 @@ local function onMenuChanged()
 		tab = nil
 	end
 	gui.Enabled = open
-	blur.Enabled = open and tab ~= nil
+	blur.Enabled = open and tab ~= nil and tab ~= "Bird"
 	setScene(open)
 	arrange()
 	-- The menu owns the screen, like the results (MatchClient uses the same rule).

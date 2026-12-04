@@ -850,13 +850,15 @@ function Config.skill(player: Player, id: string): number?
 	return if active and string.find(active, id, 1, true) then Config.SkillNodes[id].Value else nil
 end
 
--- Species (placeholders: no abilities yet) and the one cosmetic slot (collar colours). Price in Feathers;
+-- Species (placeholders: no abilities or looks yet) and the one cosmetic slot (collar colours). Price in Feathers;
 -- Price 0 is owned from the start. The first entry of each is the default choice.
+-- Bird select (MenuClient): Portrait is a UIStyle.Kit.Images name (none yet: the pigeon's); Tagline is a placeholder
+-- line under the name; Strength and Weakness, once a species has an ability, are its two PLAYSTYLE lines.
 Config.Species = {
-	{ Id = "Pigeon", Name = "Pigeon", Price = 0 },
-	{ Id = "Sparrow", Name = "Sparrow", Price = 40 },
-	{ Id = "Crow", Name = "Crow", Price = 120 },
-	{ Id = "Parrot", Name = "Parrot", Price = 300 },
+	{ Id = "Pigeon", Name = "Pigeon", Price = 0, Portrait = "Bird", Tagline = "The park regular" },
+	{ Id = "Sparrow", Name = "Sparrow", Price = 40, Tagline = "Small, quick, everywhere" },
+	{ Id = "Crow", Name = "Crow", Price = 120, Portrait = "SpeciesCrow", Tagline = "The rooftop schemer" },
+	{ Id = "Parrot", Name = "Parrot", Price = 300, Tagline = "Loud and proud" },
 }
 Config.Cosmetics = {
 	{ Id = "Nest", Name = "Nest colour", Price = 0 }, -- no Color: the collar keeps the owner's nest colour
