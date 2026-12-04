@@ -626,6 +626,7 @@ Config.Icons = {
 		["Pretzel"] = "glyph:\u{1F968}", -- placeholder
 		["Watermelon"] = "glyph:\u{1F349}", -- placeholder
 		["Picnic basket"] = "glyph:\u{1F9FA}", -- placeholder
+		["Donut"] = "glyph:\u{1F369}", -- placeholder
 	},
 }
 
@@ -1174,6 +1175,17 @@ Config.Loot = {
 		Model = "picnic_basket",
 		Color = Color3.fromRGB(190, 140, 80),
 	},
+	{
+		Id = "Donut",
+		Name = "Donut",
+		Weight = 1,
+		Income = 1, -- as the fry, the other Weight 1 street snack
+		Value = 5,
+		SpawnSize = "Small",
+		Size = Vector3.new(1.6, 0.6, 1.6),
+		Model = "donut",
+		Color = Color3.fromRGB(255, 127, 174),
+	},
 }
 
 -- Every spawn rolls a rarity (not Config.Rare's announced rare spawns, not trophies). The multiplier is on the
@@ -1228,11 +1240,11 @@ Config.Spawns = {
 	SizeRank = { Small = 1, Medium = 2, Large = 3 }, -- a point fits items of its size or smaller
 	-- Item weights by quarter; only items whose SpawnSize fits the chosen point are drawn.
 	Weights = {
-		NE = { Pizza = 4, Soda = 4, Fry = 2, HotDog = 1, Pretzel = 1, Watermelon = 1 }, -- cafe market
+		NE = { Pizza = 4, Soda = 4, Fry = 2, Donut = 2, HotDog = 1, Pretzel = 1, Watermelon = 1 }, -- cafe market
 		NW = { HotDog = 4, PicnicBasket = 4, Fry = 2, Soda = 1, Pretzel = 1, Pizza = 1 }, -- grove picnic
 		SE = { Watermelon = 5, PicnicBasket = 5, Pizza = 2, Fry = 1, Soda = 1, HotDog = 1 }, -- bandstand lawn
 		SW = { HotDog = 4, Pretzel = 4, Fry = 2, Soda = 1, Pizza = 1, Watermelon = 1 }, -- pond
-		Centre = { Fry = 3, Soda = 2, HotDog = 2, Pretzel = 1, Pizza = 1 }, -- inside the path loop
+		Centre = { Fry = 3, Soda = 2, HotDog = 2, Donut = 2, Pretzel = 1, Pizza = 1 }, -- inside the path loop
 	},
 	-- Guarded posts keep their spot, but each spawn there is this item instead of the usual one at AltChance.
 	PostStock = { Vendor = "Pretzel", Camper = "Pretzel" },

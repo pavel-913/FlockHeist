@@ -403,7 +403,7 @@ Pigeon Park is saved in the place as `Workspace.Map` (since 2026-12-02; before t
 
 ## How loot models work
 
-Loot with a `Model` in `Config.Loot` (Fry, HotDog, Pizza, Soda, Bread, Cake, Pretzel, Watermelon, PicnicBasket) looks like its imported model. The `donut` template exists but there is no Donut loot item yet.
+Loot with a `Model` in `Config.Loot` (every item: Fry, HotDog, Pizza, Soda, Bread, Cake, Pretzel, Watermelon, PicnicBasket, Donut) looks like its imported model.
 
 - **Templates:** `ServerStorage.LootModels` holds one Model per item (fries_carton_v2, hot_dog, pizza, soda_six_pack, bread_piece, wedding_cake, donut, pretzel, watermelon, picnic_basket; the last four uploaded through Open Cloud). The watermelon has parts `Melon` and `Wedge`; the basket `Basket`, `Lid` and `Handle`. Its source is `src/ServerStorage/LootModels.rbxm`, mapped in `default.project.json`, so Rojo syncs it. Rojo does not sync a .rbxm back: after changing a model in Studio, export the folder again (SerializationService:SerializeInstancesAsync) over that file. Pizza has parts `slice_1` to `slice_8`; the cake has `tier_bottom`, `tier_middle`, `tier_top` and `topper` (names in `Config.LootLook`). Each WorldPivot is the bounding-box centre.
 - **The box stays the item:** CargoService still makes the cargo Part at the Config size, so grab range, weight, collision and carrying are unchanged. LootLook.build makes it invisible and welds a clone named `Look` inside it, scaled uniformly so the model fits the box. Look parts are Massless, never collide, touch or take raycasts, and are white so the painted colours show.
