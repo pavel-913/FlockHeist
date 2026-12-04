@@ -419,7 +419,7 @@ local function showResults(list)
 				round.Parent = bar
 			end
 			if mine.LevelUp <= Config.Progress.PointLevels then
-				UIStyle.kitText({ Text = "+1 skill point", TextSize = K.Text.Small, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -left, 0, 14), Position = UDim2.fromOffset(left, 22 + R.LevelBar + 4), Parent = level })
+				UIStyle.kitText({ Text = string.format("+%d skill points", Config.Progress.PointsPerLevel), TextSize = K.Text.Small, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -left, 0, 14), Position = UDim2.fromOffset(left, 22 + R.LevelBar + 4), Parent = level })
 			end
 			y += R.LevelRowHeight
 		end

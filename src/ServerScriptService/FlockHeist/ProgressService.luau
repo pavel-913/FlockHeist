@@ -163,7 +163,7 @@ local ACTIONS = {
 		if not node or table.find(data.Skills, id) or (node.Prev and not table.find(data.Skills, node.Prev)) then
 			return
 		end
-		if Config.skillPoints(data.Level) - #data.Skills * P.NodeCost >= P.NodeCost then
+		if Config.skillPoints(data.Level) - Config.pointsSpent(data.Skills) >= node.Cost then
 			table.insert(data.Skills, id)
 		end
 	end,
@@ -396,6 +396,7 @@ for id, node in Config.SkillNodes do
 	assert(node.Prev == nil or Config.SkillNodes[node.Prev], "Skill node " .. id .. " needs a missing node")
 end
 assert(matchXp(0, 1, true) == 0 and matchXp(500, 1, false) == 50 + P.FinishXp + P.PlaceXp[1] and matchXp(500, 4, true) == (50 + P.FinishXp) * P.FirstMatchXp, "match XP self-check")
-assert(Config.levelFor(0) == 1 and Config.levelFor(P.LevelXp[2]) == 2 and Config.skillPoints(1) == 1, "level self-check")
+assert(Config.levelFor(0) == 1 and Config.levelFor(P.LevelXp[2]) == 2 and Config.skillPoints(1) == P.PointsPerLevel, "level self-check")
+assert(Config.SkillNodes.Thief1.Cost == P.NodeCost and Config.pointsSpent({ "Thief1", "Thief2", "Nope" }) == 3 * P.NodeCost, "node cost self-check")
 
 return ProgressService

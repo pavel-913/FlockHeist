@@ -58,7 +58,7 @@ Your nest, other nests in owner colours, the leader's crown, rare spawns and eve
 
 ## 6. Permanent progress
 
-- **Bird Level:** XP from every match. One skill point per level.
+- **Bird Level:** XP from every match. Three skill points per level up to level 20; node N of a branch costs N points (see [[Decisions]], 2026-12-04).
 - **Skill tree:** permanent perks are small, so veterans win by skill, not numbers. Branches: Thief, Guardian, Hauler, Flock, Economy. Examples: grab 10% faster; lock lasts 5 s longer; start with Lift 3; first recruit free; +5% Crumbs from banking.
 - **Species:** unlocked with Feathers, picked in the lobby, one ability each.
 - **Also:** collection, achievements and titles, daily and weekly quests, seasons.

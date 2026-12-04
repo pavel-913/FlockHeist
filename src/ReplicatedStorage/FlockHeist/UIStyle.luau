@@ -1382,11 +1382,11 @@ UIStyle.Screens = {
 		ResetHeight = 22, -- "Reset all skills (free)" under LEARN
 		DividerTransparency = 0.6,
 		Colors = { Thief = hex("9B6BFF"), Guardian = hex("22B8A5"), Hauler = hex("FF8A3D"), Explorer = hex("6FB3FF") },
-		SpentText = "%d spent. You earn one each level, up to %d.",
+		SpentText = "%d spent. You earn %d each level, up to level %d.",
 		NextText = "Next: %s",
 		LastText = "The last skill in this branch",
 		NeedText = "Learn %s first",
-		NoPointText = "No points: level up for one",
+		NoPointText = "Needs %d point%s: level up for more",
 		LearnedText = "LEARNED",
 		ResetText = "Reset all skills (free)",
 	},

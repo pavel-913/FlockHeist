@@ -681,14 +681,14 @@ local function ring(parent: GuiObject, color: Color3, thickness: number, transpa
 	stroke.Parent = parent
 end
 
--- Owned; Open (can learn now); Next (the node before it is owned, but no point is free); Locked.
+-- Owned; Open (can learn now); Next (the node before it is owned, but too few points are free); Locked.
 local function nodeStatus(node, free: number): string
 	if table.find(state.Skills, node.Id) then
 		return "Owned"
 	elseif node.Prev and not table.find(state.Skills, node.Prev) then
 		return "Locked"
 	end
-	return if free >= P.NodeCost then "Open" else "Next"
+	return if free >= node.Cost then "Open" else "Next"
 end
 
 local function skillNode(branch, index: number, center: Vector2, status: string, isViewed: boolean)
@@ -756,7 +756,7 @@ local function learnButton(panel: Instance, node, prev, status: string, y: numbe
 		list.Padding = UDim.new(0, 6)
 		list.SortOrder = Enum.SortOrder.LayoutOrder
 		list.Parent = line
-		for order, part in { { "LEARN", K.Text.Button }, { string.format("· %d point%s", P.NodeCost, if P.NodeCost == 1 then "" else "s"), K.Text.Small } } do
+		for order, part in { { "LEARN", K.Text.Button }, { string.format("· %d point%s", node.Cost, if node.Cost == 1 then "" else "s"), K.Text.Small } } do
 			local label = UIStyle.kitText({ Name = "Label", Text = part[1], TextSize = part[2], Dark = true, Size = UDim2.fromOffset(0, 22), LayoutOrder = order, Parent = line })
 			label.AutomaticSize = Enum.AutomaticSize.X
 		end
@@ -765,7 +765,7 @@ local function learnButton(panel: Instance, node, prev, status: string, y: numbe
 		end)
 		return
 	end
-	local text = if status == "Owned" then SK.LearnedText elseif status == "Next" then SK.NoPointText else string.format(SK.NeedText, prev.Name)
+	local text = if status == "Owned" then SK.LearnedText elseif status == "Next" then string.format(SK.NoPointText, node.Cost, if node.Cost == 1 then "" else "s") else string.format(SK.NeedText, prev.Name)
 	fitted(UIStyle.kitText({ Name = "Label", Text = text, TextSize = if status == "Owned" then K.Text.Button else K.Text.Panel, Size = UDim2.new(1, -2 * SK.Pad, 1, 0), Position = UDim2.fromOffset(SK.Pad, 0), Parent = line }))
 	if status ~= "Owned" then
 		dimmer(main).Visible = true
@@ -790,7 +790,7 @@ local function skillPanel(branch, index: number, status: string, free: number, x
 	local count = UIStyle.kitText({ Name = "Free", Text = string.format("%d free", math.max(0, free)), TextSize = K.Text.Button, Size = UDim2.fromOffset(0, 22), LayoutOrder = 2, Parent = points })
 	count.AutomaticSize = Enum.AutomaticSize.X
 	y += 26
-	fitted(UIStyle.kitText({ Name = "Spent", Text = string.format(SK.SpentText, #state.Skills * P.NodeCost, P.PointLevels), TextSize = K.Text.Small, XAlign = LEFT, Size = UDim2.fromOffset(inner, 14), Position = UDim2.fromOffset(SK.Pad, y), Parent = panel }))
+	fitted(UIStyle.kitText({ Name = "Spent", Text = string.format(SK.SpentText, Config.pointsSpent(state.Skills), P.PointsPerLevel, P.PointLevels), TextSize = K.Text.Small, XAlign = LEFT, Size = UDim2.fromOffset(inner, 14), Position = UDim2.fromOffset(SK.Pad, y), Parent = panel }))
 	y += 24
 	divider(panel, SK.Pad, y, inner, SK.DividerTransparency)
 	y += 12
@@ -826,7 +826,7 @@ local function renderSkills()
 	for _, child in skillScreen:GetChildren() do
 		child:Destroy()
 	end
-	local free = Config.skillPoints(state.Level) - #state.Skills * P.NodeCost
+	local free = Config.skillPoints(state.Level) - Config.pointsSpent(state.Skills)
 	local view = gui.AbsoluteSize / uiScale.Scale
 	local count = #Config.Skills[1].Nodes -- every branch has the same number of nodes
 	local ends = (SK.Node + SK.BigNode) / 2 -- the first node's left half and the star's right half
@@ -1283,7 +1283,7 @@ local function refreshProgress()
 	xpText.Text = if ceiling then string.format("%s / %s XP", commas(state.XP), commas(ceiling)) else "Top level"
 	xpFill.Size = UDim2.fromScale(if ceiling then math.clamp((state.XP - floor) / (ceiling - floor), 0, 1) else 1, 1)
 
-	local free = Config.skillPoints(state.Level) - #state.Skills * P.NodeCost
+	local free = Config.skillPoints(state.Level) - Config.pointsSpent(state.Skills)
 	skillsBadge.Visible = free > 0
 	skillsCount.Text = tostring(free)
 

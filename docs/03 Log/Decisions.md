@@ -7,6 +7,12 @@ updated: 2026-12-04
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-04: Skill nodes cost their place in the branch; 3 points a level to 20
+
+**Decision:** Node N of a branch costs N skill points (1, 2, 3, 4, 5: a branch is 15, the tree 60). A bird earns 3 points each level up to level 20, so 60 in all. Pavel's idea; he chose "more per level" over keeping 15 points.
+**Why:** Deeper nodes are stronger, so they should cost more, and early points spread over several branches go further than one rushed branch.
+**Trade-off:** A level-20 bird owns the whole tree, so builds differ only on the way up (and Reset is free). Old profiles can never be overspent: L nodes cost at most 3L. Knobs: `Config.Progress.PointsPerLevel`, `PointLevels`, `NodeCost`.
+
 ## 2026-12-04: Menu screens open while a match runs
 
 **Decision:** Shop, Bird, Skills, Quests and Records open from the menu at any time, including while a match runs. Pavel chose this after testing.

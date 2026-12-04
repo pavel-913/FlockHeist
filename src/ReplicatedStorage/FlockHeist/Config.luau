@@ -774,8 +774,9 @@ Config.Progress = {
 	PlaceXp = { 40, 25, 15 }, -- 1st, 2nd, 3rd; only with a score above 0
 	PlaceFeathers = { 10, 6, 4 },
 	LevelXp = { 0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200, 4000, 4900, 5900, 7000, 8200, 9500, 11000, 12700, 14600, 16700 }, -- total XP to be at each Bird Level
-	PointLevels = 15, -- every level up to this one, level 1 included, gives one skill point
-	NodeCost = 1, -- skill points per node
+	PointLevels = 20, -- every level up to this one, level 1 included, gives PointsPerLevel skill points
+	PointsPerLevel = 3, -- 60 at level 20: the whole tree
+	NodeCost = 1, -- node N of a branch costs N x this (1, 2, 3, 4, 5: a branch is 15); Config.SkillNodes[id].Cost
 	ResultsSeconds = 8, -- the results screen shows this long, then the menu opens (Continue opens it sooner)
 	ReadyStartSeconds = 3, -- once everyone in the menu is Ready, the match starts this soon
 	AlarmTickSeconds = 0.2, -- Guardian "Alarm": how often nests are checked for a landed raider
@@ -797,7 +798,7 @@ end
 
 -- Skill points a bird of this level has earned in all (spent or not).
 function Config.skillPoints(level: number): number
-	return math.min(level, Config.Progress.PointLevels)
+	return math.min(level, Config.Progress.PointLevels) * Config.Progress.PointsPerLevel
 end
 
 -- The skill tree: branches in panel order, each a line of nodes; a node needs the one before it.
@@ -855,13 +856,24 @@ Config.Skills = {
 	} },
 }
 
--- Every node by Id, with Prev (the node it needs).
+-- Every node by Id, with Prev (the node it needs) and Cost (its place in the branch x NodeCost).
 Config.SkillNodes = {}
 for _, branch in Config.Skills do
 	for index, node in branch.Nodes do
 		node.Prev = if index > 1 then branch.Nodes[index - 1].Id else nil
+		node.Cost = index * Config.Progress.NodeCost
 		Config.SkillNodes[node.Id] = node
 	end
+end
+
+-- Skill points these owned nodes cost in all (an unknown id costs nothing).
+function Config.pointsSpent(skills: { string }): number
+	local spent = 0
+	for _, id in skills do
+		local node = Config.SkillNodes[id]
+		spent += if node then node.Cost else 0
+	end
+	return spent
 end
 
 -- The Value of a node this bird has active this match, or nil. Works on the server and the client.
