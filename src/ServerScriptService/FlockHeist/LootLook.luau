@@ -123,7 +123,8 @@ function LootLook.lean(look, degrees: number)
 end
 
 -- A rarity outline (Highlight) on the look, or on the part when it has none. `color` "rainbow" cycles.
--- Named RollDress so CargoService's re-roll clears it with the rest of the dress.
+-- Named RollDress so CargoService's re-roll clears it with the rest of the dress. It starts disabled: each
+-- client turns on only the nearest few (FlightClient, Config.LootLook.OutlineMax).
 function LootLook.outline(part: BasePart, color: Color3 | string, name: string?): Highlight
 	local glow = Instance.new("Highlight")
 	glow.Name = name or "RollDress"
@@ -131,6 +132,8 @@ function LootLook.outline(part: BasePart, color: Color3 | string, name: string?)
 	glow.FillTransparency = 1
 	glow.OutlineTransparency = 0
 	glow.DepthMode = Enum.HighlightDepthMode.Occluded
+	glow.Enabled = false
+	CollectionService:AddTag(glow, LL.OutlineTag)
 	if color == "rainbow" then
 		CollectionService:AddTag(glow, RAINBOW_TAG)
 	else

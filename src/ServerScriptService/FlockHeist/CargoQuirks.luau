@@ -1,7 +1,7 @@
 --!nonstrict
 -- CargoQuirks: cargo with personality. CargoService calls in while cargo is in the air.
 --
---   Slices   (pizza)  tilts with sharp turns; past the limit a slice falls off and pays less.
+--   Slices   (pizza)  a hit on a carrier knocks slices off; a sharp, fast turn may too. Each lost slice pays less.
 --   Quality  (cake)   bumps and steep dives lower a 0-100% quality; the payout scales with it.
 --   Fizz     (soda)   every few seconds it fizzes and jets every carrier sideways.
 
@@ -126,7 +126,9 @@ function CargoQuirks.step(cargo, velocity: Vector3, dt: number, now: number)
 		end
 		local target = math.clamp(turnRate * tuning.TiltPerTurnRate, -90, 90)
 		q.Tilt += (target - q.Tilt) * (1 - math.exp(-tuning.TiltFollow * dt))
-		if math.abs(q.Tilt) > tuning.TiltLimit and q.Slices > 0 and now - q.LastSlice > tuning.SliceGrace then
+		local sharp = math.abs(turnRate) >= tuning.SharpTurnRate
+			and horizontal.Magnitude >= tuning.SharpTurnSpeed * Config.FlyLook.CruiseSpeed
+		if sharp and q.Slices > 0 and now - q.LastSlice > tuning.SliceGrace and math.random() < tuning.TurnChancePerSecond * dt then
 			q.Slices -= 1
 			q.LastSlice = now
 			q.Tilt *= 0.3 -- the pizza settles a little after losing a slice
@@ -172,6 +174,21 @@ function CargoQuirks.step(cargo, velocity: Vector3, dt: number, now: number)
 			end
 		end
 	end
+end
+
+-- A hit on one of the carriers (human swat, peck, wall crash, hawk): the pizza loses HitSlicesMin..Max slices.
+-- Returns how many fell.
+function CargoQuirks.hit(cargo, now: number): number
+	local q = cargo.Quirk
+	if cargo.Def.Quirk ~= "Slices" or not q or q.Slices <= 0 then
+		return 0
+	end
+	local tuning = Config.Quirks.Slices
+	local lost = math.min(q.Slices, math.random(tuning.HitSlicesMin, tuning.HitSlicesMax))
+	q.Slices -= lost
+	q.LastSlice = now
+	dropSlice(cargo)
+	return lost
 end
 
 -- Extra rotation for the cargo part (the pizza's tilt).

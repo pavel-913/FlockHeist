@@ -351,6 +351,7 @@ WorldEvents.init({
 	Announce = announce,
 	IsCarrying = CargoService.isCarrying,
 	Catch = function(player: Player, from: Vector3) -- the hawk caught a bird: loot drops (no Grip), part of the flock scatters, it tumbles
+		CargoService.hit(player)
 		local dropped = CargoService.forceDrop(player, Config.Timeline.Hawk.StunSeconds)
 		local scattered = scatterPigeons(player)
 		knockback(player, from, Config.Timeline.Hawk.KnockbackScale)
@@ -478,6 +479,7 @@ HumanService.init({
 	GetGuardedCarriers = CargoService.getGuardedCarriers,
 	AddHeldLoot = CargoService.addHeldCargo,
 	Swat = function(player: Player, human)
+		CargoService.hit(player) -- slices fall even when Grip holds on
 		local dropped = CargoService.forceDrop(player, Config.Human.DizzySeconds, true) -- Grip applies to human swats only
 		local scattered = scatterPigeons(player)
 		CombatService.onSwatted(player) -- and breaks any streak
@@ -491,7 +493,10 @@ HumanService.init({
 
 -- Drop and squawk ----------------------------------------------------------
 
-dropRemote.OnServerEvent:Connect(function(player)
+dropRemote.OnServerEvent:Connect(function(player, reason)
+	if reason == "Crash" then -- FlightClient's wall crash (it only costs the sender their own slices)
+		CargoService.hit(player)
+	end
 	CargoService.forceDrop(player)
 end)
 

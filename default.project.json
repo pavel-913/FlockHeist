@@ -10,6 +10,9 @@
     "ServerStorage": {
       "ProfileStore": {
         "$path": "src/ServerStorage/ProfileStore.luau"
+      },
+      "LootModels": {
+        "$path": "src/ServerStorage/LootModels.rbxm"
       }
     },
     "ServerScriptService": {

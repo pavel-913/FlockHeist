@@ -296,7 +296,7 @@ local function checkImpact(root: BasePart, dt: number)
 	root.AssemblyAngularVelocity = (if axis.Magnitude > 0.1 then axis.Unit else Vector3.xAxis) * I.SpinSpeed -- tumble backwards off the wall
 	Sfx.play("Dizzy", root)
 	if player:GetAttribute("Carrying") then
-		remotes:WaitForChild("Drop"):FireServer() -- the bump knocks the loot loose (Grip does not apply, as for a peck)
+		remotes:WaitForChild("Drop"):FireServer("Crash") -- the bump knocks the loot loose (Grip does not apply, as for a peck)
 	end
 end
 
@@ -926,6 +926,40 @@ reachGlow.FillColor = C.White
 reachGlow.DepthMode = Enum.HighlightDepthMode.Occluded
 reachGlow.Enabled = false
 reachGlow.Parent = player.PlayerGui
+
+-- Rarity outlines (LootLook makes them disabled and tagged). Roblox draws at most 31 Highlights per client, so
+-- only the OutlineMax nearest within OutlineRadius show; on the grab target the reach glow wins. The rest keep
+-- their sparkles. A local Enabled change stays on this client.
+local function pickRarityOutlines()
+	local LL = Config.LootLook
+	local root = bird.Root
+	local from = if root then root.Position else Workspace.CurrentCamera.CFrame.Position
+	local near = {}
+	for _, glow in CollectionService:GetTagged(LL.OutlineTag) do
+		local adornee = glow.Adornee
+		local shown = adornee and adornee:IsDescendantOf(Workspace) and not (reachGlow.Enabled and reachGlow.Adornee == adornee)
+		local distance = if shown then (adornee:GetPivot().Position - from).Magnitude else math.huge
+		if distance <= LL.OutlineRadius then
+			table.insert(near, { Glow = glow, Distance = distance })
+		else
+			glow.Enabled = false
+		end
+	end
+	table.sort(near, function(a, b)
+		return a.Distance < b.Distance
+	end)
+	for index, entry in near do
+		entry.Glow.Enabled = index <= LL.OutlineMax
+	end
+end
+reachGlow:GetPropertyChangedSignal("Adornee"):Connect(pickRarityOutlines)
+reachGlow:GetPropertyChangedSignal("Enabled"):Connect(pickRarityOutlines)
+task.spawn(function()
+	while true do
+		pickRarityOutlines()
+		task.wait(Config.LootLook.OutlineRefreshSeconds)
+	end
+end)
 
 -- The cargo whose rope ends at your bird (CargoService ties a Beam from your root to the cargo).
 local function carriedPart(): BasePart?

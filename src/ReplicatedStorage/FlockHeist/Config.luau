@@ -416,11 +416,15 @@ Config.Quirks = {
 	Slices = { -- pizza
 		Count = 8,
 		LossPerSlice = 10, -- payout lost per fallen slice (never below 0)
-		TiltLimit = 30, -- degrees; past this a slice falls off
-		TiltPerTurnRate = 0.25, -- degrees of tilt per degree/s of turning
+		TiltPerTurnRate = 0.25, -- degrees of tilt per degree/s of turning (the look only)
 		TiltFollow = 4, -- how fast the tilt follows the turning (higher = twitchier)
 		MinTurnSpeed = 10, -- slower than this (studs/s), turning does not count
-		SliceGrace = 0.6, -- seconds after a slice falls before another can
+		SharpTurnRate = 90, -- degrees/s of turning that counts as a sharp turn
+		SharpTurnSpeed = 0.7, -- ...but only above this share of FlyLook.CruiseSpeed
+		TurnChancePerSecond = 0.25, -- chance per second of such a turn that a slice falls
+		HitSlicesMin = 1, -- a hit on a carrier (human swat, peck, crash, hawk) knocks off this many slices...
+		HitSlicesMax = 2, -- ...up to this many
+		SliceGrace = 0.6, -- seconds after a slice falls before a turn can drop another (hits ignore it)
 		FallenSliceSeconds = 4, -- how long a dropped slice lies around before it disappears
 	},
 	Quality = { -- wedding cake
@@ -1198,6 +1202,10 @@ Config.LootLook = {
 	CakeTopperBelow = 50, -- the topper falls off once quality drops under this %
 	RainbowCycleSeconds = 2, -- the Rainbow outline goes round the colours this often
 	RainbowStepSeconds = 0.1, -- how often the server updates it
+	OutlineTag = "FlockHeistRarityOutline", -- CollectionService tag on every rarity outline
+	OutlineMax = 20, -- each client draws the rarity outline (Golden, Rainbow, rare spawns) on at most this many items...
+	OutlineRadius = 150, -- ...the nearest ones within this many studs; the rest keep their sparkles
+	OutlineRefreshSeconds = 0.5, -- how often the client re-picks them
 }
 
 function Config.getRarity(id: string)

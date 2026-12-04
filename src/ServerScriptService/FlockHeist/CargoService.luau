@@ -871,6 +871,15 @@ function CargoService.forceDrop(player: Player, dizzySeconds: number?, gripAppli
 	return cargo ~= nil
 end
 
+-- `player` was hit (human swat, peck, wall crash, hawk) while carrying: the cargo's quirk takes the knock
+-- (a pizza loses slices). Call before forceDrop, which lets go of the cargo.
+function CargoService.hit(player: Player)
+	local cargo = carrying[player]
+	if cargo then
+		CargoQuirks.hit(cargo, os.clock())
+	end
+end
+
 -- A peck knocked `victim`'s loot loose (Grip never applies) and left them dizzy. The pecker grabs it
 -- at once if their claws are free; the normal grab rules still apply (raid lock, lock, shields).
 -- Returns the loot's name (nil if the victim carried nothing) and whether the pecker now holds it.
@@ -879,6 +888,7 @@ function CargoService.snatch(victim: Player, pecker: Player, dizzySeconds: numbe
 	if not cargo then
 		return nil, false
 	end
+	CargoService.hit(victim)
 	CargoService.forceDrop(victim, dizzySeconds)
 	if not carrying[pecker] then
 		tryGrab(cargo, pecker)

@@ -220,6 +220,7 @@ local function checkImpact(b, dt: number, now: number)
 	local axis = hit.Normal:Cross(Vector3.yAxis)
 	b.Root.AssemblyAngularVelocity = (if axis.Magnitude > 0.1 then axis.Unit else Vector3.xAxis) * I.SpinSpeed
 	Sfx.play("Dizzy", b.Root)
+	CargoService.hit(b.Bot)
 	CargoService.forceDrop(b.Bot) -- like the client's Drop on a crash: no Grip
 end
 
