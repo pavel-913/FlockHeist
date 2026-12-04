@@ -1297,7 +1297,6 @@ UIStyle.Screens = {
 	ContentTop = 60, -- content runs from here to the margin at the bottom
 	Shade = hex("222849"), -- navy over the blurred scene
 	ShadeTransparency = 0.5,
-	ShadeTransparencyBird = 0.7, -- lighter on Bird select, where the bird is the point
 	Blur = 14, -- BlurEffect size on the scene while a screen is open
 	-- Hub buttons that open a screen dim while a match runs: a NavyLip shade inside the piece's border.
 	DimInset = Vector2.new(4, 6), -- total, across and down (the lip is at the bottom)
@@ -1321,8 +1320,8 @@ UIStyle.Screens = {
 		DividerTransparency = 0.6, -- a 1-point Outline line
 		DailyNote = "Rewards are paid the moment a quest is done. Nothing to claim, nothing to miss.",
 	},
-	-- Bird select (section 4): species cards on the left, the real bird on its perch unblurred in the middle with its
-	-- name under it, the detail panel on the right.
+	-- Bird select (section 4): species cards on the left, the viewed species' portrait on a shadow in the middle with
+	-- its name under it, the detail panel on the right.
 	Bird = {
 		CardSize = Vector2.new(190, 56),
 		CardGap = 6,
@@ -1343,7 +1342,13 @@ UIStyle.Screens = {
 		LockedTransparency = 0.55, -- a collar not owned yet
 		DividerTransparency = 0.6,
 		ButtonHeight = 46,
-		NameBottom = 14, -- the name and tagline under the bird, this far above the bottom
+		Preview = 190, -- the portrait in the middle, at most; smaller to fit
+		ShadowWidth = 1.1, -- the oval under it, times the portrait
+		ShadowHeight = 22,
+		ShadowColor = hex("0B0D1A"), -- navy was lost on the blurred park
+		ShadowTransparency = 0.3, -- in the middle
+		ShadowEdge = 0.7, -- at the ends
+		NamesHeight = 48, -- the name (28) and tagline (18) under the shadow
 		NoAbility = "No ability yet: every bird plays the same for now.",
 		EarnText = "Earn %d more by playing matches and quests",
 		EnoughText = "You have enough Feathers",

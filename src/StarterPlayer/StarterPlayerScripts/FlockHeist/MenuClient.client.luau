@@ -71,6 +71,7 @@ shade.Size = UDim2.fromScale(3, 3) -- past every edge at any UIScale
 shade.Position = UDim2.fromScale(0.5, 0.5)
 shade.AnchorPoint = Vector2.new(0.5, 0.5)
 shade.BackgroundColor3 = S.Shade
+shade.BackgroundTransparency = S.ShadeTransparency
 shade.BorderSizePixel = 0
 shade.Active = true -- presses stop here
 shade.Parent = sheet
@@ -465,8 +466,8 @@ local function renderQuests()
 end
 RENDER.Quests = renderQuests
 
--- Bird select (Menu Screens section 4): species cards on the left, the bird on its perch (the menu scene, unblurred)
--- with the viewed species' name under it, the detail panel on the right. Rebuilt by render().
+-- Bird select (Menu Screens section 4): species cards on the left, the viewed species' portrait big in the middle on a
+-- shadow with its name under it (the mockup's stand-in for the 3D bird), the detail panel on the right. Rebuilt by render().
 local BS = S.Bird
 local birdScreen = box(sheet, "BirdScreen", UDim2.new(1, 0, 1, -S.ContentTop), UDim2.fromOffset(0, S.ContentTop))
 birdScreen.Interactable = true -- box() makes frames pass presses through; the cards and collars take them
@@ -643,10 +644,23 @@ local function renderBird()
 	end
 	local view = gui.AbsoluteSize / uiScale.Scale
 	detailPanel(species, math.floor(math.min(BS.PanelSize.Y, view.Y - S.ContentTop - L.Margin)))
-	-- The name and tagline under the bird: centred between the cards and the panel.
+	-- The portrait, its shadow and the name under it, as one block centred between the cards and the panel.
 	local gapLeft = L.Margin + BS.CardSize.X
 	local gapWidth = view.X - L.Margin - BS.PanelSize.X - gapLeft
-	local names = box(birdScreen, "Names", UDim2.fromOffset(gapWidth, 48), UDim2.new(0, gapLeft, 1, -BS.NameBottom), Vector2.new(0, 1))
+	local height = view.Y - S.ContentTop - L.Margin
+	local size = math.max(0, math.min(BS.Preview, height - BS.ShadowHeight - BS.NamesHeight, gapWidth - 2 * L.Gap))
+	local preview = box(birdScreen, "Preview", UDim2.fromOffset(gapWidth, size + BS.ShadowHeight + BS.NamesHeight), UDim2.fromOffset(gapLeft, math.max(0, (height - size - BS.ShadowHeight - BS.NamesHeight) / 2)))
+	local shadow = box(preview, "Shadow", UDim2.fromOffset(size * BS.ShadowWidth, BS.ShadowHeight), UDim2.new(0.5, 0, 0, size), Vector2.new(0.5, 0.5))
+	shadow.BackgroundColor3 = BS.ShadowColor
+	shadow.BackgroundTransparency = 0
+	local oval = Instance.new("UICorner")
+	oval.CornerRadius = UDim.new(0.5, 0)
+	oval.Parent = shadow
+	local fade = Instance.new("UIGradient") -- darkest in the middle, fading out at the ends
+	fade.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, BS.ShadowEdge), NumberSequenceKeypoint.new(0.5, BS.ShadowTransparency), NumberSequenceKeypoint.new(1, BS.ShadowEdge) })
+	fade.Parent = shadow
+	UIStyle.icon({ Name = "Portrait", Image = K.Images[species.Portrait or "Bird"], Size = UDim2.fromOffset(size, size), Position = UDim2.new(0.5, 0, 0, 0), AnchorPoint = Vector2.new(0.5, 0), Parent = preview }).ZIndex = 2
+	local names = box(preview, "Names", UDim2.new(1, 0, 0, BS.NamesHeight), UDim2.new(0, 0, 1, 0), Vector2.new(0, 1))
 	fitted(UIStyle.kitText({ Name = "Species", Text = string.upper(species.Name), TextSize = K.Text.Title, Size = UDim2.new(1, 0, 0, 28), Parent = names }))
 	fitted(UIStyle.kitText({ Name = "Tagline", Text = species.Tagline or "", TextSize = K.Text.Panel, Color = C.Cream, Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 30), Parent = names }))
 end
@@ -1040,10 +1054,21 @@ local function renderShop()
 	column.Interactable = true
 	local tabHeight = math.clamp(math.floor((height - (#sections - 1) * SH.TabGap) / #sections), SH.TabMin, SH.TabSize.Y) -- all tabs fit a short screen
 	local tweening = false
-	local drawTabs
+	local tabs = {}
+	-- Relights the tabs in place: rebuilding them on every scroll step reloaded their images and flickered.
+	local function lightTabs()
+		for id, tab in tabs do
+			local on = id == shopTab
+			UIStyle.setPiece(tab, if on then "Yellow" else "Navy")
+			local label = tab:FindFirstChild("Label") :: TextLabel
+			label.TextColor3 = if on then KC.OnButton else UIStyle.Colors.White
+			local lip = label:FindFirstChildOfClass("UIStroke") :: UIStroke
+			lip.Enabled = not on
+		end
+	end
 	local function jump(section)
 		shopTab = section.Id
-		drawTabs()
+		lightTabs()
 		tweening = true
 		local tween = TweenService:Create(page, TweenInfo.new(SH.ScrollSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CanvasPosition = Vector2.new(0, math.min(tops[section], bottom) * uiScale.Scale) })
 		tween.Completed:Connect(function()
@@ -1051,18 +1076,15 @@ local function renderShop()
 		end)
 		tween:Play()
 	end
-	function drawTabs()
-		column:ClearAllChildren()
-		for index, section in sections do
-			local on = section.Id == shopTab
-			local item = UIStyle.slice({ Name = section.Id, Piece = if on then "Yellow" else "Navy", Button = true, SliceScale = K.SliceScale.Small, Size = UDim2.fromOffset(SH.TabSize.X, tabHeight), Position = UDim2.fromOffset(0, (index - 1) * (tabHeight + SH.TabGap)), Parent = column })
-			UIStyle.icon({ Image = K.Images[section.Icon], Size = UDim2.fromOffset(SH.TabIcon, SH.TabIcon), Position = UDim2.new(0, 8, 0.5, -L.LipShift / 2), AnchorPoint = Vector2.new(0, 0.5), Parent = item })
-			local left = 8 + SH.TabIcon + 6
-			fitted(UIStyle.kitText({ Name = "Label", Text = section.Tab or section.Id, TextSize = K.Text.Small, Dark = on, XAlign = LEFT, Size = UDim2.new(1, -left - 6, 1, -L.LipShift), Position = UDim2.fromOffset(left, 0), Parent = item }))
-			item.Activated:Connect(function()
-				jump(section)
-			end)
-		end
+	for index, section in sections do
+		local item = UIStyle.slice({ Name = section.Id, Piece = "Navy", Button = true, SliceScale = K.SliceScale.Small, Size = UDim2.fromOffset(SH.TabSize.X, tabHeight), Position = UDim2.fromOffset(0, (index - 1) * (tabHeight + SH.TabGap)), Parent = column })
+		UIStyle.icon({ Image = K.Images[section.Icon], Size = UDim2.fromOffset(SH.TabIcon, SH.TabIcon), Position = UDim2.new(0, 8, 0.5, -L.LipShift / 2), AnchorPoint = Vector2.new(0, 0.5), Parent = item })
+		local left = 8 + SH.TabIcon + 6
+		fitted(UIStyle.kitText({ Name = "Label", Text = section.Tab or section.Id, TextSize = K.Text.Small, XAlign = LEFT, Size = UDim2.new(1, -left - 6, 1, -L.LipShift), Position = UDim2.fromOffset(left, 0), Parent = item }))
+		item.Activated:Connect(function()
+			jump(section)
+		end)
+		tabs[section.Id] = item
 	end
 
 	-- CanvasPosition is in pixels, which the UIScale grows; tops, bottom and shopY are in points.
@@ -1073,13 +1095,13 @@ local function renderShop()
 	if not (kept and math.abs(math.min(tops[kept], bottom) - math.min(shopY, bottom)) < 1) then
 		shopTab = sectionAt(math.min(shopY, bottom)).Id
 	end
-	drawTabs()
+	lightTabs()
 	page:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 		shopY = page.CanvasPosition.Y / uiScale.Scale
 		local here = sectionAt(shopY)
 		if not tweening and here.Id ~= shopTab then -- by hand
 			shopTab = here.Id
-			drawTabs()
+			lightTabs()
 		end
 	end)
 end
@@ -1381,7 +1403,7 @@ function render()
 	hub.Visible = tab == nil
 	sheet.Visible = tab ~= nil
 	blur.Parent = Workspace.CurrentCamera
-	blur.Enabled = tab ~= nil and tab ~= "Bird" -- Bird select shows the real bird on its perch
+	blur.Enabled = tab ~= nil
 	if tab == nil then
 		return
 	end
@@ -1391,7 +1413,6 @@ function render()
 	for name, screen in OWN_SCREENS do
 		screen.Visible = tab == name
 	end
-	shade.BackgroundTransparency = if tab == "Bird" then S.ShadeTransparencyBird else S.ShadeTransparency
 	contentWidth = gui.AbsoluteSize.X / uiScale.Scale - 2 * L.Margin - 2 * P.MenuMargin
 
 	local scrolled = content.CanvasPosition
@@ -1418,7 +1439,7 @@ local function onMenuChanged()
 		tab = nil
 	end
 	gui.Enabled = open
-	blur.Enabled = open and tab ~= nil and tab ~= "Bird"
+	blur.Enabled = open and tab ~= nil
 	setScene(open)
 	arrange()
 	-- The menu owns the screen, like the results (MatchClient uses the same rule).
