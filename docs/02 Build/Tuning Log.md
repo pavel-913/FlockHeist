@@ -114,5 +114,7 @@ Every Config change that came from playing goes here, newest first. Change one v
 | Human.SwatWindupSeconds | 0.4 s | Dodging the swat is trivial | The tell is too short to react to |
 | Stats.Lift.BaseCost | 40 Crumbs (x1.35 per level) | Players out-level the park in minutes | The first hot dog takes too long |
 | Stats.Grip.PerLevel | 5% per level | Grip never seems to matter | Swats stop being a threat |
+| Timeline.Hawk.DiveTurnRate | 20 degrees/s (was 35; set by a dive simulation with the lead, 2026-12-04) | Turning as it dives never dodges | A late turn still dodges at cruise |
+| Timeline.Hawk.LeadShare | 1 (the dive aims where the bird will be) | Fast birds outrun the dive in a straight line | The dive overshoots birds that slow down |
 
 Related: [[Prototype 0 Plan]], [[Playtest Checklist]]

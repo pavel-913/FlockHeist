@@ -1118,7 +1118,8 @@ Config.Timeline = {
 		StalkHeight = 40, -- hovers this far above the target during the warning
 		WarnSeconds = 1.5, -- shadow on the target plus a screech, then it dives
 		DiveSpeed = 120, -- studs/s: big and fast in a dive
-		DiveTurnRate = 35, -- degrees/s in a dive: slow to turn, so a sharp turn dodges it
+		DiveTurnRate = 20, -- degrees/s in a dive: slow to turn, so a sharp turn as it dives dodges it (35 until the lead)
+		LeadShare = 1, -- aims where the bird will be: 1 = its whole move while the dive gets there, 0 = at the bird
 		DiveMaxSeconds = 2.5, -- a dive that has not hit by then pulls up
 		HitRadius = 6, -- a dive passing this close catches the bird
 		BodyRadius = 4, -- too big for gaps narrower than this (hedge arch, under a table): the dive pulls up

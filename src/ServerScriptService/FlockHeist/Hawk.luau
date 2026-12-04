@@ -5,7 +5,8 @@
 --   Circle   high over the park; picks the nearest bird, counting carriers CarrierBonus studs closer.
 --   Stalk    flies to a point StalkHeight above the target.
 --   Warn     hovers there for WarnSeconds: a shadow grows on the ground under the target and it screeches.
---   Dive     a fast dive that can turn only DiveTurnRate degrees/s, so a sharp turn dodges it. It is
+--   Dive     a fast dive aimed where the bird will be if it keeps going (LeadShare), so a straight line, boost
+--            or not, cannot outrun it. It turns only DiveTurnRate degrees/s, so a sharp turn dodges it. It is
 --            BodyRadius thick: if that sphere would hit anything (a hedge arch, a table, the ground, leaves) it
 --            pulls up, so a bird under cover is safe.
 --   Climb    back up to circle height; the next strike waits CooldownSeconds.
@@ -153,6 +154,12 @@ local function segmentDistance(a: Vector3, b: Vector3, p: Vector3): number
 	return (a + ab * t - p).Magnitude
 end
 
+-- Where the dive aims from `from`: the bird plus LeadShare of how far it moves while the dive gets there.
+local function leadPoint(root: BasePart, from: Vector3): Vector3
+	local tuning = Config.Timeline.Hawk
+	return root.Position + root.AssemblyLinearVelocity * tuning.LeadShare * ((root.Position - from).Magnitude / tuning.DiveSpeed)
+end
+
 local function step(dt: number)
 	local tuning = Config.Timeline.Hawk
 	local now = os.clock()
@@ -207,7 +214,7 @@ local function step(dt: number)
 		end
 		-- Warn: keep above the target, look down at it, grow the shadow, then commit.
 		flyToward(hoverAt, tuning.CruiseSpeed * 2, dt)
-		hawk.Body.CFrame = CFrame.lookAt(hawk.Body.Position, root.Position)
+		hawk.Body.CFrame = CFrame.lookAt(hawk.Body.Position, leadPoint(root, hawk.Body.Position)) -- the dive starts on the lead
 		hawk.Dir = hawk.Body.CFrame.LookVector
 		placeShadow(root, math.min(1, elapsed / tuning.WarnSeconds))
 		if elapsed >= tuning.WarnSeconds then
@@ -223,7 +230,10 @@ local function step(dt: number)
 			setState("Climb")
 			return
 		end
-		hawk.Dir = Hawk.turnToward(hawk.Dir, (root.Position - position).Unit, math.rad(tuning.DiveTurnRate) * dt)
+		local toward = leadPoint(root, position) - position
+		if toward.Magnitude > 1e-3 then
+			hawk.Dir = Hawk.turnToward(hawk.Dir, toward.Unit, math.rad(tuning.DiveTurnRate) * dt)
+		end
 		local move = hawk.Dir * tuning.DiveSpeed * dt
 		placeShadow(root, 1)
 		if segmentDistance(position, position + move, root.Position) <= tuning.HitRadius then
