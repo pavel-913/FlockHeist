@@ -9,8 +9,8 @@
 --             Records/Invite, daily quests, the match panel and PLAY (Ready, Ready and waiting, Play).
 --   Screens   Bird (also the profile), Shop, Skills, Quests (from the quests panel) and Records each fill the
 --             screen under a shared header (UIStyle.Screens: Back, title, next-match chip, Feathers). Back returns
---             to the hub. They never open while a match runs (their hub buttons dim); if the match starts while one
---             is open, a "The match is on" toast takes the player back. Bird, Quests and Skills have their own layouts
+--             to the hub. They open whenever the bird is in the menu, a running match too (purchases apply when it
+--             next spawns); if the match starts while one is open, a "The match is on" toast takes the player back. Bird, Quests and Skills have their own layouts
 --             (UI Kit v1 - Menu Screens): Bird select (species cards, the real bird unblurred, a detail panel with
 --             collars and UNLOCK / SELECT), navy Daily and (Config.WeeklyQuests on) Weekly quest panels, the
 --             skill tree (a row of nodes per branch, a detail panel with LEARN and Reset), and the Shop (jump tabs,
@@ -212,11 +212,8 @@ hub.Parent = gui
 local render: () -> () -- below; the hub buttons open screens through it
 local toast: ImageButton -- "The match is on", built with the header below
 
--- Opens a screen, or the hub (nil). The screens never open while a match runs.
+-- Opens a screen, or the hub (nil). Also while a match runs: a bird in the menu is not in the match.
 local function openTab(name: string?)
-	if name and running() then
-		return
-	end
 	tab = name
 	viewed = nil
 	shopY, shopTab = 0, nil
@@ -289,7 +286,7 @@ local function menuButton(name: string, image: string, onPress: () -> ()): Image
 	return item
 end
 
--- A shade over a hub button that opens a screen: shown while a match runs, when the screens stay shut.
+-- A shade over a button that cannot be pressed now (not enough Feathers, a skill not open yet).
 local function dimmer(item: GuiObject): Frame
 	local frame = box(item, "Dim", UDim2.new(1, -S.DimInset.X, 1, -S.DimInset.Y), UDim2.fromOffset(S.DimInset.X / 2, S.DimInset.X / 2))
 	frame.BackgroundColor3 = KC.NavyLip
@@ -1184,11 +1181,6 @@ playText.AutomaticSize = Enum.AutomaticSize.X
 local playCheck = UIStyle.icon({ Name = "Check", Image = I.Check, Size = UDim2.fromOffset(L.PlayCheck, L.PlayCheck), LayoutOrder = 2, Parent = playLine })
 local playSub = UIStyle.kitText({ Name = "Sub", TextSize = K.Text.Small, Dark = true, Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0.5, 0, 1, -24), AnchorPoint = Vector2.new(0.5, 1), Parent = play })
 
-local dims = {}
-for _, item in { shopButton, birdButton, skillsButton, recordsButton, quests } do
-	table.insert(dims, dimmer(item))
-end
-
 -- Places everything for the screen's size: on a narrow screen the match panel moves above PLAY.
 local function arrange()
 	local view = gui.AbsoluteSize / uiScale.Scale
@@ -1278,9 +1270,6 @@ end
 local function refreshMatch()
 	local on = running()
 	local ready = player:GetAttribute("Ready") == true
-	for _, dim in dims do
-		dim.Visible = on
-	end
 	UIStyle.setPiece(play, if ready and not on then "Green" else "Yellow")
 	playText.Text = if on then "PLAY" else "READY"
 	playCheck.Visible = ready and not on

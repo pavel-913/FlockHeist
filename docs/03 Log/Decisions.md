@@ -7,6 +7,12 @@ updated: 2026-12-04
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-04: Menu screens open while a match runs
+
+**Decision:** Shop, Bird, Skills, Quests and Records open from the menu at any time, including while a match runs. Pavel chose this after testing.
+**Why:** Bots start a match at once and it lasts 10 minutes, so a player who joined or sat a match out was locked out of every screen for the whole match. A bird in the menu is not in the match.
+**Trade-off:** A purchase or skill made mid-match applies the moment the bird presses PLAY and joins that match, not only from the next one. Reverting means putting back the `running()` check in MenuClient's openTab and the hub button dimmers.
+
 ## 2026-12-04: Weekly quests reset Monday 00:00 UTC, saved only while switched on
 
 **Decision:** Weekly quests (behind `Config.WeeklyQuests.Enabled`, off) are saved in a `Weekly` field: the week number (weeks start Monday 00:00 UTC, the same moment for everyone), progress, paid quests and the chest. Like the daily quests, the table resets when it is next touched, not on a timer. `Weekly` is not in the profile template, so profiles get it only once weekly quests are on.
