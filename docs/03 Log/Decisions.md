@@ -345,3 +345,7 @@ Related: [[Market Notes]], [[Roadmap]]
 
 - Live servers now save to `FlockHeist_Live_v1` (empty), so the public test starts clean. Saves in `FlockHeist_Test_v1` stay but are no longer read.
 - Robux sells looks (Fancy Flock, Squawk Pack) and one server-wide treat (Feast for All: +50% XP and Feathers at the whistle). Nothing sold changes a match. The skill tree is off (`Config.Skills.Enabled`); if it comes back, Feast XP becomes skill points, so check the no-power rule again first.
+
+## 2026-12-05: The feed's new look is the baseline
+
+- The event feed sits top right under the timer and standings as outlined text with no plate, fading after 4 s, whether `Config.Feed.Enabled` is on or off. Off only silences the funny lines; the plain lines keep the new look. The old top-left pills are gone (Pavel's call after review).
