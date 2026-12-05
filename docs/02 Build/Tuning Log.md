@@ -248,3 +248,9 @@ Not tuned by playtest yet. All in `Config.Guide` unless marked.
 | Hats.RegrowSeconds = 60 | A human's new hat | 30 to 120 | Hats run out, or one human is farmed |
 | Hats.BonusPerHat = 15 | Crumbs per hat at the whistle | 5 to 30 | Hats beat banking (a 5-hat head = 75) |
 | Hats.DropSeconds = 20, PickupDistance = 5 | A knocked hat on the ground | 10 to 30, 3 to 8 | |
+
+## Error guard (2026-12-05, security audit Part C)
+
+| Setting | What it does | Range | Change when |
+| --- | --- | --- | --- |
+| Guard.WarnEverySeconds = 10 | A step that keeps failing warns at most this often (per step name) | 5 to 60 | The Output floods, or a repeat error hides |

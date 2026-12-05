@@ -16,6 +16,7 @@ local SWITCHES = { -- Config paths set before the soak match; add or remove line
 	{ "Feed", "Enabled", true },
 	{ "PigeonNames", "Enabled", true },
 }
+local SAMPLE_SECONDS = 0 -- above 0: print instance, part and memory counts this often (leak check; a 30-min soak uses 60)
 local DECREE = nil -- a decree Id for the soak match ("LowGravity", ...; Config.Decrees.Order), or nil for none
 
 local LogService = game:GetService("LogService")
@@ -72,7 +73,32 @@ for _, bot in botFolders() do
 	end
 end
 print(string.format("[Soak] running %d s", SOAK_SECONDS))
-task.wait(SOAK_SECONDS)
+local Stats = game:GetService("Stats")
+local function sample(label: string)
+	local parts = 0
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("BasePart") then
+			parts += 1
+		end
+	end
+	print(string.format(
+		"[Soak] sample %s: instances %d, workspace parts %d, memory %.0f MB (scripts %.1f, signals %.1f), heartbeat %.2f ms, sent %.1f KB/s, guard failures %d",
+		label, Stats.InstanceCount, parts, Stats:GetTotalMemoryUsageMb(),
+		Stats:GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag.Script),
+		Stats:GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag.Signals),
+		Stats.HeartbeatTimeMs, Stats.DataSendKbps, require(ServerScriptService.FlockHeist.Guard).failures
+	))
+end
+if SAMPLE_SECONDS > 0 then
+	local started = os.clock()
+	sample("0 s")
+	while os.clock() - started < SOAK_SECONDS do
+		task.wait(math.min(SAMPLE_SECONDS, SOAK_SECONDS - (os.clock() - started)))
+		sample(string.format("%d s", os.clock() - started))
+	end
+else
+	task.wait(SOAK_SECONDS)
+end
 local counts = {}
 local bots = botFolders()
 for _, bot in bots do

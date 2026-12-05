@@ -31,6 +31,7 @@ local Workspace = game:GetService("Workspace")
 
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
+local Guard = require(script.Parent:WaitForChild("Guard"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
 local HeatService = require(script.Parent:WaitForChild("HeatService"))
 local PowerService = require(script.Parent:WaitForChild("PowerService"))
@@ -652,7 +653,7 @@ function HumanService.init(options)
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
 		for _, human in humans do
-			stepHuman(human, dt, now)
+			Guard.run("Human step", stepHuman, human, dt, now)
 		end
 	end)
 end

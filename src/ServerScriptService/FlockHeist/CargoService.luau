@@ -21,6 +21,7 @@ local LootLook = require(script.Parent:WaitForChild("LootLook"))
 local HeatService = require(script.Parent:WaitForChild("HeatService"))
 local Birds = require(script.Parent:WaitForChild("Birds"))
 local AntiCheat = require(script.Parent:WaitForChild("AntiCheat"))
+local Guard = require(script.Parent:WaitForChild("Guard"))
 
 local CargoService = {}
 
@@ -1273,6 +1274,9 @@ function CargoService.init(options)
 	Birds.onRemoving(function(player)
 		CargoService.forceDrop(player)
 		carrying[player] = nil
+		for _, cargo in cargos do -- left mid-hold: a guard must not chase a bird that is gone
+			holdEnded(cargo, player)
+		end
 	end)
 
 	RunService.Heartbeat:Connect(function(dt)
@@ -1280,7 +1284,7 @@ function CargoService.init(options)
 		for index = #cargos, 1, -1 do
 			local cargo = cargos[index]
 			if cargo.State == "Active" then
-				stepCargo(cargo, dt, now)
+				Guard.run("Cargo step", stepCargo, cargo, dt, now)
 			end
 			if cargo.State == "Removed" then
 				table.remove(cargos, index)

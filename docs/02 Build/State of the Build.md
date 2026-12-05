@@ -28,6 +28,7 @@ Nothing here has been hand-played by real people yet unless it says so.
 | **Named pigeons** | `PigeonNames.Enabled` | on | Each flock pigeon gets a name; low-priority join, move and leave toasts. [[Add a pigeon name]] |
 | **Funny feed** | `Feed.Enabled` | on | Event lines (raid, seagull, hawk, net, burp, rare bank, craving fed) top right under the timer, outlined text, one per 1.5 s. Admin Feed tab. [[Add a feed line]] |
 | **Anti-cheat** | `AntiCheat.Enabled` | on, `Mode` "Correct" | Rate limits on every client remote; server movement check that puts a too-fast bird back and refuses the grab, bank, peck, hat, eat or lock it asked for. Never kicks. [[Security audit]] |
+| **Error guard** | (always on) | on | `Guard.run` wraps each per-bird, per-cargo, per-human and per-service step of the match loop: an error is warned (at most every `Guard.WarnEverySeconds`) and the match carries on. No rule changes. [[Architecture]] "How the match survives errors" |
 | Saving | `Data.LiveStoreName` "FlockHeist_Live_v1" (live, new and empty), `StudioStoreName` "FlockHeist_Studio_v1" (Studio) | on | ProfileStore, schema version 2. Saves XP, Level, Feathers, Shinies (0), skills, species, looks (collar, trail, squawk), feast tokens, quests, lifetime Stats, Birds, Settings. A failed load plays unsaved with one toast |
 | Bird Level, XP, Feathers, menu | `Progress` | on | Menu: Shop, Bird (collar, trail, squawk pickers), Album, Records, Invite |
 | Skill tree | `Skills.Enabled` | **off** | Button hidden, no perks; nodes and points kept |
@@ -60,4 +61,4 @@ Nothing here has been hand-played by real people yet unless it says so.
 - In chick mode with eat base 45 / max 150, plates averaged 1.5 items in a 5-min bot soak; not hand-played yet.
 - Studio playtests now save to a separate store, so Studio profiles started fresh on 2026-12-05.
 - `Raid.TestStartTrophies` is 3 and must be 0 before any public release.
-- Latest bot soak (2026-12-05, chick mode, cravings, powers, feed, names on, 10 min): PASS, 0 errors, 71 banks, 10 raids, 1 stuck. How: [[Run the tests]].
+- Latest bot soak (2026-12-05, security audit, 30 min, 3 matches, chick mode, cravings, powers, feed, names, hats, decrees, anti-cheat on): PASS, 0 errors, 0 warnings, 220 banks, 22 raids, 2 stuck. Instances and parts fall back near the start count at each break (59,800 and 59,752 against 59,779). How: [[Run the tests]].

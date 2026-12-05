@@ -22,6 +22,7 @@ local Workspace = game:GetService("Workspace")
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local AntiCheat = require(script.Parent:WaitForChild("AntiCheat"))
+local Guard = require(script.Parent:WaitForChild("Guard"))
 
 local HatService = {}
 
@@ -362,7 +363,7 @@ function HatService.init(options)
 		while true do
 			task.wait(Config.Hats.CheckSeconds)
 			if active then
-				step()
+				Guard.run("Hats", step)
 			end
 		end
 	end)

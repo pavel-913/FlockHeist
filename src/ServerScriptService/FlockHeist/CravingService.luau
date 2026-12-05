@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
+local Guard = require(script.Parent:WaitForChild("Guard"))
 
 local CravingService = {}
 
@@ -140,7 +141,7 @@ function CravingService.init(options)
 	task.spawn(function()
 		while true do
 			task.wait(Config.Cravings.TickSeconds)
-			tick()
+			Guard.run("Cravings", tick)
 		end
 	end)
 end

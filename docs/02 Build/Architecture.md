@@ -20,6 +20,7 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | FirstMinute | ServerScriptService.FlockHeist.FirstMinute | ModuleScript | Match experiment: a first-timer's mid-heist start, their shelter (shield, no bot raids, no seagull) and the guide flag after the second bank. See "How the first minute works" |
 | Analytics | ServerScriptService.FlockHeist.Analytics | ModuleScript | Match experiment: every AnalyticsService call (onboarding funnel, one-time and match events), the Analytics remote. See "How analytics works" and [[Analytics events]] |
 | AntiCheat | ServerScriptService.FlockHeist.AntiCheat | ModuleScript | Per-player remote rate limits and the server movement check (Config.AntiCheat). See "How anti-cheat works" and [[Security audit]] |
+| Guard | ServerScriptService.FlockHeist.Guard | ModuleScript | Runs one step (a bird's, a service's) in a protected call: the error is warned and counted, the match carries on. See "How the match survives errors" |
 | CargoService | ServerScriptService.FlockHeist.CargoService | ModuleScript | Grab, combined Lift, carrying, land-to-bank, respawn (fresh rarity roll and post stock), the rarity roll and its look (Config.Rarity), snacks held by Snackers |
 | LootSpawner | ServerScriptService.FlockHeist.LootSpawner | ModuleScript | Match experiment: random loose loot (Config.Spawns). Keeps 20 items on the map's random Loot points, replaces a taken one after 5 to 10 s at another free point in the quarter with the fewest, item drawn by quarter weights and point size. See "How the map works" |
 | Celebration | ServerScriptService.FlockHeist.Celebration | ModuleScript | Bank burst, sound, floating "+value", server-wide message for big loot |
@@ -308,6 +309,13 @@ Design: [[Chick Mode Design]]. Off by default; every hook below does nothing whi
 - **Exceptions for first-time players:** their nest's join shield lasts at least `Guide.ShieldSeconds`; bots skip their nest as a raid target until `RaidFreeUntil` (`BotRaidFreeSeconds`); the seagull ignores them while `FirstTimer` is set (until their first bank). All other rules are the same.
 - **Guide:** chick mode runs GuideClient's chick steps (GuideStep 11 to 17); off, the old steps 1 to 5. `SessionBanks` (server) counts banks. The second bank saves `GuideDone` and the guide keeps showing for the match; the whistle saves it too. `GuidePin` (local) makes FlightClient pin the nearest liftable food.
 - **Admin:** Progress tab "Replay my first minute" clears `GuideDone`; the next spawn (the next match start) is a first-timer's again. The whistle does not undo it.
+
+## How the match survives errors (experiment/match branch)
+
+- Guard (`Guard.run(label, fn, ...)`, `Config.Guard.WarnEverySeconds`): runs one step in xpcall; an error is warned once per label per 10 s with a traceback and counted in `Guard.failures`; the caller carries on.
+- Guarded: the MatchService loop (start, leader tick, match log, end, the ready check), each bird's match-start reset and each player's reward at the whistle (a failed reward gives 0 XP and "not saved" for that player only), every service call in Main's ResetWorld, OnMatchStart, BeforeEnd and OnMatchEnd, and the per-item steps of the busy loops: each cargo (CargoService), each human (HumanService), each bot's flight and think (BotService), hats, cravings and Order Up.
+- A player who leaves mid-hold is taken out of every cargo's Holders (CargoService), so a guard never chases a bird that is gone.
+- Saving is ProfileStore's: session-locked (no duplicate progress across servers), every DataStore call retried with exponential backoff (1 s doubling to 20 s), and BindToClose ends every session with a save on shutdown. XP and Feathers are written into the profile when earned, so a retried save carries them.
 
 ## How analytics works (experiment/match branch)
 

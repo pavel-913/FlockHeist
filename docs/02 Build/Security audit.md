@@ -62,3 +62,35 @@ What it does not catch: a hop up to one second of top speed (about 150 studs) af
 - `AdminService.run` checks `Config.isAdmin` before anything; the chat commands check it too.
 - The panel GUI (`ServerStorage.FlockHeistAdminGui`) is cloned only into admins' PlayerGui. Other players get the AdminClient script (all StarterPlayerScripts are public) but it waits forever for a GUI that never comes, so no button shows.
 - `Admin.UserIds` holds one id (Pavel). In Studio everyone is admin; in a live server only that id.
+
+## Crashes and edge cases (Part C)
+
+| Case | How tested | Result | Changed |
+| --- | --- | --- | --- |
+| Leave mid-grab (holding the grab key) | A bot held the grab on all 8 guarded items, then left | **Failed before:** it stayed in every item's Holders, so guards could chase a bird that was gone. After: 8 → 0 | CargoService's leave handler ends every hold |
+| Leave mid-eat | A bot ate a Chilli (rocket on) and left in the same frame | No error; the power stopped with the bird | none |
+| Leave while carrying with another bird | Two bots on one Donut, one left | The other kept carrying | none |
+| Leave while choosing a decree | The Studio player got the cards and was kicked | No error; the offer cleared (DecreeService) | none |
+| Leave on the final whistle | `endNow` and a bot leaving in the same frame | Results and the next match ran | none |
+| Leave during the first-minute air start | Replay queued, then kicked (and the 2026-12-05 first-minute test: kicked 18 s in) | No error; LeftEarly logged | none |
+| An error in one step stops the match | Read: the match loop was one `while true` with no protection; one error ended matches for the server's life. Same for Order Up, cravings, hats; a failing cargo/human/bot stopped every item after it that frame | Not provoked on purpose | Guard (below) |
+| 1 player, no bots | Bots off, the Studio player flying, 60 s | No error, Guard failures 0 | none |
+| 8 birds | 7 bots and the player, 90 s | No error, heartbeat peak 1.8 ms | none |
+| Shutdown | Stopping the playtest (BindToClose) | No ProfileStore error; sessions end with a save | none |
+| Save errors | Read ProfileStore: every call retried with backoff 1 s doubling to 20 s, session lock against duplicates, warns `DataStore API error` | Not provoked (Studio cannot fake DataStore errors without editing ProfileStore) | none |
+
+### 30-minute soak (C5)
+
+`tools/Soak.server.luau` with `SAMPLE_SECONDS`, 2026-12-05: 5 bots and the Studio player, 3 matches, chick mode, cravings, powers, feed, names, hats, decrees (Big heads, Tiny humans) and anti-cheat on. **PASS:** 0 errors, 0 warnings, 220 banks, 22 raids, 5 pecks, 2 stuck, Guard failures 0.
+
+| | Start (0 s) | Middle (900 s) | End (1800 s) |
+| --- | --- | --- | --- |
+| Instances (Stats) | 59,779 | 59,876 | 60,219 |
+| Workspace parts | 906 | 947 | 1,036 |
+| Memory, Studio process | 2,080 MB | 2,170 MB | 2,097 MB |
+| Script memory | 285.2 MB | 285.2 MB | 285.2 MB |
+| Signals memory | 17.2 MB | 20.0 MB | 23.9 MB |
+| Server heartbeat | 0.57 ms | 1.15 ms | 0.78 ms |
+| Sent by the server (one client) | 28 KB/s | 35 KB/s | 32 KB/s |
+
+Instances and parts rise during a match (loot, chicks, events) and fall back after each whistle (59,800 and 59,752 at the two break samples). The Signals tag kept climbing during matches and not between them; in Studio it counts the whole process, so it is listed in [[Known issues and unfinished]] to check on a live server.

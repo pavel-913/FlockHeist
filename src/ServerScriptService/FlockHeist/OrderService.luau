@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
+local Guard = require(script.Parent:WaitForChild("Guard"))
 
 local OrderService = {}
 
@@ -50,22 +51,28 @@ function OrderService.init(options)
 	setOrder(nil)
 	task.spawn(function()
 		while true do
-			while not matchRunning() do
-				task.wait(1)
+			local ok = Guard.run("Order Up", function()
+				while not matchRunning() do
+					task.wait(1)
+				end
+				local pool = Config.Order.Pool
+				local lootId = pool[math.random(#pool)]
+				setOrder(lootId)
+				notifyAll(
+					string.format("Order Up: %s x%d", string.lower(Config.getLoot(lootId).Name), Config.Order.Multiplier)
+				)
+				local nextAt = os.clock() + Config.Order.IntervalSeconds
+				while os.clock() < nextAt and matchRunning() do
+					task.wait(1)
+				end
+				if not matchRunning() then
+					setOrder(nil) -- the break has no order
+				end
+			end)
+			if not ok then
+				task.wait(1) -- a step that keeps failing must not pick a new order every frame
 			end
-			local pool = Config.Order.Pool
-			local lootId = pool[math.random(#pool)]
-			setOrder(lootId)
-			notifyAll(
-				string.format("Order Up: %s x%d", string.lower(Config.getLoot(lootId).Name), Config.Order.Multiplier)
-			)
-			local nextAt = os.clock() + Config.Order.IntervalSeconds
-			while os.clock() < nextAt and matchRunning() do
-				task.wait(1)
-			end
-			if not matchRunning() then
-				setOrder(nil) -- the break has no order
-			end
+			task.wait()
 		end
 	end)
 end

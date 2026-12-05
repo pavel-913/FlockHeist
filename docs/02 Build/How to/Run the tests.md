@@ -36,6 +36,8 @@ The script is `tools/Soak.server.luau` (not synced into the game).
 **Pass:** `PASS` (no error or warning from our scripts), banks above about 30 per 10 minutes with 6 bots, stuck under about 5. Last results are in [[State of the Build]] and the newest session log.
 **Fail:** the `[Soak] error:` lines above the summary say which script and line.
 
+**Leak check:** set `SAMPLE_SECONDS = 60` and `SOAK_SECONDS = 1800` (three matches). Every minute it prints `[Soak] sample`: instances, workspace parts, memory (with the Script and Signals tags; Signals stands in for the connection count, which Roblox does not expose), server heartbeat time, data sent (KB/s, all clients) and Guard failures. Instances and Signals should rise and fall with each match, not climb from match to match. Guard failures above 0 mean a step failed and was skipped: the `failed, the match carries on` warning names it.
+
 Also scroll the Output for red lines from client scripts (`StarterPlayerScripts`): the soak only counts server lines.
 
 ## 3. Feature checks and hand-play

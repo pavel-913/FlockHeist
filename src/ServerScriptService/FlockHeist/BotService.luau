@@ -37,6 +37,7 @@ local Workspace = game:GetService("Workspace")
 
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
+local Guard = require(script.Parent:WaitForChild("Guard"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
 local PigeonModel = require(sharedFolder:WaitForChild("PigeonModel"))
 
@@ -1156,7 +1157,7 @@ function BotService.init(options)
 		local now = os.clock()
 		for _, b in brains do
 			if b.Root then
-				stepFlight(b, dt, now)
+				Guard.run("Bot flight", stepFlight, b, dt, now)
 			end
 		end
 		sinceIgnore += dt
@@ -1168,7 +1169,7 @@ function BotService.init(options)
 		if sinceThink >= B.ThinkSeconds then
 			sinceThink = 0
 			for _, b in brains do
-				think(b, now)
+				Guard.run("Bot think", think, b, now)
 			end
 		end
 	end)

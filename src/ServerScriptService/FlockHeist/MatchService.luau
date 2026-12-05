@@ -20,6 +20,7 @@
 --   MatchState ("Running" or "Intermission"), MatchEndsAt and NextMatchAt (server time), MatchLeader (UserId).
 
 local Birds = require(script.Parent:WaitForChild("Birds"))
+local Guard = require(script.Parent:WaitForChild("Guard"))
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -193,22 +194,24 @@ end
 -- Match loop ---------------------------------------------------------------
 
 local function startMatch()
-	api.ResetWorld()
+	Guard.run("ResetWorld", api.ResetWorld)
 	table.clear(actions)
 	table.clear(joinedThisMatch)
 	for _, player in Birds.all() do
-		local score, crumbs = stat(player, "Score"), stat(player, "Crumbs")
-		if crumbs then
-			crumbs.Value = 0
-		end
-		if score then
-			score.Value = 0
-		end
-		api.ResetStats(player)
-		joinedThisMatch[player.UserId] = true
-		if api.EnterMatch(player) then -- after the reset: a skill may give a pigeon
-			task.spawn(player.LoadCharacter, player) -- CharacterAdded puts them on their nest
-		end
+		Guard.run("Match start for a bird", function()
+			local score, crumbs = stat(player, "Score"), stat(player, "Crumbs")
+			if crumbs then
+				crumbs.Value = 0
+			end
+			if score then
+				score.Value = 0
+			end
+			api.ResetStats(player)
+			joinedThisMatch[player.UserId] = true
+			if api.EnterMatch(player) then -- after the reset: a skill may give a pigeon
+				task.spawn(player.LoadCharacter, player) -- CharacterAdded puts them on their nest
+			end
+		end)
 	end
 	leader = nil
 	sharedFolder:SetAttribute("MatchLeader", nil)
@@ -216,7 +219,7 @@ local function startMatch()
 	sharedFolder:SetAttribute("MatchState", "Running")
 	running = true
 	startedAt = os.clock()
-	api.OnMatchStart()
+	Guard.run("OnMatchStart", api.OnMatchStart)
 	api.NotifyAll(if sharedFolder:GetAttribute("ChickMode") then "New match! Fattest chick wins" else "New match! Most Crumbs wins")
 end
 
@@ -320,11 +323,13 @@ local function sampleLog(dt: number, secondsIn: number)
 end
 
 local function endMatch()
-	api.BeforeEnd() -- before `running` goes false: Crumbs it pays still count into the scores
+	Guard.run("BeforeEnd", api.BeforeEnd) -- before `running` goes false: Crumbs it pays still count into the scores
 	running = false
-	api.OnMatchEnd()
-	printReport()
-	printLog(ranking())
+	Guard.run("OnMatchEnd", api.OnMatchEnd)
+	Guard.run("Match report", printReport)
+	Guard.run("Match log print", function()
+		printLog(ranking())
+	end)
 	local results = {}
 	local ranked = ranking()
 	local awards = assignAwards(ranked)
@@ -334,7 +339,10 @@ local function endMatch()
 		if not Birds.isBot(player) then
 			playerRank += 1
 		end
-		local reward = api.Reward(player, playerRank, score, actionsOf(player), place)
+		local reward = { Xp = 0, Feathers = 0, Saved = false } -- one player's failed reward must not stop the results
+		Guard.run("Reward", function()
+			reward = api.Reward(player, playerRank, score, actionsOf(player), place)
+		end)
 		table.insert(results, {
 			UserId = player.UserId,
 			Name = player.DisplayName,
@@ -626,25 +634,29 @@ function MatchService.init(options)
 
 	task.spawn(function()
 		while true do
-			startMatch()
+			Guard.run("Match start", startMatch)
 			matchEndsAt = os.clock() + Config.Match.LengthSeconds
 			leaderChecked, leaderAtCheck, sinceSample = false, nil, 0
 			while (pausedLeft or os.clock() < matchEndsAt) and not forceEnd do
-				updateLeader()
+				Guard.run("Leader", updateLeader)
 				local dt = task.wait(Config.Match.LeaderTickSeconds)
 				if not pausedLeft then
-					sampleLog(dt, Config.Match.LengthSeconds - (matchEndsAt - os.clock()))
+					Guard.run("Match log", sampleLog, dt, Config.Match.LengthSeconds - (matchEndsAt - os.clock()))
 				end
 			end
 			forceEnd = false
 			pausedLeft = nil
 			sharedFolder:SetAttribute("MatchPausedLeft", nil)
-			endMatch()
+			Guard.run("Match end", endMatch)
 			-- The intermission, cut to ReadyStartSeconds once everyone in the menu is Ready.
 			local nextAt = os.clock() + Config.Match.IntermissionSeconds
 			local hurry = Config.Progress.ReadyStartSeconds
 			while os.clock() < nextAt do
-				if nextAt - os.clock() > hurry and api.AllReady() then
+				local ready = false
+				Guard.run("Ready check", function()
+					ready = api.AllReady()
+				end)
+				if nextAt - os.clock() > hurry and ready then
 					nextAt = os.clock() + hurry
 					sharedFolder:SetAttribute("NextMatchAt", Workspace:GetServerTimeNow() + hurry)
 				end

@@ -47,6 +47,7 @@ local PowerService = require(script.Parent:WaitForChild("PowerService"))
 local DecreeService = require(script.Parent:WaitForChild("DecreeService"))
 local HatService = require(script.Parent:WaitForChild("HatService"))
 local AntiCheat = require(script.Parent:WaitForChild("AntiCheat"))
+local Guard = require(script.Parent:WaitForChild("Guard"))
 
 BirdService.init() -- first: players spawn as pigeons
 
@@ -522,45 +523,53 @@ HatService.init({ -- before MatchService.init, whose first match resets the hats
 
 MatchService.init({
 	ResetWorld = function()
-		FirstMinute.onMatchStart()
-		BotService.fill() -- first: bots join or leave (Config.Bots.FillTo), so the resets below include them
-		CargoService.resetForMatch() -- before the nests, so no trophy is left on a cleared slot
-		LootSpawner.resetForMatch()
-		NestService.resetForMatch()
-		RaidFairness.resetForMatch()
-		CombatService.resetForMatch()
-		PowerService.resetForMatch() -- powers never outlast a match
-		HeatService.resetForMatch() -- every bird starts the match Calm
-		ChickService.startMatch() -- chick mode on or off (Config.Chick.Enabled) from this match
-		HatService.resetForMatch() -- hats on or off (Config.Hats.Enabled) from this match
+		Guard.run("FirstMinute.onMatchStart", FirstMinute.onMatchStart)
+		Guard.run("BotService.fill", BotService.fill) -- first: bots join or leave (Config.Bots.FillTo), so the resets below include them
+		Guard.run("CargoService.resetForMatch", CargoService.resetForMatch) -- before the nests, so no trophy is left on a cleared slot
+		Guard.run("LootSpawner.resetForMatch", LootSpawner.resetForMatch)
+		Guard.run("NestService.resetForMatch", NestService.resetForMatch)
+		Guard.run("RaidFairness.resetForMatch", RaidFairness.resetForMatch)
+		Guard.run("CombatService.resetForMatch", CombatService.resetForMatch)
+		Guard.run("PowerService.resetForMatch", PowerService.resetForMatch) -- powers never outlast a match
+		Guard.run("HeatService.resetForMatch", HeatService.resetForMatch) -- every bird starts the match Calm
+		Guard.run("ChickService.startMatch", ChickService.startMatch) -- chick mode on or off (Config.Chick.Enabled) from this match
+		Guard.run("HatService.resetForMatch", HatService.resetForMatch) -- hats on or off (Config.Hats.Enabled) from this match
 	end,
 	OnMatchStart = function()
-		ShopService.startMatch() -- Feast for All: uses the earliest waiting token, if any
-		WildPigeons.onMatchStart() -- the growth mode switches here (/growth)
-		MatchTimeline.start()
-		DecreeService.startMatch() -- after the resets, so nothing undoes it
+		-- Each service on its own: one that fails is logged and the others still start (Guard).
+		Guard.run("Shop start", ShopService.startMatch) -- Feast for All: uses the earliest waiting token, if any
+		Guard.run("Growth start", WildPigeons.onMatchStart) -- the growth mode switches here (/growth)
+		Guard.run("Timeline start", MatchTimeline.start)
+		Guard.run("Decree start", DecreeService.startMatch) -- after the resets, so nothing undoes it
 	end,
 	BeforeEnd = function()
-		local gulped = ChickService.gulpAll() -- chick mode: the whistle swallows every plate first
-		local paid = HatService.payout() -- every hat worn pays its Crumbs
+		local gulped, paid = false, false
+		Guard.run("Chick gulp", function()
+			gulped = ChickService.gulpAll() -- chick mode: the whistle swallows every plate first
+		end)
+		Guard.run("Hat payout", function()
+			paid = HatService.payout() -- every hat worn pays its Crumbs
+		end)
 		if gulped or paid then
 			task.wait() -- Crumbs.Changed is deferred: let the scores take them before the match stops counting
 		end
 	end,
 	RestingCount = CargoService.restingCount, -- match log
 	OnMatchEnd = function()
-		DecreeService.stopMatch() -- the final whistle undoes the decree
-		HatService.clear() -- hats on birds and on the ground go (they were paid at BeforeEnd)
-		MatchTimeline.stop() -- ends running events, cancels waiting ones
-		CargoService.removeRares()
-		LootSpawner.printReport()
+		Guard.run("Decree stop", DecreeService.stopMatch) -- the final whistle undoes the decree
+		Guard.run("Hat clear", HatService.clear) -- hats on birds and on the ground go (they were paid at BeforeEnd)
+		Guard.run("Timeline stop", MatchTimeline.stop) -- ends running events, cancels waiting ones
+		Guard.run("Rares removed", CargoService.removeRares)
+		Guard.run("Loot report", LootSpawner.printReport)
 		for _, player in Players:GetPlayers() do
-			FirstMinute.onMatchEnd(player)
-			if player:GetAttribute("Guide") then -- an admin Replay (guide off until the next start) survives the whistle
-				DataService.finishGuide(player) -- the first-minute guide shows in a player's first match only
-			end
+			Guard.run("Match end for a player", function()
+				FirstMinute.onMatchEnd(player)
+				if player:GetAttribute("Guide") then -- an admin Replay (guide off until the next start) survives the whistle
+					DataService.finishGuide(player) -- the first-minute guide shows in a player's first match only
+				end
+			end)
 		end
-		ProgressService.onMatchEnd() -- the menu opens after the results
+		Guard.run("Menu after the match", ProgressService.onMatchEnd) -- the menu opens after the results
 	end,
 	ResetStats = function(player: Player)
 		StatService.setLevels(player, {})
