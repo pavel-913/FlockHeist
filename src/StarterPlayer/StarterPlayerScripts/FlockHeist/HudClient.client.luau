@@ -770,7 +770,10 @@ orderTime.Size = UDim2.fromOffset(0, H.OrderHeight)
 
 -- Toasts --------------------------------------------------------------------
 
-local PRIORITY = { Danger = 3, Reward = 2, Craving = 2, Hint = 1 } -- Craving: a new chick craving, a green outline
+local PRIORITY = { Danger = 3, Reward = 2, Craving = 2, Hint = 1, Flock = 0 } -- Craving: a new chick craving, a green outline
+-- Flock (named pigeons): the lowest. It shows only on a free slot, at most one every Config.PigeonNames.ToastGapSeconds,
+-- and is dropped otherwise: it never waits and never replaces anything.
+local lastFlockAt = -math.huge
 local TOAST_ICON = { Danger = UIStyle.Icons.Warning, Reward = UIStyle.Kit.Images.Crumb }
 
 -- shortcut: the server sends plain text, so the kind is guessed from words in it. Give Notify a kind
@@ -919,6 +922,12 @@ local function enqueue(item)
 end
 
 local function push(item)
+	if item.Kind == "Flock" then
+		if bannerUp() or (showing and not showing.Sticky) or #queue > 0 or os.clock() - lastFlockAt < Config.PigeonNames.ToastGapSeconds then
+			return
+		end
+		lastFlockAt = os.clock()
+	end
 	if bannerUp() then
 		enqueue(item)
 	elseif not showing or showing.Sticky then

@@ -24,11 +24,49 @@ local function levelOf(player: Player, stat: string): number
 	return player:GetAttribute(stat .. "Level") or 1
 end
 
-local function setLevel(player: Player, stat: string, level: number)
+-- Named pigeons (Config.PigeonNames): each recruited pigeon's name, in join order. Server only, never in the world.
+local names: { [Player]: { string } } = setmetatable({}, { __mode = "k" })
+
+-- A name from the list not already in `flock` ("Pigeon" once all are used).
+function StatService.pickName(flock: { string }, roll: number): string
+	local free = {}
+	for _, name in Config.PigeonNames.List do
+		if not table.find(flock, name) then
+			table.insert(free, name)
+		end
+	end
+	return if #free > 0 then free[math.clamp(math.floor(roll * #free) + 1, 1, #free)] else "Pigeon"
+end
+
+-- Sets a stat level. For Lift, the flock's names follow: new pigeons get a name, lost ones (at random) go, and the
+-- owner hears of each unless `quiet` (a load or reset). Returns the names that joined or left.
+local function setLevel(player: Player, stat: string, level: number, quiet: boolean?): { string }
 	player:SetAttribute(stat .. "Level", level)
+	local changed = {}
 	if stat == "Lift" then
 		player:SetAttribute("Lift", Config.Lift.Base + (level - 1) * Stats.Lift.PerLevel)
+		local P = Config.PigeonNames
+		if P.Enabled then
+			local flock = names[player] or {}
+			names[player] = flock
+			while #flock < level - 1 do
+				local name = StatService.pickName(flock, math.random())
+				table.insert(flock, name)
+				table.insert(changed, name)
+				if not quiet then
+					notify(player, string.format(P.Joined, name), "Flock", "Bird")
+				end
+			end
+			while #flock > math.max(0, level - 1) do
+				local name = table.remove(flock, math.random(#flock))
+				table.insert(changed, name)
+				if not quiet then
+					notify(player, string.format(P.Left, name), "Flock", "Bird")
+				end
+			end
+		end
 	end
+	return changed
 end
 
 -- For saving: { Lift = 3, Speed = 1, ... }.
@@ -44,7 +82,7 @@ end
 function StatService.setLevels(player: Player, levels: { [string]: number })
 	for _, stat in Stats.Order do
 		local level = tonumber(levels[stat]) or 1
-		setLevel(player, stat, math.clamp(math.floor(level), 1, Stats[stat].MaxLevel))
+		setLevel(player, stat, math.clamp(math.floor(level), 1, Stats[stat].MaxLevel), true)
 	end
 end
 
@@ -72,11 +110,24 @@ function StatService.addPigeons(player: Player, count: number): number
 end
 
 -- Thief "Pickpocket": one recruited pigeon moves from one bird to another. False if `from` has none or `to` is full.
+-- The same pigeon changes flocks: it keeps its name unless `to` already has one called that. Both owners hear of it.
 function StatService.movePigeon(from: Player, to: Player): boolean
-	if levelOf(from, "Lift") <= 1 or StatService.addPigeons(to, 1) == 0 then
+	local level = levelOf(to, "Lift")
+	if levelOf(from, "Lift") <= 1 or level >= math.min(Stats.Lift.MaxLevel, Config.Growth.MaxFlock + 1) then
 		return false
 	end
-	setLevel(from, "Lift", levelOf(from, "Lift") - 1)
+	local name = setLevel(from, "Lift", levelOf(from, "Lift") - 1, true)[1]
+	local new = setLevel(to, "Lift", level + 1, true)[1]
+	local flock = names[to]
+	if name and new and flock and not table.find(flock, name) then
+		flock[table.find(flock, new) :: number] = name
+		new = name
+	end
+	if new then
+		local P = Config.PigeonNames
+		notify(from, string.format(P.Moved, new, to.DisplayName), "Flock", "Bird")
+		notify(to, string.format(P.Joined, new), "Flock", "Bird")
+	end
 	return true
 end
 
@@ -136,6 +187,16 @@ end
 function StatService.init(options)
 	notify = options.Notify or notify
 	onBought = options.OnBought or onBought
+end
+
+do -- self-check: a full list never repeats a name in one flock, then falls back to "Pigeon"
+	local flock = {}
+	for _ = 1, #Config.PigeonNames.List do
+		local name = StatService.pickName(flock, math.random())
+		assert(not table.find(flock, name), "pigeon names: repeated " .. name)
+		table.insert(flock, name)
+	end
+	assert(StatService.pickName(flock, 0.5) == "Pigeon", "pigeon names: no fallback")
 end
 
 return StatService
