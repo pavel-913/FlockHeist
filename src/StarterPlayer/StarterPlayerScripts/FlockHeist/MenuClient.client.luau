@@ -200,9 +200,57 @@ local function renderRecords()
 	bar(xpRow, if ceiling then (state.XP - floor) / (ceiling - floor) else 1, UDim2.new(0.7, 0, 0, P.XpBarHeight), UDim2.fromScale(0, 0.5))
 	UIStyle.label({ Text = if ceiling then string.format("%s / %s XP", commas(state.XP), commas(ceiling)) else "Top level", TextSize = T.Body, XAlign = Enum.TextXAlignment.Right, Size = UDim2.fromScale(0.3, 1), Position = UDim2.fromScale(0.7, 0), Parent = xpRow })
 
-	header("Records")
 	local records = state.Records
-	UIStyle.label({ Text = string.format("Matches %d     Wins %d     Best score %s", records.Matches, records.Wins, commas(records.BestScore)), TextSize = T.Body, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0), Parent = row(32, true) })
+	local R = Config.RapSheet
+	if not (R.Enabled and state.Stats) then
+		header("Records")
+		UIStyle.label({ Text = string.format("Matches %d     Wins %d     Best score %s", records.Matches, records.Wins, commas(records.BestScore)), TextSize = T.Body, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0), Parent = row(32, true) })
+		return
+	end
+	-- The rap sheet: label left, value right, one boxed row per Config.RapSheet.Rows entry.
+	local stats = state.Stats
+	local weightOf, nameOf = {}, {}
+	for _, loot in Config.Loot do
+		weightOf[loot.Id], nameOf[loot.Id] = loot.Weight, loot.Name
+	end
+	local function valueOf(entry): string
+		if entry.Kind == "Foods" then
+			local foods = {}
+			for food, count in stats.Banked or {} do
+				table.insert(foods, { food, count })
+			end
+			table.sort(foods, function(a, b)
+				return a[2] > b[2] or (a[2] == b[2] and a[1] < b[1])
+			end)
+			local parts = {}
+			for i = 1, math.min(R.TopFoods, #foods) do
+				parts[i] = string.format(R.FoodText, nameOf[foods[i][1]] or foods[i][1], commas(foods[i][2]))
+			end
+			return if #parts > 0 then table.concat(parts, R.FoodSeparator) else R.NoneText
+		elseif entry.Kind == "Heaviest" then
+			local weight = stats.HeaviestBank or 0
+			if weight <= 0 then
+				return R.NoneText
+			end
+			for food in stats.Banked or {} do
+				if weightOf[food] == weight then
+					return nameOf[food]
+				end
+			end
+			return string.format(R.WeightText, weight)
+		end
+		return commas(if entry.Key == "BestScore" then records.BestScore else (stats[entry.Key] or 0))
+	end
+	header(R.Title)
+	for _, entry in R.Rows do
+		local line = row(R.RowHeight, true)
+		UIStyle.label({ Text = entry.Label, TextSize = T.Body, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(0.45, -8, 1, 0), Position = UDim2.fromOffset(8, 0), Parent = line })
+		local value = UIStyle.label({ Text = valueOf(entry), TextSize = T.Body, XAlign = Enum.TextXAlignment.Right, Size = UDim2.new(0.55, -8, 1, 0), Position = UDim2.fromScale(0.45, 0), Parent = line })
+		value.TextScaled = true -- a long food list shrinks rather than spill (as fitted() below; the screen redraws on open)
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MaxTextSize = math.floor(T.Body * uiScale.Scale)
+		cap.Parent = value
+	end
 end
 
 local RENDER = { Records = renderRecords } -- Quests, Bird, Skills and Shop: below, with their own layouts
@@ -1302,6 +1350,11 @@ local inviteButton = menuButton("Invite", K.Images.Invite, function()
 		end
 	end)
 end)
+-- Settings (Kit guide section 7): a square navy button, top right, over SettingsClient's panel.
+local settingsButton = UIStyle.slice({ Name = "Settings", Piece = "Navy", Button = true, SliceScale = K.SliceScale.Button, Size = UDim2.fromOffset(L.SettingsSize.X, L.SettingsSize.Y), Position = UDim2.new(1, -L.Margin, 0, L.SettingsTop), AnchorPoint = Vector2.new(1, 0), Parent = hub })
+UIStyle.icon({ Image = K.Images.Settings, Size = UDim2.fromOffset(L.SettingsIcon, L.SettingsIcon), Position = UDim2.new(0.5, 0, 0.5, -L.LipShift), AnchorPoint = Vector2.new(0.5, 0.5), Parent = settingsButton })
+settingsButton.Visible = Config.Settings.Enabled
+settingsButton.Activated:Connect(UIStyle.openSettings)
 
 -- Daily quests: done count, a bar, the next one. Opens the Quests tab.
 local quests = UIStyle.slice({ Name = "Quests", Piece = "Panel", Button = true, SliceScale = K.SliceScale.Panel, Size = UDim2.fromOffset(L.QuestsSize.X, L.QuestsSize.Y), AnchorPoint = Vector2.new(0, 1), Parent = hub })
@@ -1407,6 +1460,8 @@ local function arrange()
 		match.Size = UDim2.fromOffset(L.PlaySize.X, L.MatchSize.Y)
 		match.Position = UDim2.new(1, -L.Margin, 1, -(L.PlayBottom + L.PlaySize.Y + L.Gap))
 		match.AnchorPoint = Vector2.new(1, 1)
+		-- The match panel now covers the column's third slot: Album goes left of Invite instead.
+		albumButton.Position = UDim2.new(1, -(L.Margin + L.ButtonSize.X + L.ButtonGap), 0, L.RightTop + L.ButtonSize.Y + L.ButtonGap)
 	end
 	for _, dot in dots do
 		dot.Parent = if wide then dotRow else nil -- too narrow for the dots: the count says it

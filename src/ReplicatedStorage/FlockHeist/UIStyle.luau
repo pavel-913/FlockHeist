@@ -973,6 +973,7 @@ UIStyle.Layout = {
 	StandingsCrown = 14, -- crown on first
 	StandingsGap = 4, -- between the rank, crown, name and score columns
 	ListCorner = 16, -- the standings is a list on a pill, too tall to be a capsule
+	StandingsSettingsHeight = 44, -- the Settings button at the foot of the full standings (MinTouch)
 	KeyText = 18, -- PC: the key on a round keycap
 	KeyTextLong = 12, -- PC: "Space"
 	-- The compass (spec section 4, top centre; MatchClient). The spec gives no sizes: these are first guesses.
@@ -1546,7 +1547,7 @@ UIStyle.Results = {
 	RevealNameHeight = 32,
 	RevealSizeTop = 36, -- ...then the size and NEW!
 	RevealSizeHeight = 16,
-	AlbumButtonHeight = 34,
+	AlbumButtonHeight = 44, -- a 44 px touch target
 }
 
 -- The bird album (MatchClient): a panel over the results and the menu, a grid of kind x rarity slots, the story below.
@@ -1554,10 +1555,10 @@ UIStyle.Album = {
 	DisplayOrder = 7, -- over the menu (6)
 	Dim = 0.45, -- the screen behind
 	Width = 460,
-	Height = 340,
+	Height = 300, -- fits the 316 px safe area of a 375 px phone
 	Pad = 12,
-	TitleHeight = 28,
-	Close = 28,
+	TitleHeight = 32,
+	Close = 44, -- a 44 px touch target
 	Cell = Vector2.new(100, 74), -- four across: one row per kind, Common to Rainbow
 	CellGap = 6,
 	CellBird = 34,
@@ -1570,5 +1571,44 @@ UIStyle.Album = {
 	LockedTint = Color3.fromRGB(110, 110, 120), -- an undiscovered slot...
 	LockedFade = 0.5, -- ...faded, so it reads grey
 }
+
+-- The settings panel (SettingsClient), chunky menu style, in points at 667 x 375 (the smallest phone) and up.
+-- One row per Config.Settings entry and Show tips again, in a list that scrolls when the screen is short.
+UIStyle.SettingsPanel = {
+	DisplayOrder = 8, -- over the menu (6), results (4) and album (7); the admin panel stays on top
+	Dim = 0.45,
+	DimScale = 3, -- the dim's size in screens, past every edge at any UIScale
+	Width = 460,
+	Height = 330,
+	Pad = 12,
+	TitleHeight = 28,
+	Close = 44, -- the close button's touch target (UIStyle.Size.MinTouch)
+	CloseGlyph = 28,
+	RowHeight = 48,
+	RowGap = 6,
+	LabelWidth = 150,
+	Button = 44, -- the - and + buttons, square
+	Gap = 6, -- between the buttons and pips of one control
+	PipHeight = 16,
+	PipOn = hex("FFD23F"), -- a lit step
+	PipOff = hex("0E1126"), -- an unlit step (Kit.Colors.Track)
+	ToggleWidth = 96,
+	ChoiceWidth = 84,
+	ScrollBar = 6,
+}
+
+-- Opens the settings panel (SettingsClient), if it is built (Config.Settings.Enabled). Client only.
+function UIStyle.openSettings()
+	local gui = game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("FlockHeistSettings")
+	local open = gui and gui:FindFirstChild("Open")
+	if open then
+		open:Fire()
+	end
+end
+
+-- The menu hub's Settings button (Kit guide section 7 "Main menu": right 12, top 8, 48 x 50, icon 30).
+UIStyle.Lobby.SettingsSize = Vector2.new(48, 50)
+UIStyle.Lobby.SettingsTop = 8
+UIStyle.Lobby.SettingsIcon = 30
 
 return UIStyle

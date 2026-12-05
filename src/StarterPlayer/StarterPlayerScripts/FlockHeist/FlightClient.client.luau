@@ -1737,7 +1737,8 @@ local function menuOpen(): boolean
 	upgradePanel = upgradePanel or player.PlayerGui:FindFirstChild("UpgradePanel", true)
 	local match = player.PlayerGui:FindFirstChild("FlockHeistMatch")
 	local results = match and match:FindFirstChild("Results")
-	return (upgradePanel ~= nil and upgradePanel.Visible) or (results ~= nil and results.Visible)
+	local settings = player.PlayerGui:FindFirstChild("FlockHeistSettings") -- SettingsClient's panel, opened mid-match
+	return (upgradePanel ~= nil and upgradePanel.Visible) or (results ~= nil and results.Visible) or (settings ~= nil and settings.Enabled)
 end
 
 -- Look, before the camera moves: a soft spring follow (Humanoid.CameraOffset trails the bird a little).
@@ -1801,7 +1802,7 @@ dotRound.Parent = crosshairDot
 crosshairDot.Parent = crosshair
 
 -- Look, after the camera: on PC, walking or flying, the cursor locks to the centre so the mouse aims without right-click.
-RunService:BindToRenderStep("FlockLookMouse", Enum.RenderPriority.Camera.Value + 1, function()
+RunService:BindToRenderStep("FlockLookMouse", Enum.RenderPriority.Camera.Value + 2, function() -- after SettingsClient's look step (+1)
 	local lock = lookMode and bird.Root ~= nil and not touch and not bird.CursorFree and not menuOpen()
 	if lock then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter

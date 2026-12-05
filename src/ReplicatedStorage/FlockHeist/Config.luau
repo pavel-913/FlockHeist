@@ -536,7 +536,7 @@ Config.Raid = {
 -- panel, banners and results keep the chunky look and their own scale (UIStyle.scaleFor).
 Config.Hud = {
 	TouchBaseHeight = 375, -- touch: scale = viewport height / this, clamped below
-	TouchMinScale = 0.9,
+	TouchMinScale = 1, -- 1: no shrinking below the 375-point base, so 44-point touch targets stay >= 44 px (phone check, 2026-12-05)
 	TouchMaxScale = 1.3,
 	MouseBaseHeight = 720, -- mouse and keyboard: scale = viewport height / this, clamped below
 	MouseMinScale = 0.9,
@@ -665,6 +665,35 @@ Config.Menu = {
 	RowIcon = 32,
 	PriceWidth = 120,
 	-- The results screen's numbers are UIStyle.Results (UI Kit v1).
+}
+
+-- The Records screen's rap sheet: the saved lifetime Stats, one boxed row each. Off: the old one-line records.
+-- Key: a Stats counter (or Records.BestScore); Kind "Foods" = the TopFoods most-banked foods; "Heaviest" = the
+-- heaviest item banked (Stats.HeaviestBank is a Weight: named by the banked food of that Weight, else WeightText).
+Config.RapSheet = {
+	Enabled = true,
+	Title = "Rap sheet",
+	RowHeight = 30,
+	TopFoods = 3,
+	NoneText = "None yet",
+	WeightText = "Weight %d",
+	FoodText = "%s x%s", -- name, count
+	FoodSeparator = ", ",
+	Rows = {
+		{ Key = "MatchesPlayed", Label = "Matches played" },
+		{ Key = "MatchesWon", Label = "Wins" },
+		{ Key = "BestScore", Label = "Best score" },
+		{ Kind = "Foods", Label = "Most banked" },
+		{ Key = "RaidsCompleted", Label = "Raids done" },
+		{ Key = "TimesRaided", Label = "Times raided" },
+		{ Key = "HatsTaken", Label = "Hats taken" },
+		{ Key = "CravingsFed", Label = "Cravings fed" },
+		{ Key = "PowersUsed", Label = "Powers used" },
+		{ Key = "TimesSwatted", Label = "Times swatted" },
+		{ Key = "HawkCaught", Label = "Caught by the hawk" },
+		{ Key = "SeagullLost", Label = "Lost to the seagull" },
+		{ Kind = "Heaviest", Label = "Heaviest haul" },
+	},
 }
 
 -- Every HUD icon by name. Swap the art by changing one line: a value is an image ("rbxassetid://...") or, until
@@ -1666,6 +1695,9 @@ Config.PigeonNames = {
 -- Off: the old plain lines (raids, rare banks, world events, pecks, crown) go out at once and the new events are silent.
 Config.Feed = {
 	Enabled = true,
+	-- Hint and pigeon-name toasts leave the feed up while they sit in the top-centre slot (a 5-minute soak had the
+	-- feed hidden 34% of its time). Off: every toast hides the feed, as before.
+	LowToastsKeepFeed = true,
 	GapSeconds = 1.5,
 	QueueMax = 5,
 	LinesPC = 4, -- lines on screen at once
@@ -1933,7 +1965,8 @@ Config.Performance = {
 	HatWobbleDistance = 80, -- studs: hats farther away stop wobbling (they stay on the head)
 	CheckSeconds = 0.5, -- how often PerformanceClient re-checks trail distances
 	-- Low detail: on by itself on touch devices without a keyboard; the admin Info tab can force it on or off
-	-- for everyone in the server (the LowDetail attribute on ReplicatedStorage.FlockHeist). A player setting comes later.
+	-- for everyone in the server (the LowDetail attribute on ReplicatedStorage.FlockHeist). The player's Detail setting
+	-- (Config.Settings) beats Auto; the admin's force beats both.
 	LowDetail = {
 		AutoOnTouch = true,
 		FlockPigeonsPerBird = 3, -- instead of Match.MaxVisiblePigeons
@@ -1955,8 +1988,80 @@ function Config.lowDetail(): boolean
 	if forced ~= nil then
 		return forced
 	end
+	-- The player's choice, set on this client only by SettingsClient: "Low", "High", or nil for Auto.
+	local me = game:GetService("Players").LocalPlayer -- nil on the server
+	local chosen = me and me:GetAttribute(Config.Settings.DetailAttribute)
+	if chosen ~= nil then
+		return chosen == "Low"
+	end
 	local input = game:GetService("UserInputService")
 	return P.LowDetail.AutoOnTouch and input.TouchEnabled and not input.KeyboardEnabled
+end
+
+-- Player settings (SettingsClient, ProgressService). Saved in the profile's Settings table as [key] = value; a key
+-- not saved yet reads its Default. Every Default leaves the game as it was before settings existed. Enabled false:
+-- no Settings button, the server ignores changes, every client uses the defaults. Looks and sound only: nothing here
+-- changes a rule or anything the server decides.
+--   Steps:  the value is a step number 1..#Steps (Steps[n] is what it does)
+--   Toggle: true or false
+--   Choice: one of Options
+Config.Settings = {
+	Enabled = true,
+	List = {
+		{ Key = "Music", Label = "Music", Kind = "Steps", Steps = { 0, 0.25, 0.5, 0.75, 1 }, Default = 5 }, -- volume x
+		{ Key = "Sound", Label = "Sounds", Kind = "Steps", Steps = { 0, 0.25, 0.5, 0.75, 1 }, Default = 5 }, -- volume x
+		{ Key = "Sensitivity", Label = "Look speed", Kind = "Steps", Steps = { 0.5, 0.75, 1, 1.5, 2 }, Default = 3 }, -- camera turn x
+		{ Key = "InvertLook", Label = "Invert look", Kind = "Toggle", Default = false },
+		{ Key = "Detail", Label = "Detail", Kind = "Choice", Options = { "Auto", "Low", "High" }, Default = "Auto" },
+		{ Key = "Feed", Label = "Funny feed", Kind = "Toggle", Default = true },
+	},
+	Title = "SETTINGS",
+	ButtonLabel = "Settings", -- the results screen and the standings pop-up
+	OnText = "ON",
+	OffText = "OFF",
+	ShowTipsLabel = "Show tips again",
+	ShowTipsReply = "Tips are on for this match, or the next one",
+	-- Look speed and invert turn the camera after Roblox's camera has: a turn bigger than this in one frame is a
+	-- reset (respawn, the menu or results letting go of the camera) and is left alone.
+	LookResetRadians = 1, -- (a new body is always a reset too)
+	SendDelaySeconds = 0.4, -- a change goes to the server this long after the tap, with the latest value (rate limit)
+	LookMaxPitchRadians = 1.35, -- the up-down limit while turned here (Roblox's own camera stops near 1.4)
+	PlusText = "+",
+	MinusText = "-",
+	DetailAttribute = "SettingDetail", -- on the LocalPlayer, set on that client only: "Low", "High" or nil (Auto)
+	FeedAttribute = "SettingFeedOff", -- on the LocalPlayer, client only: true hides the funny feed
+}
+
+-- The setting def for a key, or nil.
+function Config.settingDef(key: any)
+	for _, def in Config.Settings.List do
+		if def.Key == key then
+			return def
+		end
+	end
+	return nil
+end
+
+-- True if `value` is allowed for setting `key` (the server checks every change with this).
+function Config.settingValid(key: any, value: any): boolean
+	local def = Config.settingDef(key)
+	if not def then
+		return false
+	elseif def.Kind == "Steps" then
+		return type(value) == "number" and value == math.floor(value) and value >= 1 and value <= #def.Steps
+	elseif def.Kind == "Toggle" then
+		return type(value) == "boolean"
+	end
+	return type(value) == "string" and table.find(def.Options, value) ~= nil
+end
+
+-- The value of setting `key` in a saved Settings table (or nil), falling back to its Default.
+function Config.setting(saved: { [string]: any }?, key: string): any
+	local value = saved and saved[key]
+	if Config.Settings.Enabled and value ~= nil and Config.settingValid(key, value) then
+		return value
+	end
+	return (Config.settingDef(key) :: any).Default
 end
 
 -- Boost mode: the Stamina stat buys a bigger boost tank (same numbers, new words in the Upgrades panel).
@@ -2008,5 +2113,11 @@ for _, loot in Config.Loot do
 	assert(Config.birdKind(loot.Id), "Config.Collection.Kinds needs a kind for " .. loot.Id)
 end
 assert(Config.birdName("Pizza", "Golden") == "Golden Pizza Pigeon" and Config.birdName("Fry", "Common") == "Fry Pigeon", "Config.birdName self-check")
+for _, def in Config.Settings.List do
+	assert(Config.settingValid(def.Key, def.Default), "Config.Settings: bad Default for " .. def.Key)
+end
+assert(not Config.settingValid("Music", 6) and not Config.settingValid("Music", 2.5) and not Config.settingValid("Detail", "Ultra")
+	and not Config.settingValid("Feed", 1) and not Config.settingValid("Nope", true) and Config.setting({ Music = 99 }, "Music") == 5,
+	"Config.Settings self-check")
 
 return Config

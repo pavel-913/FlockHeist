@@ -319,6 +319,13 @@ for index = 1, L.StandingsMaxRows + 1 do
 	standingRows[index] = { Frame = row, Rank = rank, Name = name, Score = score, Crown = crown }
 end
 local standingsFull = false
+-- Settings (Config.Settings): a button at the foot of the full list, so the HUD gets no button of its own.
+local standingsSettings = UIStyle.infoChip({ ClassName = "TextButton", Name = "Settings", Size = UDim2.new(1, -2 * H.Top5Padding, 0, L.StandingsSettingsHeight), Visible = false, Parent = standings })
+text({ Name = "Label", Text = Config.Settings.ButtonLabel, TextSize = L.StandingsText, Stroke = H.ChipTextStroke, Parent = standingsSettings })
+standingsSettings.Activated:Connect(function()
+	standingsFull = false
+	UIStyle.openSettings()
+end)
 local standingsToken = 0
 standings.Activated:Connect(function()
 	standingsFull = not standingsFull
@@ -1251,7 +1258,10 @@ local function update(dt: number)
 		rows += 1
 		setStanding(standingRows[rows], rank, list[rank], leaderId) -- "You", lower down
 	end
-	standings.Size = UDim2.fromOffset(L.StandingsWidth, H.Top5Row * rows + 2 * H.Top5Padding)
+	local settingsShown = standingsFull and Config.Settings.Enabled
+	standingsSettings.Visible = settingsShown
+	standingsSettings.Position = UDim2.fromOffset(H.Top5Padding, H.Top5Row * rows + 2 * H.Top5Padding)
+	standings.Size = UDim2.fromOffset(L.StandingsWidth, H.Top5Row * rows + 2 * H.Top5Padding + (if settingsShown then L.StandingsSettingsHeight + H.Top5Padding else 0))
 
 	-- Upgrades: white chevrons, no ring; the Crumbs badge turns yellow, with one pulse, only when something is affordable.
 	local crumbs = stat(player, "Crumbs")
@@ -1413,12 +1423,14 @@ local function update(dt: number)
 	local function room(left: number, right: number): number
 		return view.X - 2 * (math.max(left, right) + H.Gap)
 	end
+	local toastHigh = false -- the toast sits in the top-centre gap, clear of the feed
 	if toastFrame.Visible then -- measured only while a toast shows
 		local highRoom = room(leftEdge, view.X - standingsBox.Min.X)
 		local iconRoom = if toastIcon.Visible then toastIcon.Size.X.Offset + 4 else 0
 		local need = TextService:GetTextSize(toastText.Text, toastText.TextSize, toastText.Font, Vector2.new(math.huge, math.huge)).X + iconRoom + 2 * H.ChipPadding
 		if need <= highRoom then
 			toastFrame.Position = UDim2.new(0.5, 0, 0, highY)
+			toastHigh = true
 			toastMaxWidth = math.max(H.ToastMinWidth, highRoom)
 		else
 			toastFrame.Position = UDim2.new(0.5, 0, 0, math.max(leftBottom, standingsBox.Max.Y) + H.Gap)
@@ -1428,7 +1440,10 @@ local function update(dt: number)
 	end
 
 	-- The feed is the least urgent thing: it steps aside while a toast or the countdown shows.
-	feed.Visible = not toastFrame.Visible and not bannerUp() and not panel.Visible
+	-- The player's Feed setting off (SettingsClient sets the attribute on this client): never.
+	-- Config.Feed.LowToastsKeepFeed: a hint or pigeon-name toast up in the top-centre gap leaves it.
+	local lowToast = Config.Feed.LowToastsKeepFeed and toastHigh and showing ~= nil and PRIORITY[showing.Kind] <= PRIORITY.Hint
+	feed.Visible = (not toastFrame.Visible or lowToast) and not bannerUp() and not panel.Visible and not player:GetAttribute(Config.Settings.FeedAttribute)
 end
 
 RunService.RenderStepped:Connect(update)

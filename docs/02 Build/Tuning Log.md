@@ -9,6 +9,7 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-12-05 | Settings (whole table) | (new) | see Config | Player settings. Defaults = the game before settings (volume x1, look speed x1, invert off, detail Auto, feed on). Steps from the brief (5 each); not tuned by playtest |
 | 2026-12-05 | AntiCheat.Mode | "Correct" | "Log" | Quiet public test: log breaches only, to see how often real phones exceed LagSeconds 1 (kept). Switch to "Correct" after a week of logs |
 | 2026-12-05 | Combat.RollChickText | (new) | "On a roll! +%d for your chick" | Chick mode: the roll bonus joins the plate payout |
 | 2026-12-05 | AntiCheat (whole table) | (new) | see Config | Security audit. BaseSpeed 110 x Tolerance 1.25 is above every legal top speed (95 dive cap); LagSeconds 1.5 → 1 after a Studio test let a 218-stud teleport through. Legal 95 studs/s for 4 s: no breach |
@@ -266,3 +267,18 @@ Not tuned by playtest yet. All in `Config.Guide` unless marked.
 | Performance.HatWobbleDistance = 80 | Hats farther away stop wobbling | 40 to 150 | |
 | Performance.LowDetail.FlockPigeonsPerBird = 3 | Flock pigeons a bird in low detail | 1 to 5 | Phones still drop frames, or flocks look empty |
 | Performance.LowDetail.DistanceScale = 0.5, ParticleScale = 0.4, SmallShadowSize = 4 | Low detail draw distances, particle rate, shadow cut-off | 0.3 to 0.8, 0.2 to 0.7, 2 to 8 | |
+
+## Phone layout check (2026-12-05, emulator iPhone 7 667 x 375 and iPad 10th gen)
+
+| Setting | What it does | Range | Change when |
+| --- | --- | --- | --- |
+| Hud.TouchMinScale = 1 (was 0.9) | The HUD never shrinks below its 375-point base, so 44-point targets stay 44 px (at 374 px tall they were 43) | 0.9 to 1 | Only if a phone shorter than 375 points must fit |
+| UIStyle.Album Height = 300 (was 340), Close = 44 (was 28), TitleHeight = 32 | The album fits the 316 px safe area of a 375 px phone; Close is a 44 px target; the grid scrolls | | |
+| UIStyle.Results.AlbumButtonHeight = 44 (was 34) | The results ALBUM button is a 44 px target | | |
+| Feed.LowToastsKeepFeed = true | Hint and pigeon-name toasts leave the feed up (feed hidden 34% of its time before) | on / off | Toasts and feed lines read as clutter |
+
+## Rap sheet (2026-12-05)
+
+| Setting | What it does | Range | Change when |
+| --- | --- | --- | --- |
+| RapSheet.RowHeight = 30, TopFoods = 3 | One boxed row per lifetime stat; foods listed in "Most banked" | 26 to 40, 1 to 5 | Long food names shrink too far on phones: lower TopFoods |

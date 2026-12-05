@@ -90,6 +90,7 @@ local function refresh()
 end
 sharedFolder:GetAttributeChangedSignal("LowDetail"):Connect(refresh)
 UserInputService.LastInputTypeChanged:Connect(refresh) -- a keyboard plugged into a tablet
+game:GetService("Players").LocalPlayer:GetAttributeChangedSignal(Config.Settings.DetailAttribute):Connect(refresh) -- the Detail setting
 refresh()
 
 -- Trails by distance, a few times a second.

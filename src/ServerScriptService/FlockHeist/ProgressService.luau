@@ -90,6 +90,7 @@ local function push(player: Player, data)
 		Records = data.Records,
 		Stats = data.Stats,
 		Birds = data.Birds, -- the album (MatchClient)
+		Settings = data.Settings, -- SettingsClient (checked values only)
 		Quests = data.Quests,
 		Shop = ShopService.state(player), -- owned passes and feast tokens waiting
 		Weekly = if Config.WeeklyQuests.Enabled then weeklyOf(data) else nil,
@@ -235,14 +236,22 @@ local ACTIONS = {
 	end,
 }
 
-local function onMenu(player: Player, action: any, id: any)
-	local data = DataService.data(player)
+local function onMenu(player: Player, action: any, id: any, value: any)
+	local data = DataService.data(player) -- an unsaved copy too: settings then last the session
 	if not data then
 		return
 	elseif action == "State" then -- the client started after the first push
 		push(player, data)
 	elseif action == "Open" then -- Continue on the results screen
 		openMenu(player)
+	elseif action == "Setting" then -- any time, a match too; the client already applied it, so no push
+		if Config.Settings.Enabled and Config.settingValid(id, value) then
+			data.Settings[id] = value
+		end
+	elseif action == "ShowTips" and Config.Settings.Enabled then
+		-- Only the tips (GuideClient runs while Guide is true): no first-timer start, fry, shield or seagull grace,
+		-- since GuideDone stays true. Main clears Guide at the whistle, so they show for this or the next match.
+		player:SetAttribute("Guide", true)
 	elseif player:GetAttribute("InMenu") and type(action) == "string" and ACTIONS[action] then
 		ACTIONS[action](player, data, id)
 		push(player, data)

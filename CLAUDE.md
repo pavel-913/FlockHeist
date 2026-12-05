@@ -106,6 +106,7 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 | `PowerClient.client.luau` | Eat button, power ring |
 | `AdminClient.client.luau` | The admin panel (F2, hammer button on phone) |
 | `PerformanceClient.client.luau` | Low detail and trail draw distance (`Config.Performance`); looks only |
+| `SettingsClient.client.luau` | Player settings panel (`Config.Settings`): volumes, look speed and invert, detail, feed, Show tips again; looks and sound only |
 
 When adding a script, add its row here and to `docs/02 Build/Architecture.md`.
 
@@ -179,6 +180,6 @@ Reviewer approval means "follows the rules and the spec", not "fun". Pavel appro
 | Owner | Files |
 | --- | --- |
 | mechanics | `src/ServerScriptService/`, `src/ServerStorage/`, `src/ReplicatedStorage/FlockHeist/` Config, Sfx, PigeonModel; client: FlightClient, BirdClient, PigeonClient, HypeClient, PowerClient |
-| ui | `src/ReplicatedStorage/FlockHeist/UIStyle.luau`; client: HudClient, MenuClient, MatchClient, LabelClient, GuideClient, AdminClient, MusicClient, PerformanceClient |
+| ui | `src/ReplicatedStorage/FlockHeist/UIStyle.luau`; client: HudClient, MenuClient, MatchClient, LabelClient, GuideClient, AdminClient, MusicClient, PerformanceClient, SettingsClient |
 | models | `art/models/` |
 | main session only | `docs/`, Studio connection, git |

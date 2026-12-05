@@ -33,7 +33,7 @@ end
 
 local hud = player:WaitForChild("PlayerGui"):WaitForChild("FlockHeistHud")
 local actions = hud:WaitForChild("Actions")
-local grab = actions:WaitForChild("Grab")
+local squawk = actions:WaitForChild("Squawk")
 
 -- Phone: the Eat button, in the HUD's action cluster so it scales with it.
 local eat = UIStyle.roundButton({ Name = "Eat", Size = P.EatSize, AnchorPoint = Vector2.new(0.5, 0.5), Parent = actions })
@@ -93,9 +93,9 @@ RunService.RenderStepped:Connect(function()
 	local can = food ~= nil and sharedFolder:GetAttribute("PowersOn") == true
 	local touch = UIStyle.isTouch()
 
-	-- Eat sits left of Grab/Drop, a gap clear of it (Grab moves when the first-match labels show).
+	-- Eat sits left of Squawk, a gap clear of it: left of Grab it overlapped Squawk, above Grab the standings and feed.
 	eat.Button.Visible = touch and can
-	eat.Button.Position = grab.Position + UDim2.fromOffset(-(H.Grab + P.EatSize) / 2 - H.Gap - 2 * H.ActionOutline, 0)
+	eat.Button.Position = squawk.Position + UDim2.fromOffset(-(H.Squawk + P.EatSize) / 2 - H.Gap - 2 * H.ActionOutline, 0)
 	local grabKey = hud:FindFirstChild("GrabKey")
 	key.Button.Visible = not touch and can and grabKey ~= nil and grabKey.Visible
 	if grabKey then

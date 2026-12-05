@@ -64,6 +64,9 @@ File: `src/ReplicatedStorage/FlockHeist/Config.luau`. Line numbers are as of 202
 | `Decrees.Enabled` | search `Config.Decrees` | One silly rule per match, picked by the last winner | true | true |
 | `AntiCheat.Enabled` / `AntiCheat.Mode` | search `Config.AntiCheat` | Remote rate limits (always on with Enabled) and the server movement check. Mode "Log" only logs; "Correct" also puts the bird back | true / "Log" | true / "Log". **Switch to "Correct" after reading a week of breach logs** (`anticheat_breach` events, `[FlockHeist] AntiCheat breach` lines): if real phones rarely exceed `LagSeconds` 1, go "Correct"; if often, raise LagSeconds first |
 | `Performance.Enabled` | search `Config.Performance` | Draw-distance caps for flock pigeons, trails and hat wobble, and low detail (auto on touch devices; admin Info tab forces it). Looks only | true | true |
+| `Settings.Enabled` | search `Config.Settings` | Player settings (volumes, look speed, invert, detail, feed, Show tips again) and their Settings buttons. Off: no buttons, everyone on the defaults (the old game) | true | true |
+| `RapSheet.Enabled` | search `Config.RapSheet` | The Records screen's rap sheet of lifetime Stats. Off: the old one-line records | true | true |
+| `Feed.LowToastsKeepFeed` | search `Config.Feed` | Hint and pigeon-name toasts in the top-centre gap leave the feed up. Off: every toast hides the feed (the old game) | true | true |
 | `Hats.Enabled` | search `Config.Hats` | Steal humans' hats by swooping; 15 Crumbs per hat worn at the whistle | true | true |
 | `Bots.Enabled` | 305 | Bots fill the server up to `Bots.FillTo` | true | true |
 | `Bots.FillTo` | 306 | Birds per server (bots + players) | 6 | 6 |

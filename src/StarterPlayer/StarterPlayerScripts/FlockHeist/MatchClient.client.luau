@@ -224,6 +224,11 @@ nextButton.Activated:Connect(function()
 	results.Visible = false
 	remotes:WaitForChild("Menu"):FireServer("Open") -- the menu, until the next match (the server sets InMenu)
 end)
+-- Settings: the hub's square navy button, left of the ribbon (placed by layoutColumn).
+local settingsButton = UIStyle.slice({ Name = "Settings", Piece = "Navy", Button = true, SliceScale = K.SliceScale.Button, Size = UDim2.fromOffset(UIStyle.Lobby.SettingsSize.X, UIStyle.Lobby.SettingsSize.Y), Parent = results })
+UIStyle.icon({ Image = K.Images.Settings, Size = UDim2.fromOffset(UIStyle.Lobby.SettingsIcon, UIStyle.Lobby.SettingsIcon), Position = UDim2.new(0.5, 0, 0.5, -UIStyle.Lobby.LipShift), AnchorPoint = Vector2.new(0.5, 0.5), Parent = settingsButton })
+settingsButton.Visible = Config.Settings.Enabled
+settingsButton.Activated:Connect(UIStyle.openSettings)
 -- The server opens the menu by itself after Config.Progress.ResultsSeconds.
 player:GetAttributeChangedSignal("InMenu"):Connect(function()
 	if player:GetAttribute("InMenu") then
@@ -243,6 +248,7 @@ local function layoutColumn(contentHeight: number): number
 	local size = screenPoints()
 	local left = size.X - R.Margin - R.ColumnWidth
 	ribbon.Position = UDim2.fromOffset(left + (R.ColumnWidth - R.RibbonSize.X) / 2, R.RibbonTop)
+	settingsButton.Position = UDim2.fromOffset(left - R.Gap - UIStyle.Lobby.SettingsSize.X, R.RibbonTop)
 	local panelTop = R.RibbonTop + R.RibbonSize.Y - R.RibbonOverlap
 	local room = size.Y - R.ButtonBottom - R.Gap - panelTop
 	local buttonHeight = math.clamp(room + R.ButtonHeight - contentHeight, R.ButtonMinHeight, R.ButtonHeight)
