@@ -19,3 +19,9 @@ Thumbs.db
 # Rojo local tooling and crash logs
 .tools/
 *.log
+
+# Blender backups
+*.blend1
+
+# Third-party model packs (large, not ours; re-download if needed)
+art/models/Downloaded/

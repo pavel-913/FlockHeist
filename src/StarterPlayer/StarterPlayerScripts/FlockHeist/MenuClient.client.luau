@@ -1237,9 +1237,18 @@ local function renderShop()
 		end
 		return found
 	end
-	local column = box(shopScreen, "Tabs", UDim2.fromOffset(SH.TabSize.X, height), UDim2.fromOffset(L.Margin, 0))
-	column.Interactable = true
-	local tabHeight = math.clamp(math.floor((height - (#sections - 1) * SH.TabGap) / #sections), SH.TabMin, SH.TabSize.Y) -- all tabs fit a short screen
+	-- Tabs keep the full touch height; on a short screen the tab list scrolls.
+	local tabHeight = SH.TabSize.Y
+	local column = Instance.new("ScrollingFrame")
+	column.Name = "Tabs"
+	column.BackgroundTransparency = 1
+	column.BorderSizePixel = 0
+	column.Size = UDim2.fromOffset(SH.TabSize.X, height)
+	column.Position = UDim2.fromOffset(L.Margin, 0)
+	column.ScrollingDirection = Enum.ScrollingDirection.Y
+	column.ScrollBarThickness = 0 -- the tabs fill the column's width; a drag scrolls it
+	column.CanvasSize = UDim2.fromOffset(0, #sections * (tabHeight + SH.TabGap) - SH.TabGap)
+	column.Parent = shopScreen
 	local tweening = false
 	local tabs = {}
 	-- Relights the tabs in place: rebuilding them on every scroll step reloaded their images and flickered.
@@ -1251,6 +1260,14 @@ local function renderShop()
 			label.TextColor3 = if on then KC.OnButton else UIStyle.Colors.White
 			local lip = label:FindFirstChildOfClass("UIStroke") :: UIStroke
 			lip.Enabled = not on
+			if on then -- a short screen: scroll the tab list so the lit tab shows (CanvasPosition is in pixels)
+				local top, scale = tab.Position.Y.Offset, uiScale.Scale
+				local view = column.AbsoluteSize.Y / scale
+				local scroll = column.CanvasPosition.Y / scale
+				if top < scroll or top + tabHeight > scroll + view then
+					column.CanvasPosition = Vector2.new(0, math.clamp(top + tabHeight - view, 0, top) * scale)
+				end
+			end
 		end
 	end
 	local function jump(section)

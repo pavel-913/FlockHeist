@@ -216,6 +216,16 @@ local ribbon = UIStyle.icon({ Name = "Ribbon", Image = K.Images.Ribbon, Size = U
 local ribbonText = UIStyle.kitText({ Name = "Title", TextSize = K.Text.Title, Size = UDim2.new(0.7, 0, 0.6, 0), Position = UDim2.new(0.5, 0, 0.5, -R.RibbonTextLift), AnchorPoint = Vector2.new(0.5, 0.5), Parent = ribbon })
 
 local rewards = UIStyle.slice({ Name = "Rewards", Piece = "Panel", SliceScale = K.SliceScale.Panel, Size = UDim2.fromOffset(R.ColumnWidth, 100), Parent = results })
+-- The rewards' lines scroll inside the panel when a short screen cannot show them all (the bird reveal comes first).
+local rewardList = Instance.new("ScrollingFrame")
+rewardList.Name = "List"
+rewardList.BackgroundTransparency = 1
+rewardList.BorderSizePixel = 0
+rewardList.Size = UDim2.fromScale(1, 1)
+rewardList.ScrollingDirection = Enum.ScrollingDirection.Y
+rewardList.ScrollBarThickness = R.ScrollBar
+rewardList.ScrollBarImageColor3 = KC.Outline
+rewardList.Parent = rewards
 
 local nextButton = UIStyle.slice({ Name = "NextMatch", Piece = "Yellow", Button = true, SliceScale = K.SliceScale.Big, Size = UDim2.fromOffset(R.ColumnWidth, R.ButtonHeight), Parent = results })
 UIStyle.kitText({ Name = "Label", Text = "CONTINUE", Dark = true, TextSize = K.Text.Title, Size = UDim2.new(1, 0, 0, K.Text.Title + 4), Position = UDim2.new(0.5, 0, 0.5, -R.ButtonLabelLift), AnchorPoint = Vector2.new(0.5, 1), Parent = nextButton })
@@ -229,6 +239,11 @@ local settingsButton = UIStyle.slice({ Name = "Settings", Piece = "Navy", Button
 UIStyle.icon({ Image = K.Images.Settings, Size = UDim2.fromOffset(UIStyle.Lobby.SettingsIcon, UIStyle.Lobby.SettingsIcon), Position = UDim2.new(0.5, 0, 0.5, -UIStyle.Lobby.LipShift), AnchorPoint = Vector2.new(0.5, 0.5), Parent = settingsButton })
 settingsButton.Visible = Config.Settings.Enabled
 settingsButton.Activated:Connect(UIStyle.openSettings)
+-- ALBUM: on the top row left of Settings, so a short screen never hides it (shown by showResults).
+local albumButton = UIStyle.slice({ Name = "AlbumButton", Piece = "Navy", Button = true, SliceScale = K.SliceScale.Button, Size = UDim2.fromOffset(R.AlbumButtonWidth, UIStyle.Lobby.SettingsSize.Y), Parent = results })
+UIStyle.kitText({ Text = "ALBUM", TextSize = K.Text.Button, Size = UDim2.new(1, 0, 1, -UIStyle.Lobby.LipShift), Parent = albumButton })
+albumButton.Visible = false
+albumButton.Activated:Connect(openAlbum)
 -- The server opens the menu by itself after Config.Progress.ResultsSeconds.
 player:GetAttributeChangedSignal("InMenu"):Connect(function()
 	if player:GetAttribute("InMenu") then
@@ -249,6 +264,9 @@ local function layoutColumn(contentHeight: number): number
 	local left = size.X - R.Margin - R.ColumnWidth
 	ribbon.Position = UDim2.fromOffset(left + (R.ColumnWidth - R.RibbonSize.X) / 2, R.RibbonTop)
 	settingsButton.Position = UDim2.fromOffset(left - R.Gap - UIStyle.Lobby.SettingsSize.X, R.RibbonTop)
+	local albumRight = if settingsButton.Visible then settingsButton.Position.X.Offset else left
+	albumButton.Position = UDim2.fromOffset(albumRight - R.Gap - R.AlbumButtonWidth, R.RibbonTop)
+	rewardList.CanvasSize = UDim2.fromOffset(0, contentHeight)
 	local panelTop = R.RibbonTop + R.RibbonSize.Y - R.RibbonOverlap
 	local room = size.Y - R.ButtonBottom - R.Gap - panelTop
 	local buttonHeight = math.clamp(room + R.ButtonHeight - contentHeight, R.ButtonMinHeight, R.ButtonHeight)
@@ -460,7 +478,7 @@ local function showResults(list)
 	end
 	clearScene()
 	plates:ClearAllChildren()
-	for _, child in rewards:GetChildren() do
+	for _, child in rewardList:GetChildren() do
 		child:Destroy()
 	end
 	local mine, rank = nil, nil
@@ -473,14 +491,36 @@ local function showResults(list)
 
 	-- Your rewards: a small "REWARDS" header, one row per reward that exists in the build, and the level-up row.
 	local y = R.PanelPad
-	UIStyle.kitText({ Name = "Header", Text = "REWARDS", TextSize = K.Text.Small, Color = KC.Secondary, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -2 * R.PanelPad, 0, R.HeaderHeight), Position = UDim2.fromOffset(R.PanelPad, y), Parent = rewards })
+	UIStyle.kitText({ Name = "Header", Text = "REWARDS", TextSize = K.Text.Small, Color = KC.Secondary, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -2 * R.PanelPad, 0, R.HeaderHeight), Position = UDim2.fromOffset(R.PanelPad, y), Parent = rewardList })
 	y += R.HeaderHeight
+	local bird = mine and mine.Bird
+	if bird then
+		-- Chick mode: the grown-up bird, first so a short screen shows it without scrolling. The placeholder bird in
+		-- the kind's colour, a crown for a Champion, its name ("Golden Pizza Pigeon"), its size and NEW! for the first
+		-- in its album slot.
+		local kind = Config.birdKind(bird.Kind)
+		local reveal = Instance.new("Frame")
+		reveal.Name = "Bird"
+		reveal.BackgroundTransparency = 1
+		reveal.Size = UDim2.new(1, -2 * R.PanelPad, 0, R.RevealHeight)
+		reveal.Position = UDim2.fromOffset(R.PanelPad, y + R.RuleGap)
+		reveal.Parent = rewardList
+		local icon = birdIcon(if kind then kind.Color else C.White, R.RevealBird, reveal, UDim2.fromScale(0, 0.5), Vector2.new(0, 0.5))
+		if bird.Champion then
+			UIStyle.icon({ Image = I.Crown, Size = UDim2.fromOffset(R.RevealCrown, R.RevealCrown), Position = UDim2.fromScale(1, 0), AnchorPoint = Vector2.new(0.75, 0.1), Parent = icon })
+		end
+		local left = R.RevealBird + R.RowIconGap
+		local name = UIStyle.kitText({ Text = Config.birdName(bird.Kind, bird.Rarity), TextSize = K.Text.Panel, Color = C.Yellow, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -left, 0, R.RevealNameHeight), Position = UDim2.fromOffset(left, R.RevealNameTop), Parent = reveal })
+		name.TextWrapped = true
+		UIStyle.kitText({ Text = bird.Size .. (if bird.New then "  NEW!" else ""), TextSize = K.Text.Small, Color = if bird.New then C.Yellow else KC.Secondary, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -left, 0, R.RevealSizeHeight), Position = UDim2.fromOffset(left, R.RevealSizeTop), Parent = reveal })
+		y += R.RevealHeight + 2 * R.RuleGap
+	end
 	local function row(icon: string?, label: string, value: string?, valueColor: Color3?, valueSize: number?, valueWidth: number?)
 		local line = Instance.new("Frame")
 		line.BackgroundTransparency = 1
 		line.Size = UDim2.new(1, -2 * R.PanelPad, 0, R.RowHeight)
 		line.Position = UDim2.fromOffset(R.PanelPad, y)
-		line.Parent = rewards
+		line.Parent = rewardList
 		local left = 0
 		if icon then
 			UIStyle.icon({ Image = icon, Size = UDim2.fromOffset(R.RowIcon, R.RowIcon), Position = UDim2.new(0, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = line })
@@ -530,14 +570,14 @@ local function showResults(list)
 			rule.BackgroundTransparency = R.RuleTransparency
 			rule.Size = UDim2.new(1, -2 * R.PanelPad, 0, 1)
 			rule.Position = UDim2.fromOffset(R.PanelPad, y + R.RuleGap)
-			rule.Parent = rewards
+			rule.Parent = rewardList
 			y += 2 * R.RuleGap
 			local level = Instance.new("Frame")
 			level.Name = "LevelUp"
 			level.BackgroundTransparency = 1
 			level.Size = UDim2.new(1, -2 * R.PanelPad, 0, R.LevelRowHeight)
 			level.Position = UDim2.fromOffset(R.PanelPad, y)
-			level.Parent = rewards
+			level.Parent = rewardList
 			local burst = UIStyle.icon({ Image = K.Images.Burst, Size = UDim2.fromOffset(R.Burst, R.Burst), Position = UDim2.fromScale(0, 0.5), AnchorPoint = Vector2.new(0, 0.5), Parent = level })
 			UIStyle.kitText({ Text = tostring(mine.LevelUp), Dark = true, TextSize = K.Text.Title, Size = UDim2.fromScale(1, 1), Parent = burst })
 			local left = R.Burst + R.RowIconGap
@@ -567,35 +607,9 @@ local function showResults(list)
 			end
 			y += R.LevelRowHeight
 		end
-		local bird = mine.Bird
-		if bird then
-			-- Chick mode: the grown-up bird. The placeholder bird in the kind's colour, a crown for a Champion, its name
-			-- ("Golden Pizza Pigeon"), its size and NEW! for the first in its album slot.
-			local kind = Config.birdKind(bird.Kind)
-			local reveal = Instance.new("Frame")
-			reveal.Name = "Bird"
-			reveal.BackgroundTransparency = 1
-			reveal.Size = UDim2.new(1, -2 * R.PanelPad, 0, R.RevealHeight)
-			reveal.Position = UDim2.fromOffset(R.PanelPad, y + R.RuleGap)
-			reveal.Parent = rewards
-			local icon = birdIcon(if kind then kind.Color else C.White, R.RevealBird, reveal, UDim2.fromScale(0, 0.5), Vector2.new(0, 0.5))
-			if bird.Champion then
-				UIStyle.icon({ Image = I.Crown, Size = UDim2.fromOffset(R.RevealCrown, R.RevealCrown), Position = UDim2.fromScale(1, 0), AnchorPoint = Vector2.new(0.75, 0.1), Parent = icon })
-			end
-			local left = R.RevealBird + R.RowIconGap
-			local name = UIStyle.kitText({ Text = Config.birdName(bird.Kind, bird.Rarity), TextSize = K.Text.Panel, Color = C.Yellow, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -left, 0, R.RevealNameHeight), Position = UDim2.fromOffset(left, R.RevealNameTop), Parent = reveal })
-			name.TextWrapped = true
-			UIStyle.kitText({ Text = bird.Size .. (if bird.New then "  NEW!" else ""), TextSize = K.Text.Small, Color = if bird.New then C.Yellow else KC.Secondary, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -left, 0, R.RevealSizeHeight), Position = UDim2.fromOffset(left, R.RevealSizeTop), Parent = reveal })
-			y += R.RevealHeight + 2 * R.RuleGap
-		end
 	end
 	-- ALBUM only when there is something to see: a bird this match, or birds saved before.
-	if (mine and mine.Bird) or next(savedBirds) ~= nil then
-		local albumButton = UIStyle.slice({ Name = "AlbumButton", Piece = "Navy", Button = true, SliceScale = K.SliceScale.Button, Size = UDim2.new(1, -2 * R.PanelPad, 0, R.AlbumButtonHeight), Position = UDim2.fromOffset(R.PanelPad, y + R.RuleGap), Parent = rewards })
-		UIStyle.kitText({ Text = "ALBUM", TextSize = K.Text.Button, Size = UDim2.fromScale(1, 0.85), Parent = albumButton })
-		albumButton.Activated:Connect(openAlbum)
-		y += R.AlbumButtonHeight + R.RuleGap
-	end
+	albumButton.Visible = (mine ~= nil and mine.Bird ~= nil) or next(savedBirds) ~= nil
 	local columnLeft = layoutColumn(y + R.PanelPad)
 
 	-- The podium, the camera on it, and a plate under each block where the camera shows it.

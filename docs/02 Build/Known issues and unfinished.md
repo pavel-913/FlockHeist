@@ -45,8 +45,8 @@ As of 2026-12-05. Feature-by-feature test history: [[Match Mode Feature Status]]
 - The whole HUD at phone size. The emulator check (2026-12-05, iPhone 7 and iPad) found no overlapping round buttons and every target 44 px or more, but nothing has been tapped by a thumb: the Eat button (now left of Squawk), the feed against toasts, the countdown, the menu, album, settings and rap sheet. The action buttons sit inside the dynamic move-stick's frame (its frame covers the bottom-left half of the screen; the HUD is above it, so taps land): check a thumb on the stick never presses Upgrades or Lock.
 - Flap and Squawk: their square hit boxes overlap by 7 x 7 px at the corners, outside both drawn circles (the circles are 16 px apart). Roblox does not clip taps to UICorner, so a tap in that corner goes to one of them.
 - The settings panel's dim covers the screen, so the move stick does not work while it is open mid-match.
-- Shop tabs and price buttons are 30 px tall at the smallest phone (120 and 141 px wide); every other menu, panel and HUD target is 44 px or more. Raising them needs the tab column to scroll: left for a real-phone check.
-- Not checked at phone size (2026-12-05): the results screen with the bird reveal, its ALBUM and Settings buttons (a 4-second test match counts as sat out, so no results showed). The numbers say it fits; check after a real chick-mode match.
+- Fixed 2026-12-05: shop tabs and price buttons are 44 px; the tab list scrolls on a short screen and follows the page.
+- Fixed 2026-12-05 (after a real chick match at 667 x 375): the results rewards scroll inside their panel, the bird reveal comes first, ALBUM sits on the top row left of Settings. Seen in Studio only, not on a real phone.
 - In Studio, switching the emulated device during a play test leaves Upgrades and Lock placed for the old move-stick ring (HudClient remembers the ring per screen size before Roblox moves it). A fresh start lays them out right.
 
 ## Never tested with two real players
