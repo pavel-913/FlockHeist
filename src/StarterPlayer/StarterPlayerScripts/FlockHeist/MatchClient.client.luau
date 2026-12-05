@@ -504,6 +504,9 @@ local function showResults(list)
 		if mine.Feast then -- Feast for All: the bonus is already in the XP and Feathers above
 			row(K.Images.Feast, string.format(Config.Feast.Thanks, mine.Feast.Host), string.format("+%d XP +%d", mine.Feast.Xp, mine.Feast.Feathers), C.Green, K.Text.Panel, R.AwardWidth)
 		end
+		if mine.Hats then -- HatService: hats worn at the whistle, already in the score
+			row(K.Images.Crumb, string.format(Config.Hats.ResultsLine, mine.Hats.Count), string.format("+%d", mine.Hats.Crumbs), C.Green)
+		end
 		if mine.Award then
 			row(AWARD_ICONS[mine.Award] or K.Images.Star, "Award", mine.Award, C.Yellow, K.Text.Panel, R.AwardWidth)
 		end

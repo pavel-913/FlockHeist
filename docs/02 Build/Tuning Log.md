@@ -233,3 +233,14 @@ Not tuned by playtest yet. All in `Config.Guide` unless marked.
 | TinyHumans.Scale = 0.6 | Human size and swat reach | 0.4 to 0.8 | Humans become harmless |
 | GoldenPark.ChanceScale = 5 | Shiny/Golden/Rainbow chances (Common 0.85 -> 0.25) | 2 to 6 | Scores balloon |
 | PowerHour.SpawnScale = 3, DurationScale = 2 | Power food spawns and power length | 2 to 5, 1.5 to 3 | Powers swamp the match |
+
+## Hats (2026-12-05, from Pavel's spec, not yet playtested)
+
+| Setting | What it does | Range | Change when |
+| --- | --- | --- | --- |
+| Hats.SwoopDistance = 4 | Studs from the hat to the bird to take it | 3 to 8 | Swoops miss too often, or hats come too easily |
+| Hats.SwoopSpeed = 25 | Least speed for a swoop (cruise 46) | 15 to 40 | Hovering birds take hats |
+| Hats.Max = 5 | Hats on one bird | 3 to 8 | |
+| Hats.RegrowSeconds = 60 | A human's new hat | 30 to 120 | Hats run out, or one human is farmed |
+| Hats.BonusPerHat = 15 | Crumbs per hat at the whistle | 5 to 30 | Hats beat banking (a 5-hat head = 75) |
+| Hats.DropSeconds = 20, PickupDistance = 5 | A knocked hat on the ground | 10 to 30, 3 to 8 | |

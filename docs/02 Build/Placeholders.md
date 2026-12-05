@@ -56,6 +56,7 @@ How: [[Set up the products]].
 | Species | `Config.Species` | Names only, no looks or abilities |
 | Bird select portraits | `Config.Species[*].Portrait` | The pigeon |
 | Humans | HumanService | Block figures |
+| Hats | `Config.Hats.Looks` | One coloured cylinder or block per hat |
 | Decree icons | `Config.Decrees.List[*].Icon` | Emoji glyphs |
 
 ## Content

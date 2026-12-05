@@ -402,6 +402,7 @@ Config.Shouts = {
 	GiveUp = { "Fine, keep it...", "Ugh, birds!", "Next time, bird!", "I need a nap.", "Too fast for me!" },
 	Robbed = { "MY LUNCH!", "HEY!", "NOT AGAIN!", "That was mine!", "Rude!" },
 	FirstFry = { "Hey! My fries!" }, -- a first-timer's mid-heist start above this snacker (FirstMinute)
+	Hat = { "My hat!", "Hey! My hat!", "Give that back!", "That's my hat!" }, -- a bird took this human's hat (HatService)
 	Rain = { "It's pouring!", "Run for cover!", "My hair!", "Rain, rain, go away!", "Not my shoes!" },
 	Whistle = { "Everyone, after that bird!", "It's that bird again!", "Help me catch it!", "Stop that pigeon!" },
 }
@@ -940,6 +941,7 @@ Config.Match = {
 		{ Label = "Biggest Heist", Stat = "BiggestBank" }, -- heaviest single fresh-loot bank (Weight)
 		{ Label = "Master Thief", Stat = "Raids" }, -- most trophies raided into your nest
 		{ Label = "Biggest Flock", Stat = "Pigeons" }, -- most recruited pigeons at the end
+		{ Label = "Mad Hatter", Stat = "HatsTaken" }, -- most hats swooped off humans; none when hats are off
 	},
 	MaxVisiblePigeons = 8, -- recruited pigeons drawn per player (no count is shown above this)
 	PigeonSpacing = 2.6, -- studs between pigeons in the V
@@ -1675,11 +1677,61 @@ Config.Feed = {
 		Hawk = { "{A} met the hawk", "{A} had a word with the hawk", "The hawk says hi to {A}", "{A} got hawked" },
 		Netted = { "{A} got bagged", "{A} is in the net", "{A} got scooped", "Pest Control caught {A}" },
 		Burp = { "{A} burped on {B}", "{B} caught {A}'s burp", "{A} out-burped {B}", "{B} smelled {A}'s soda" },
+		Hat = { "{A} took the {B}'s hat", "{A} nicked the {B}'s hat", "{A} is wearing the {B}'s hat" },
 		RareBanked = { "{A} served a {rarity} {food}", "{A} brought home a {rarity} {food}", "A {rarity} {food} for {A}'s nest", "{A} found a {rarity} {food}" },
 		CravingFed = { "{A}'s chick got its {food}", "{A}'s chick is happy: {food}", "{A} fed the {food} craving", "{food} delivered to {A}'s chick" },
 	},
 }
 
+-- Hats (HatService): every human wears a grey-box hat. A player's bird that swoops close past it at speed takes it
+-- (no button, claws stay free); the human reacts as to a snack taken from the hand. Hats stack on the bird's head,
+-- seen by all, with no effect on speed, Lift or hitbox. A landed peck or swat knocks the top one off; any player
+-- flying over it picks it up. Each hat worn at the final whistle adds BonusPerHat Crumbs to the score. Bots never
+-- take hats. Never sold. How to add one: docs/02 Build/How to/Add a hat.md.
+Config.Hats = {
+	Enabled = true, -- the admin Hats tab switches it from the next match
+	SwoopDistance = 4, -- studs from the hat to the bird's root
+	SwoopSpeed = 25, -- studs/s, measured between checks: slower birds just bump past (flight cruise is 46)
+	MaxTrackSpeed = 200, -- studs/s: a faster move is a teleport (respawn, admin), never a swoop
+	Max = 5, -- hats on one bird
+	RegrowSeconds = 60, -- a human grows a new hat this long after losing one
+	BonusPerHat = 15, -- Crumbs per hat worn at the final whistle
+	DropSeconds = 20, -- a knocked-off hat lies this long, then vanishes
+	PickupDistance = 5, -- studs from a hat on the ground to the bird's root
+	LoserWaitSeconds = 3, -- the bird that lost a hat cannot pick it up again for this long
+	FallSeconds = 0.6, -- a knocked-off hat's fall to the ground
+	FallMaxStuds = 200, -- how far down it looks for the ground
+	CheckSeconds = 0.1, -- how often the server looks for swoops and pickups
+	FullToastSeconds = 3, -- "no room" at most this often
+	StackGap = 0.05, -- studs between stacked hats
+	LookHeadSize = 2.8, -- the human head size the Looks are made for (decrees scale hats with the head)
+	HumanSink = 0.5, -- studs a hat sits down onto a human head
+	BirdSink = 0.2, -- and onto a pigeon head
+	BirdScale = 0.45, -- a hat on a pigeon is this size of the human's
+	WobbleDegrees = 4, -- client wobble, times the hat's place in the stack
+	WobbleRate = 5, -- radians per second
+	-- By human role (the post's Name). Several looks: the role's humans take them in turn. Shape "Cylinder" or
+	-- "Block"; Height, Width (and Depth for blocks) in studs at LookHeadSize; Name is for the how-to and debugging.
+	Looks = {
+		Chef = { { Name = "Chef's hat", Shape = "Cylinder", Height = 2.6, Width = 2.2, Color = Color3.fromRGB(250, 250, 250) } },
+		Guard = { { Name = "Guard cap", Shape = "Cylinder", Height = 0.9, Width = 2.7, Color = Color3.fromRGB(40, 45, 70) } },
+		Vendor = { { Name = "Paper hat", Shape = "Block", Height = 1.2, Width = 2.8, Depth = 0.8, Color = Color3.fromRGB(235, 235, 225) } },
+		Camper = { { Name = "Sun hat", Shape = "Cylinder", Height = 0.6, Width = 3.8, Color = Color3.fromRGB(210, 190, 130) } },
+		Snacker = {
+			{ Name = "Red cap", Shape = "Cylinder", Height = 0.9, Width = 2.7, Color = Color3.fromRGB(210, 60, 60) },
+			{ Name = "Sun hat", Shape = "Cylinder", Height = 0.6, Width = 3.8, Color = Color3.fromRGB(240, 220, 150) },
+			{ Name = "Blue cap", Shape = "Cylinder", Height = 0.9, Width = 2.7, Color = Color3.fromRGB(60, 110, 210) },
+			{ Name = "Pink sun hat", Shape = "Cylinder", Height = 0.6, Width = 3.8, Color = Color3.fromRGB(240, 160, 190) },
+		},
+	},
+	Toast = "Hat stolen! (%d/%d)",
+	PickupToast = "Picked up a hat! (%d/%d)",
+	FullToast = "No room for more hats!",
+	KnockedToast = "Your top hat fell off!",
+	ResultsLine = "Hats worn x%d", -- the results screen; the value is "+<Crumbs>"
+	AdminOn = "Hats on from the next match",
+	AdminOff = "Hats off from the next match",
+}
 -- Snack powers (PowerService; how to add one: docs/02 Build/Add a snack power.md). A bird carrying a ByFood food
 -- alone may eat it (F, or the Eat button) for a short power instead of banking it: no Crumbs, no heat, and it
 -- respawns as usual. One power at a time; eating another replaces it. Powers come only from park food: never sold,
@@ -1800,6 +1852,12 @@ Config.Admin = {
 		{ Key = "EatMaxSeconds", Min = 10, Max = 300, Step = 10 },
 		{ Key = "LeaderEatMultiplier", Min = 0.5, Max = 3, Step = 0.1 },
 		{ Key = "PriceMultiplier", Min = 0.05, Max = 1, Step = 0.05 }, -- live: prices follow at once
+	},
+	-- Hats tab: Config.Hats values an admin may change live.
+	HatSliders = {
+		{ Key = "SwoopDistance", Min = 1, Max = 12, Step = 0.5 },
+		{ Key = "BonusPerHat", Min = 0, Max = 100, Step = 5 },
+		{ Key = "RegrowSeconds", Min = 5, Max = 300, Step = 5 },
 	},
 	-- Powers tab: Config.Powers.ByFood values an admin may change live (they apply to powers eaten from then on).
 	PowerSliders = {

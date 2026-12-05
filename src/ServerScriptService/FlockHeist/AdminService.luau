@@ -173,6 +173,26 @@ local ACTIONS = {
 		return DecreeService.force(if type(id) == "string" then id else nil)
 	end,
 
+	-- Hats: on/off from the next match; Config.Admin.HatSliders live
+	HatsOn = function(_, enabled)
+		if type(enabled) ~= "boolean" then
+			return "Bad request"
+		end
+		Config.Hats.Enabled = enabled -- read at the next match reset (HatService.resetForMatch)
+		return if enabled then Config.Hats.AdminOn else Config.Hats.AdminOff
+	end,
+	HatSet = function(_, arg)
+		local key, value = type(arg) == "table" and arg.Key, type(arg) == "table" and arg.Value
+		for _, slider in Admin.HatSliders do
+			if slider.Key == key and type(value) == "number" and value == value then
+				value = math.clamp(math.round(value / slider.Step) * slider.Step, slider.Min, slider.Max)
+				Config.Hats[key] = value
+				return string.format("%s = %g", key, value)
+			end
+		end
+		return "Bad request"
+	end,
+
 	-- Snack powers (live)
 	PowersOn = function(_, enabled)
 		if type(enabled) ~= "boolean" then
@@ -346,6 +366,7 @@ local function state()
 			end
 			return values
 		end)(),
+		Hats = { Enabled = Config.Hats.Enabled, SwoopDistance = Config.Hats.SwoopDistance, BonusPerHat = Config.Hats.BonusPerHat, RegrowSeconds = Config.Hats.RegrowSeconds },
 		Decrees = { Enabled = Config.Decrees.Enabled, Current = DecreeService.state().Current, Forced = DecreeService.state().Forced },
 		Analytics = Analytics.recent(), -- the last events fired in this server, newest first
 	}

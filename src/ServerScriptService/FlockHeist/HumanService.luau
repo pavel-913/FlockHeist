@@ -122,6 +122,9 @@ local function setState(human, state: string, target: Player?)
 	human.State = state
 	human.Target = target
 	human.Joined = nil -- whistle(): set after this for a human who joins a Wanted chase
+	if state ~= "Chase" and state ~= "Shocked" then
+		human.HatThief = nil -- onHatTaken: kept from the shock into the chase, dropped after
+	end
 	human.Body:SetAttribute("TargetId", if target then target.UserId else nil) -- clients: who is being chased
 	human.StateSince = os.clock()
 	human.Body:SetAttribute("State", state) -- visible in the Explorer and to playtest checks
@@ -339,7 +342,7 @@ local function stepHuman(human, dt: number, now: number)
 		-- Their target dropped the loot (or left): go after whoever still has it.
 		local stillThief = false
 		if target then
-			stillThief = target == human.Joined or table.find(targetsOf(human), target) ~= nil
+			stillThief = target == human.Joined or target == human.HatThief or table.find(targetsOf(human), target) ~= nil
 		end
 		if not stillThief then
 			target = pickTarget(human)
@@ -561,6 +564,38 @@ function HumanService.onRobbed(guardId: string, player: Player, kind: string?)
 			human.FlailBase = human.Body.CFrame
 			setMark(human, "!?")
 			shout(human, kind or "Robbed")
+		end
+	end
+end
+
+-- Hats (HatService): every human's id, role (the post's Name) and head.
+function HumanService.hatHeads(): { any }
+	local list = {}
+	for _, human in humans do
+		table.insert(list, { Id = human.Id, Role = human.Body.Name, Head = human.Head })
+	end
+	return list
+end
+
+-- A bird took this human's hat (HatService): as for a snack taken from the hand, the thief gets the same heat, and
+-- the human shouts, is startled (a snacker flails first) and chases the thief, who holds none of his food.
+function HumanService.onHatTaken(humanId: string, player: Player)
+	HeatService.add(player, Config.Heat.Gain.Snacker)
+	if raining then
+		return -- nobody leaves the shelter, not even for a hat
+	end
+	for _, human in humans do
+		if human.Id == humanId then
+			if human.Loop then
+				setState(human, "Shocked", player)
+				human.FlailBase = human.Body.CFrame
+			else
+				setState(human, "Chase", player)
+				human.StartleUntil = os.clock() + startleFor(player)
+			end
+			human.HatThief = player
+			setMark(human, "!?")
+			shout(human, "Hat")
 		end
 	end
 end

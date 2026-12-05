@@ -367,6 +367,7 @@ function ProgressService.reward(player: Player, rank: number, score: number, don
 	stats.SeagullLost += done.Gulled
 	stats.HeaviestBank = math.max(stats.HeaviestBank, done.BiggestBank)
 	stats.CravingsFed = (stats.CravingsFed or 0) + done.CravingsFed
+	stats.HatsTaken = (stats.HatsTaken or 0) + done.HatsTaken
 	local bird = if chick then AlbumService.hatch(done, score, place, os.time()) else nil
 	local reveal = nil
 	if bird then

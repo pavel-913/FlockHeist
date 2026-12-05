@@ -50,6 +50,7 @@ local api = {
 		return false
 	end,
 	OnPeckHit = function(_pecker: Player) end, -- for the Top Pecker award
+	KnockHat = function(_victim: Player) end, -- HatService.knock: a landed peck knocks off the top hat
 	MovePigeon = function(_from: Player, _to: Player): boolean -- Thief "Pickpocket"
 		return false
 	end,
@@ -157,6 +158,7 @@ local function hit(pecker: Player, victim: Player, from: Vector3)
 		return
 	end
 	api.OnPeckHit(pecker)
+	api.KnockHat(victim)
 	-- Bounties (shutdown, leader) pay once per pecker-victim pair every BountyPairCooldown; the peck itself always works.
 	local paid = bountyPaidAt[pecker] or {}
 	bountyPaidAt[pecker] = paid

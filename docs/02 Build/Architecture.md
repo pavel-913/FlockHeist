@@ -46,6 +46,7 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | CombatService | ServerScriptService.FlockHeist.CombatService | ModuleScript | Match experiment: the peck (wind-up, hit, snatch, whiff, cooldown, join-shield and defender reach), streaks and shutdowns, leader bounties |
 | PowerService | ServerScriptService.FlockHeist.PowerService | ModuleScript | Match experiment: snack powers. The Eat remote, the checks (via CargoService.eat), one timed power per bird, rarity scaling, absorb (every hit path asks first), the end on a grab, admin give/toggle. See "How snack powers work" |
 | Powers/Burp, Powers/Rocket, Powers/Bubble | ServerScriptService.FlockHeist.Powers.* | ModuleScript | Match experiment: one module per snack power, `start(power)` and `stop(power)`, registered by name |
+| HatService | ServerScriptService.FlockHeist.HatService | ModuleScript | Hats: humans' hats, swoop to steal, the stack on the bird, knock-off and pickup, the whistle bonus. See "How hats work" |
 | DecreeService | ServerScriptService.FlockHeist.DecreeService | ModuleScript | Decrees: the winner's cards, the pick, the start and undo of one decree per match, the toast, analytics, admin force. See "How decrees work" |
 | Decrees/LowGravity, BigHeads, TinyHumans, GoldenPark, RaidNight, PowerHour | ServerScriptService.FlockHeist.Decrees.* | ModuleScript | One module per decree, `start(decree)` and `stop(decree)`, registered by name |
 | MatchTimeline | ServerScriptService.FlockHeist.MatchTimeline | ModuleScript | Match experiment: the match arc. Fires the events in `Config.Timeline.Schedule` (calm over, rare, world event, Pest Control, Golden Hour, countdown) plus mid-match rares; runs Golden Hour; the debug jumps (`Jumps`, used by `/event` and the admin panel); pause (setPaused); stops everything at match end |
@@ -530,6 +531,18 @@ All numbers in `Config.Leaves`, plus `Config.Flight.LeafSpeed` and `Config.Sound
 - **Movement:** FlightClient reads the `Power`, `PowerEndsAt` attributes and the power's Config entry: `SpeedScale` in `speedBonus`, `TurnScale`, `NoBoost`, `FovBoost`, `FallScale`. Bots never eat, so this is players only.
 - **Wire:** `Power`, `PowerEndsAt`, `PowerSeconds` on the bird; `PowersOn` on ReplicatedStorage.FlockHeist. Analytics `power_used` (field: the power's name); lifetime `Stats.PowersUsed`.
 - **Add one:** [[Add a snack power]].
+
+## How hats work (experiment/match branch)
+
+- **Switch:** `Config.Hats.Enabled`, read at each match reset (HatService.resetForMatch, in Main's ResetWorld). Off: no hats on humans, no checks, no bonus, no Mad Hatter. The `HatsOn` attribute on ReplicatedStorage.FlockHeist says what this match has.
+- **Humans:** one Part per human from `Config.Hats.Looks[<post Name>]` (Chef, Guard, Vendor, Camper, Snacker; snackers take the role's looks in turn), welded to the human's Head and resized with it (Tiny humans, Big heads). HumanService.hatHeads gives HatService the heads; the list is built at the first reset after HumanService.init (Main inits the matches first).
+- **Swoop:** every `CheckSeconds` the server checks each player (never bots). Speed is measured from the move since the last check (the flight controller sets no physics velocity), and the distance is to the path flown since then, so a fast bird cannot skip a hat: at least `SwoopSpeed` (moves faster than `MaxTrackSpeed` are teleports) and within `SwoopDistance` of a hat takes it. No button, no claws. HumanService.onHatTaken: the same heat as a snack from the hand (`Heat.Gain.Snacker`), a "Hat" shout, startled (snackers flail first), then a chase of the thief (`HatThief`, like `Joined`: he holds none of the human's food). The human regrows a hat after `RegrowSeconds`. Feed event "Hat".
+- **Stack:** up to `Max` hats welded on the bird's Head (`BirdScale` of the human size), Massless, no collision, query or touch: no effect on speed, Lift or hitbox. Restacked when the Head is resized (Big heads). Tagged `FlockHeistHat` with `Stack` and `BaseC0`: BirdClient wobbles them locally. A full head gets a hint toast.
+- **Knock:** CombatService.hit (after the bubble check) and Main's Swat (called only when a swat lands) call HatService.knock: the top hat falls (tween to the ground below), any player within `PickupDistance` picks it up after it lands (the bird that lost it waits `LoserWaitSeconds`), and it vanishes after `DropSeconds`.
+- **Whistle:** MatchService's BeforeEnd calls HatService.payout: `BonusPerHat` Crumbs per hat worn, into the score; MatchService.onHatBonus puts `Hats = { Count, Crumbs }` on the player's results entry (MatchClient: its own line). OnMatchEnd clears every bird and ground hat, and no hat can be taken until the next reset. A body that goes (CharacterRemoving) takes its hats with it.
+- **Counts:** MatchService `HatsTaken` (swoops only; pickups would let two birds farm one hat by pecking): the "Mad Hatter" award (last in `Config.Match.Awards`) and the lifetime `Stats.HatsTaken` (ProgressService.reward).
+- **Admin:** Hats tab: on/off from the next match; steppers for SwoopDistance, BonusPerHat, RegrowSeconds (`Config.Admin.HatSliders`, live).
+- **Add one:** [[Add a hat]].
 
 ## How decrees work (experiment/match branch)
 

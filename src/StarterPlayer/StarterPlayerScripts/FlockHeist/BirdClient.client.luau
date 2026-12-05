@@ -213,3 +213,18 @@ RunService.PreSimulation:Connect(function()
 		end
 	end
 end)
+
+-- Hats (HatService): a slight wobble on every hat a bird wears, more the higher it sits. Local only: the server's
+-- weld C0 is kept in the BaseC0 attribute and is where the wobble swings around.
+RunService.RenderStepped:Connect(function()
+	local t = os.clock()
+	local H = Config.Hats
+	for _, hat in CollectionService:GetTagged("FlockHeistHat") do
+		local weld = hat:FindFirstChild("HatWeld")
+		local base, level = hat:GetAttribute("BaseC0"), hat:GetAttribute("Stack")
+		if weld and base and level then
+			local swing = math.rad(H.WobbleDegrees * level)
+			weld.C0 = base * CFrame.Angles(math.sin(t * H.WobbleRate + level) * swing, 0, math.cos(t * H.WobbleRate * 0.8 + level) * swing)
+		end
+	end
+end)

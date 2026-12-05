@@ -110,6 +110,10 @@ local function actionsOf(player: Player)
 			Food = {}, -- chick mode: swallowed value by food id
 			Rarity = {}, -- chick mode: swallowed value by rarity id
 			Victims = {}, -- value raided from each bird, by display name
+			HatsTaken = 0, -- hats swooped off humans (Mad Hatter award, lifetime stat)
+			-- Results only:
+			HatsWorn = 0, -- hats worn at the final whistle (HatService.payout)
+			HatBonus = 0, -- and the Crumbs they paid
 		}
 	return actions[player]
 end
@@ -345,6 +349,7 @@ local function endMatch()
 			Level = reward.Level,
 			Bird = reward.Bird, -- chick mode: the grown-up bird this match earned (results reveal)
 			Bot = Birds.isBot(player) or nil, -- the results list marks bots
+			Hats = if actionsOf(player).HatsWorn > 0 then { Count = actionsOf(player).HatsWorn, Crumbs = actionsOf(player).HatBonus } else nil,
 		})
 	end
 	leader = nil
@@ -484,6 +489,21 @@ function MatchService.onCraving(player: Player, fed: boolean)
 		else
 			done.CravingsOffered += 1
 		end
+	end
+end
+
+-- HatService: a hat swooped off a human or picked up.
+function MatchService.onHat(player: Player)
+	if running then
+		actionsOf(player).HatsTaken += 1
+	end
+end
+
+-- HatService.payout at the final whistle: hats worn and the Crumbs they paid (its own results line).
+function MatchService.onHatBonus(player: Player, count: number, crumbs: number)
+	if running then
+		local done = actionsOf(player)
+		done.HatsWorn, done.HatBonus = count, crumbs
 	end
 end
 

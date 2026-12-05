@@ -80,6 +80,7 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 | `ChickService.luau`, `CravingService.luau`, `AlbumService.luau` | Chick mode, cravings, the bird collection |
 | `PowerService.luau`, `Powers/*.luau` | Snack powers; one module per power (`start`/`stop`) |
 | `FeedService.luau` | The funny feed |
+| `HatService.luau` | Hats: steal humans' hats by swooping, the stack, knock-off, the whistle bonus |
 | `DecreeService.luau`, `Decrees/*.luau` | Decrees: one silly rule per match; one module per decree (`start`/`stop`) |
 | `BotService.luau`, `BotBrain.luau`, `BotRoutes.luau` | Bots: bodies and flight, choices, waypoints |
 | `DataService.luau` | Saving with ProfileStore (`src/ServerStorage/ProfileStore.luau`, third party, do not edit) |

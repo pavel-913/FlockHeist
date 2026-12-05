@@ -45,6 +45,7 @@ local Analytics = require(script.Parent:WaitForChild("Analytics"))
 local FirstMinute = require(script.Parent:WaitForChild("FirstMinute"))
 local PowerService = require(script.Parent:WaitForChild("PowerService"))
 local DecreeService = require(script.Parent:WaitForChild("DecreeService"))
+local HatService = require(script.Parent:WaitForChild("HatService"))
 
 BirdService.init() -- first: players spawn as pigeons
 
@@ -323,6 +324,7 @@ CombatService.init({
 	end,
 	DropShield = NestService.dropJoinShield,
 	OnPeckHit = MatchService.onPeckHit,
+	KnockHat = HatService.knock,
 	MovePigeon = StatService.movePigeon, -- Thief "Pickpocket"
 })
 
@@ -504,6 +506,15 @@ BotService.init({
 	Layout = layout,
 })
 
+HatService.init({ -- before MatchService.init, whose first match resets the hats
+	Humans = HumanService.hatHeads,
+	OnHatTaken = HumanService.onHatTaken,
+	OnHat = MatchService.onHat,
+	OnBonus = MatchService.onHatBonus,
+	Notify = notify,
+	FeedPost = FeedService.post,
+})
+
 MatchService.init({
 	ResetWorld = function()
 		FirstMinute.onMatchStart()
@@ -516,6 +527,7 @@ MatchService.init({
 		PowerService.resetForMatch() -- powers never outlast a match
 		HeatService.resetForMatch() -- every bird starts the match Calm
 		ChickService.startMatch() -- chick mode on or off (Config.Chick.Enabled) from this match
+		HatService.resetForMatch() -- hats on or off (Config.Hats.Enabled) from this match
 	end,
 	OnMatchStart = function()
 		ShopService.startMatch() -- Feast for All: uses the earliest waiting token, if any
@@ -524,13 +536,16 @@ MatchService.init({
 		DecreeService.startMatch() -- after the resets, so nothing undoes it
 	end,
 	BeforeEnd = function()
-		if ChickService.gulpAll() then -- chick mode: the whistle swallows every plate first
-			task.wait() -- Crumbs.Changed is deferred: let the scores take the gulps before the match stops counting
+		local gulped = ChickService.gulpAll() -- chick mode: the whistle swallows every plate first
+		local paid = HatService.payout() -- every hat worn pays its Crumbs
+		if gulped or paid then
+			task.wait() -- Crumbs.Changed is deferred: let the scores take them before the match stops counting
 		end
 	end,
 	RestingCount = CargoService.restingCount, -- match log
 	OnMatchEnd = function()
 		DecreeService.stopMatch() -- the final whistle undoes the decree
+		HatService.clear() -- hats on birds and on the ground go (they were paid at BeforeEnd)
 		MatchTimeline.stop() -- ends running events, cancels waiting ones
 		CargoService.removeRares()
 		LootSpawner.printReport()
@@ -610,6 +625,7 @@ HumanService.init({
 	AddHeldLoot = CargoService.addHeldCargo,
 	Swat = function(player: Player, human)
 		MatchService.onMishap(player, "Swatted")
+		HatService.knock(player) -- a landed swat knocks off the top hat
 		CargoService.hit(player) -- slices fall even when Grip holds on
 		local dropped = CargoService.forceDrop(player, Config.Human.DizzySeconds, true) -- Grip applies to human swats only
 		local scattered = scatterPigeons(player)

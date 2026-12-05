@@ -336,6 +336,47 @@ do
 	end
 end
 
+-- Hats (Config.Hats): on/off from the next match, Config.Admin.HatSliders as -/+ steppers (live).
+do
+	local page = newPage("Hats")
+	header(page, "Hats (from the next match)")
+	local now = row(page, "Now")
+	local running = row(page, "This match")
+	local modes = grid(page, 2)
+	for _, enabled in { true, false } do
+		button(modes, if enabled then "On" else "Off", function()
+			send("HatsOn", enabled)
+			now.Text = if enabled then "On" else "Off"
+		end)
+	end
+	local values = {}
+	for _, slider in Admin.HatSliders do
+		header(page, slider.Key .. " (live)")
+		local value = row(page, "Now")
+		values[slider.Key] = value
+		local steps = grid(page, 2)
+		for _, sign in { -1, 1 } do
+			button(steps, if sign < 0 then "-" .. slider.Step else "+" .. slider.Step, function()
+				local current = tonumber(value.Text) or 0
+				local answer = send("HatSet", { Key = slider.Key, Value = current + sign * slider.Step })
+				local set = type(answer) == "string" and tonumber(string.match(answer, "= (%S+)$"))
+				if set then
+					value.Text = string.format("%g", set)
+				end
+			end)
+		end
+	end
+	onOpen.Hats = function()
+		refreshState()
+		local h = state.Hats or {}
+		now.Text = if h.Enabled then "On" else "Off"
+		running.Text = if sharedFolder:GetAttribute("HatsOn") then "On" else "Off"
+		for key, value in values do
+			value.Text = string.format("%g", h[key] or 0)
+		end
+	end
+end
+
 -- Snack powers: on/off (live), Config.Admin.PowerSliders as -/+ steppers, and a power food in your claws.
 do
 	local page = newPage("Powers")
