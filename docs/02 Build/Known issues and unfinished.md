@@ -14,7 +14,7 @@ As of 2026-12-05. Feature-by-feature test history: [[Match Mode Feature Status]]
 - `Raid.TestStartTrophies` is 0 (set 2026-12-05, security audit).
 - The server output shows "ContentId rbxassetid://203785492 failed: Asset type does not match" during some world events. The id is not in `src/`; something saved in the place uses it.
 - MatchEnd analytics always says "Late" in Studio, and for the first player of a fresh live server (the first match starts before they load).
-- The client controls its own flight with no server speed check: an exploiter can fly fast. Before a big launch: server-side speed check ([[Backlog]]).
+- The movement check (`Config.AntiCheat`) lets a hop of up to one second of top speed (about 150 studs) through after standing still, and cannot stop steady flight just under the top speed. A cheating client still draws itself where it likes; the server decides on its own held position ([[Security audit]]).
 - HUD icon packs without a licence file are in use; confirm terms or replace before launch.
 - Requiring server modules from Studio's command bar makes second copies and has broken bots mid-test. Use a temporary Script ([[Run the tests]]).
 - Rojo has dropped its connection in several sessions without a clear sign ([[Fix Rojo sync]]).

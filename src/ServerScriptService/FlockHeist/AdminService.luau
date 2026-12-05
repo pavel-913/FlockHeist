@@ -32,6 +32,7 @@ local PowerService = require(here:WaitForChild("PowerService"))
 local DecreeService = require(here:WaitForChild("DecreeService"))
 local WildPigeons = require(here:WaitForChild("WildPigeons"))
 local WorldEvents = require(here:WaitForChild("WorldEvents"))
+local AntiCheat = require(here:WaitForChild("AntiCheat"))
 
 local AdminService = {}
 
@@ -57,6 +58,7 @@ local function teleport(admin: Player, position: Vector3): string?
 		return nil
 	end
 	CargoService.forceDrop(admin) -- cargo on a rope would be dragged across the park
+	AntiCheat.trust(admin) -- a server move, not a cheat
 	admin.Character:PivotTo(CFrame.new(position))
 	return "ok"
 end
@@ -431,7 +433,12 @@ function AdminService.init(options)
 
 	local remote = Instance.new("RemoteFunction")
 	remote.Name = "Admin" -- client -> server: (action, arg) -> result text; admins only
-	remote.OnServerInvoke = AdminService.run
+	remote.OnServerInvoke = function(player, action, arg)
+		if AntiCheat.allow(player, "Admin") then
+			return AdminService.run(player, action, arg)
+		end
+		return Config.AntiCheat.TooFastText -- over the rate limit: ignored
+	end
 	remote.Parent = sharedFolder:WaitForChild("Remotes")
 
 	addChatCommand("FlockHeistEvent", "/event", function(word)

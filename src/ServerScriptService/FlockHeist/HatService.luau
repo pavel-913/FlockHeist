@@ -21,6 +21,7 @@ local Workspace = game:GetService("Workspace")
 
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
+local AntiCheat = require(script.Parent:WaitForChild("AntiCheat"))
 
 local HatService = {}
 
@@ -210,7 +211,7 @@ local function step()
 	end
 	for _, player in Players:GetPlayers() do -- players only: bots never take hats
 		local root = rootOf(player)
-		if not root or not headOf(player) then
+		if not root or not headOf(player) or not AntiCheat.verify(player) then -- a teleport never takes or picks up a hat
 			continue
 		end
 		-- The flight controller moves the bird, so speed is measured from where the server last saw it.

@@ -46,6 +46,7 @@ local FirstMinute = require(script.Parent:WaitForChild("FirstMinute"))
 local PowerService = require(script.Parent:WaitForChild("PowerService"))
 local DecreeService = require(script.Parent:WaitForChild("DecreeService"))
 local HatService = require(script.Parent:WaitForChild("HatService"))
+local AntiCheat = require(script.Parent:WaitForChild("AntiCheat"))
 
 BirdService.init() -- first: players spawn as pigeons
 
@@ -119,6 +120,7 @@ countdownRemote.Parent = remotes
 
 remotes.Parent = sharedFolder
 Analytics.init() -- its remote joins the others
+AntiCheat.init({ Event = Analytics.event })
 
 local function notify(player: Player, text: string, kind: string?, icon: string?)
 	if player.Parent and not Birds.isBot(player) then -- a bot has no screen
@@ -132,6 +134,7 @@ local function knockback(player: Player, from: Vector3, scale: number?)
 	if Birds.isBot(player) then
 		BotService.knockback(player, from, scale)
 	elseif player.Parent then
+		AntiCheat.knock(player) -- the client throws its bird fast for a moment
 		swattedRemote:FireClient(player, from, scale)
 	end
 end
@@ -349,11 +352,13 @@ PowerService.init({
 	Notify = notify,
 })
 
-peckRemote.OnServerEvent:Connect(function(player)
-	CombatService.peck(player)
+AntiCheat.connect(peckRemote, function(player)
+	if MatchService.isRunning() or not Config.AntiCheat.Enabled then -- no pecks on the results screen
+		CombatService.peck(player)
+	end
 end)
 
-lockNestRemote.OnServerEvent:Connect(function(player)
+AntiCheat.connect(lockNestRemote, function(player)
 	NestService.lock(player)
 end)
 
@@ -586,11 +591,13 @@ MatchService.init({
 	end,
 })
 
-buyStatRemote.OnServerEvent:Connect(function(player, stat)
-	StatService.buy(player, stat)
+AntiCheat.connect(buyStatRemote, function(player, stat)
+	if MatchService.isRunning() or not Config.AntiCheat.Enabled then -- the Upgrades panel is for the match
+		StatService.buy(player, stat)
+	end
 end)
 
-upgradesPanelRemote.OnServerEvent:Connect(function(player, open)
+AntiCheat.connect(upgradesPanelRemote, function(player, open)
 	MatchService.setUpgradesOpen(player, open)
 end)
 
@@ -640,7 +647,7 @@ HumanService.init({
 
 -- Drop and squawk ----------------------------------------------------------
 
-dropRemote.OnServerEvent:Connect(function(player, reason)
+AntiCheat.connect(dropRemote, function(player, reason)
 	if reason == "Crash" then -- FlightClient's wall crash (it only costs the sender their own slices)
 		CargoService.hit(player)
 	end
@@ -649,7 +656,7 @@ end)
 
 local lastSquawk: { [Player]: number } = {}
 
-squawkRemote.OnServerEvent:Connect(function(player)
+AntiCheat.connect(squawkRemote, function(player)
 	local now = os.clock()
 	if now - (lastSquawk[player] or 0) < Config.Human.SquawkCooldown then
 		return

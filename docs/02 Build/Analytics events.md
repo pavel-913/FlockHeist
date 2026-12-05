@@ -28,6 +28,7 @@ Each step once per player ever, always in order (a step reached early waits for 
 
 | Event | Value | Fields | Fires when |
 | --- | --- | --- | --- |
+| anticheat_breach | 1 | 1: AntiCheat mode (Log or Correct) | A movement breach, at most one per player per `AntiCheat.LogEverySeconds` (AntiCheat). No name sent |
 | power_used | 1 | 1: power name (Burp, Rocket, Bubble) | A player eats a power food (PowerService) |
 | first_upgrade | 1 | none | First stat upgrade bought (once ever) |
 | first_raid_done | 1 | none | First raid completed (once ever) |

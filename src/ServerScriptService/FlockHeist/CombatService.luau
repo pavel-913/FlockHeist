@@ -24,6 +24,7 @@ local Workspace = game:GetService("Workspace")
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
+local AntiCheat = require(script.Parent:WaitForChild("AntiCheat"))
 
 local CombatService = {}
 
@@ -215,7 +216,7 @@ end
 
 local function resolve(pecker: Player)
 	local root = getRoot(pecker)
-	if not root then
+	if not root or not AntiCheat.verify(pecker) then -- judged where the server saw the bird move legally
 		return
 	end
 	local beak = beakOf(root)

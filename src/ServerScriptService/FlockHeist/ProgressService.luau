@@ -35,6 +35,7 @@ local DataService = require(here:WaitForChild("DataService"))
 local MatchService = require(here:WaitForChild("MatchService"))
 local ShopService = require(here:WaitForChild("ShopService"))
 local StatService = require(here:WaitForChild("StatService"))
+local AntiCheat = require(here:WaitForChild("AntiCheat"))
 
 local P = Config.Progress
 
@@ -182,6 +183,9 @@ local ACTIONS = {
 		end
 	end,
 	BuyNode = function(_, data, id)
+		if not Config.Skills.Enabled and Config.AntiCheat.Enabled then
+			return -- the tree is hidden: a client cannot spend points on it either
+		end
 		local node = type(id) == "string" and Config.SkillNodes[id]
 		if not node or table.find(data.Skills, id) or (node.Prev and not table.find(data.Skills, node.Prev)) then
 			return
@@ -191,6 +195,9 @@ local ACTIONS = {
 		end
 	end,
 	ResetSkills = function(_, data)
+		if not Config.Skills.Enabled and Config.AntiCheat.Enabled then
+			return
+		end
 		data.Skills = {}
 	end,
 	BuySpecies = function(_, data, id)
@@ -478,7 +485,7 @@ function ProgressService.init(options)
 	progressRemote.Parent = remotes
 	local menuRemote = Instance.new("RemoteEvent")
 	menuRemote.Name = "Menu" -- client -> server: (action, id); see ACTIONS, plus "State" and "Open"
-	menuRemote.OnServerEvent:Connect(onMenu)
+	AntiCheat.connect(menuRemote, onMenu)
 	menuRemote.Parent = remotes
 
 	-- A character that spawns for a bird in the menu (joining in the intermission) goes again.

@@ -19,6 +19,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local AntiCheat = require(script.Parent:WaitForChild("AntiCheat"))
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 
@@ -256,7 +257,7 @@ function Analytics.init()
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = "Analytics" -- client -> server: ("Control" | "Album" | "Device", value)
 	remote.Parent = sharedFolder:WaitForChild("Remotes")
-	remote.OnServerEvent:Connect(onClient)
+	AntiCheat.connect(remote, onClient)
 end
 
 return Analytics

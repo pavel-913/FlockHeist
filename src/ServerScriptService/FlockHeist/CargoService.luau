@@ -20,6 +20,7 @@ local CargoQuirks = require(script.Parent:WaitForChild("CargoQuirks"))
 local LootLook = require(script.Parent:WaitForChild("LootLook"))
 local HeatService = require(script.Parent:WaitForChild("HeatService"))
 local Birds = require(script.Parent:WaitForChild("Birds"))
+local AntiCheat = require(script.Parent:WaitForChild("AntiCheat"))
 
 local CargoService = {}
 
@@ -516,13 +517,13 @@ local function tryGrab(cargo, player: Player)
 		return
 	end
 	local root = getRoot(player)
-	if not root then
+	if not root or not AntiCheat.verify(player) then -- a grab right after a teleport is refused
 		return
 	end
 	if (player:GetAttribute("DizzyUntil") or 0) > Workspace:GetServerTimeNow() then
 		return
 	end
-	local reach = Config.Cargo.GrabDistance + cargo.Reach + 4
+	local reach = Config.Cargo.GrabDistance + cargo.Reach + Config.AntiCheat.ReachSlack
 	if (root.Position - cargo.Part.Position).Magnitude > reach then
 		return
 	end
@@ -758,7 +759,7 @@ local function landedNest(cargo)
 	for _, player in cargo.Carriers do
 		local root = getRoot(player)
 		local nest = root and Nests.findBankNest(root.Position, { player })
-		if nest and isGrounded(root) then
+		if nest and isGrounded(root) and AntiCheat.verify(player) then -- no bank straight after a teleport
 			return nest
 		end
 	end

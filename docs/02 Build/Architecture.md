@@ -19,6 +19,7 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | Greybox | ServerScriptService.FlockHeist.Greybox | ModuleScript | Reads the park saved in `Workspace.Map` at server start: nest spots, loot spawns, human posts, shelters and the Bread Lady points from Attachments in the map parts; makes the runtime `Workspace.FlockHeist` folder (Loot, Humans) |
 | FirstMinute | ServerScriptService.FlockHeist.FirstMinute | ModuleScript | Match experiment: a first-timer's mid-heist start, their shelter (shield, no bot raids, no seagull) and the guide flag after the second bank. See "How the first minute works" |
 | Analytics | ServerScriptService.FlockHeist.Analytics | ModuleScript | Match experiment: every AnalyticsService call (onboarding funnel, one-time and match events), the Analytics remote. See "How analytics works" and [[Analytics events]] |
+| AntiCheat | ServerScriptService.FlockHeist.AntiCheat | ModuleScript | Per-player remote rate limits and the server movement check (Config.AntiCheat). See "How anti-cheat works" and [[Security audit]] |
 | CargoService | ServerScriptService.FlockHeist.CargoService | ModuleScript | Grab, combined Lift, carrying, land-to-bank, respawn (fresh rarity roll and post stock), the rarity roll and its look (Config.Rarity), snacks held by Snackers |
 | LootSpawner | ServerScriptService.FlockHeist.LootSpawner | ModuleScript | Match experiment: random loose loot (Config.Spawns). Keeps 20 items on the map's random Loot points, replaces a taken one after 5 to 10 s at another free point in the quarter with the fewest, item drawn by quarter weights and point size. See "How the map works" |
 | Celebration | ServerScriptService.FlockHeist.Celebration | ModuleScript | Bank burst, sound, floating "+value", server-wide message for big loot |
@@ -576,6 +577,16 @@ All numbers in `Config.Leaves`, plus `Config.Flight.LeafSpeed` and `Config.Sound
 - FeedService owns the `Feed` remote's sending. `line(text)` for plain server lines (world events, pecks, the crown; raids and rare banks when off); `post(event, fields)` picks a `Config.Feed.Lines[event]` variant and fills `{A}`, `{B}`, `{food}`, `{rarity}` (display or bot names, lower-case food). On: one line per `GapSeconds`, oldest dropped past `QueueMax`. Off: line() sends at once and post() returns false (callers send their old line).
 - Callers: Main (raid, rare bank, hawk, net, craving fed), SeagullService (theft), Powers/Burp (first bird hit).
 - HudClient: the feed sits in the top-right column under the timer and standings, outlined text at `Hud.SmallText`, no plate, `LinesPC` or `LinesTouch` lines, each fading after `Seconds`; it hides while a toast shows. Add one: [[Add a feed line]].
+
+## How anti-cheat works (experiment/match branch)
+
+- AntiCheat (Config.AntiCheat, `Enabled`; off = no limits and no checks, as before). Never kicks or bans.
+- Rate limits: every client-to-server remote is connected through `AntiCheat.connect(remote, handler)`; each player has a token bucket per remote name (`Rates`, `Burst` and `PerSecond`). Calls over it are dropped. The admin RemoteFunction uses `AntiCheat.allow` and returns nil when over.
+- Movement: flight is client-driven. Every Heartbeat each player's root is sampled. A distance budget refills at the bird's top legal speed (`BaseSpeed` x Speed stat x espresso x rocket `SpeedScale`, x `Tolerance`) and holds `LagSeconds` of it plus `SlackStuds`. A move larger than the budget is a breach: one print line (no name) and one `anticheat_breach` analytics event per `LogEverySeconds`; in `Mode = "Correct"` the bird is pivoted back to its last legal CFrame with zero velocity.
+- Gates: `AntiCheat.verify(player)` samples at once and returns false on a breach in Correct mode. Called before a grab (CargoService.tryGrab), a bank (landedNest), a peck's resolve, a hat swoop or pickup, eating and locking.
+- Grace: a new body skips the check for `SpawnGraceSeconds` (nest spawn, the first-minute air start); Main's knockback calls `AntiCheat.knock` (swat, peck, burp, hawk); AdminService's teleport calls `AntiCheat.trust`. An anchored root (caged) is never a breach. Bots are tables, never checked.
+- Main gates Peck and BuyStat to a running match. This and the skill-buy refusal while `Skills.Enabled` is false are skipped when the switch is off.
+- After a rocket or espresso ends the allowance falls at FlyLook.Drag (x Tolerance), as the bird really slows.
 
 ## Known shortcuts
 

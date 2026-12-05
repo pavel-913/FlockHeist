@@ -1883,6 +1883,46 @@ function Config.isAdmin(userId: number): boolean
 	return table.find(Config.Admin.UserIds, userId) ~= nil or game:GetService("RunService"):IsStudio()
 end
 
+-- Anti-cheat (AntiCheat on the server): remote rate limits and the movement check. Never kicks or bans.
+-- Off: no rate limits and no movement check, exactly as before.
+Config.AntiCheat = {
+	Enabled = true,
+	Mode = "Correct", -- "Log": only log breaches. "Correct": also put the bird back and refuse the grab, bank,
+	-- peck, swoop, pickup, eat or lock asked for in that moment
+	-- Movement: a distance budget that refills at the bird's top legal speed and holds at most LagSeconds of it,
+	-- so a burst of late position updates after lag passes but a teleport or a steady speed hack does not.
+	BaseSpeed = 110, -- studs/s: above every legal top speed (FlyLook.MaxSpeed 95, Boost.MaxSpeed 90, a dive with sink)
+	Tolerance = 1.25, -- times the top speed (rounding, server/client frame timing)
+	LagSeconds = 1, -- the budget holds this many seconds of top speed (a lag spike's catch-up); also the largest hop that passes
+	SlackStuds = 12, -- always allowed on top (a knock against a wall, a steep fall)
+	SpawnGraceSeconds = 3, -- after a new body: the server puts it on the nest or mid-air (the first minute)
+	KnockGraceSeconds = 1.5, -- after a swat, peck, burp or hawk: the client throws the bird
+	TeleportGraceSeconds = 1, -- after the server moves a bird (admin teleport)
+	ReachSlack = 4, -- studs added to the server's grab reach for lag (always on, also with Enabled false)
+	LogEverySeconds = 5, -- at most one breach line and analytics event per player this often
+	TooFastText = "Too fast: try again", -- the admin panel's reply when its remote is over the rate limit
+	-- Remotes: each player may fire each remote Burst times at once, refilling at PerSecond. Extra calls are ignored.
+	Rates = {
+		Default = { Burst = 5, PerSecond = 2 },
+		Drop = { Burst = 5, PerSecond = 4 },
+		Squawk = { Burst = 3, PerSecond = 2 }, -- the cooldown is Human.SquawkCooldown
+		Peck = { Burst = 3, PerSecond = 3 }, -- the cooldown is Combat.CooldownSeconds
+		LockNest = { Burst = 3, PerSecond = 1 },
+		BuyStat = { Burst = 8, PerSecond = 4 },
+		UpgradesPanel = { Burst = 6, PerSecond = 3 },
+		Menu = { Burst = 20, PerSecond = 8 }, -- menu taps (buy, select, ready)
+		Eat = { Burst = 3, PerSecond = 2 },
+		Decree = { Burst = 3, PerSecond = 2 },
+		Analytics = { Burst = 6, PerSecond = 2 },
+		Admin = { Burst = 20, PerSecond = 10 },
+	},
+}
+
+-- Guard: a failing step (one bird's, one service's) is logged and the match carries on.
+Config.Guard = {
+	WarnEverySeconds = 10, -- a step that keeps failing warns at most this often (per step name)
+}
+
 -- Boost mode: the Stamina stat buys a bigger boost tank (same numbers, new words in the Upgrades panel).
 if Config.Flight.StaminaMode == "Boost" then
 	Config.Stats.Stamina.Effect = string.format("+%d boost tank", Config.Stats.Stamina.PerLevel)

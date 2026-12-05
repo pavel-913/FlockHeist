@@ -9,6 +9,8 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-12-05 | AntiCheat (whole table) | (new) | see Config | Security audit. BaseSpeed 110 x Tolerance 1.25 is above every legal top speed (95 dive cap); LagSeconds 1.5 → 1 after a Studio test let a 218-stud teleport through. Legal 95 studs/s for 4 s: no breach |
+| 2026-12-05 | Cargo grab reach slack | +4 inline | AntiCheat.ReachSlack 4 | Same value, moved to Config |
 | 2026-12-05 | Decrees.OutOfPool | (new) | { LowGravity = true } | Low gravity soak: 16 bot stuck events. Out of cards and random rolls; module kept |
 | 2026-12-05 | Raid.TestStartTrophies | 3 | 0 | Public release rule |
 | 2026-12-05 | Chick.FullSizeScore | 200 | 450 | The 5-min chick soak winner now scores 219, so 200 was reached by minute 5 of a 10-min match |

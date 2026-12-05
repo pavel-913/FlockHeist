@@ -87,6 +87,7 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 | `ProgressService.luau` | XP, levels, Feathers, menu, cosmetics, quests |
 | `ShopService.luau` | Robux products (`Config.Products`) |
 | `FirstMinute.luau`, `Analytics.luau` | First-timer start; the only AnalyticsService caller |
+| `AntiCheat.luau` | Remote rate limits (`AntiCheat.connect`) and the server movement check (`AntiCheat.verify`); `Config.AntiCheat` |
 | `AdminService.luau` | Admin panel server side; checks every action |
 | `Celebration.luau` | The bank burst and "+value" |
 

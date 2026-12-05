@@ -20,6 +20,7 @@ local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local Birds = require(script.Parent:WaitForChild("Birds"))
 local Analytics = require(script.Parent:WaitForChild("Analytics"))
+local AntiCheat = require(script.Parent:WaitForChild("AntiCheat"))
 
 local DecreeService = {}
 
@@ -203,7 +204,7 @@ function DecreeService.init(options)
 	end
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = "Decree" -- server -> winner: (card Ids, seconds); winner -> server: the chosen Id
-	remote.OnServerEvent:Connect(onChoice)
+	AntiCheat.connect(remote, onChoice)
 	remote.Parent = sharedFolder:WaitForChild("Remotes")
 	Birds.onRemoving(function(player)
 		told[player] = nil

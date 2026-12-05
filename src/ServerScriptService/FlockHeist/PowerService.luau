@@ -23,6 +23,7 @@ local Sfx = require(sharedFolder:WaitForChild("Sfx"))
 local Birds = require(script.Parent:WaitForChild("Birds"))
 local Analytics = require(script.Parent:WaitForChild("Analytics"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local AntiCheat = require(script.Parent:WaitForChild("AntiCheat"))
 
 local PowerService = {}
 
@@ -109,7 +110,7 @@ local function start(bird, food: string, rarity: string?)
 end
 
 function PowerService.eat(bird)
-	if not Config.Powers.Enabled or not rootOf(bird) then
+	if not Config.Powers.Enabled or not rootOf(bird) or not AntiCheat.verify(bird) then
 		return
 	end
 	local food, rarity = api.Eat(bird)
@@ -173,7 +174,7 @@ function PowerService.init(options)
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = "Eat"
 	remote.Parent = sharedFolder:WaitForChild("Remotes")
-	remote.OnServerEvent:Connect(PowerService.eat)
+	AntiCheat.connect(remote, PowerService.eat)
 	Birds.onAdded(function(bird)
 		bird.CharacterAdded:Connect(function()
 			stop(bird) -- a respawn (or the menu) ends any power

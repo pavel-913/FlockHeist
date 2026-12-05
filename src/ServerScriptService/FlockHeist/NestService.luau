@@ -27,6 +27,7 @@ local Workspace = game:GetService("Workspace")
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
+local AntiCheat = require(script.Parent:WaitForChild("AntiCheat"))
 
 local NestService = {}
 
@@ -446,7 +447,7 @@ function NestService.lock(player: Player)
 		api.Notify(player, string.format("Lock ready in %ds", math.ceil(wait)))
 		return
 	end
-	if not nearNest(player, nest) then
+	if not nearNest(player, nest) or not AntiCheat.verify(player) then
 		api.Notify(player, "Fly home to lock your nest")
 		return
 	end
