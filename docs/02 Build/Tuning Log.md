@@ -254,3 +254,13 @@ Not tuned by playtest yet. All in `Config.Guide` unless marked.
 | Setting | What it does | Range | Change when |
 | --- | --- | --- | --- |
 | Guard.WarnEverySeconds = 10 | A step that keeps failing warns at most this often (per step name) | 5 to 60 | The Output floods, or a repeat error hides |
+
+## Performance caps (2026-12-05, security audit Part D; looks only)
+
+| Setting | What it does | Range | Change when |
+| --- | --- | --- | --- |
+| Performance.FlockDrawDistance = 220 | No flock pigeons beyond this from the camera | 120 to 400 | Flocks pop in where players look |
+| Performance.TrailDrawDistance = 180 | Trails off beyond this | 100 to 300 | |
+| Performance.HatWobbleDistance = 80 | Hats farther away stop wobbling | 40 to 150 | |
+| Performance.LowDetail.FlockPigeonsPerBird = 3 | Flock pigeons a bird in low detail | 1 to 5 | Phones still drop frames, or flocks look empty |
+| Performance.LowDetail.DistanceScale = 0.5, ParticleScale = 0.4, SmallShadowSize = 4 | Low detail draw distances, particle rate, shadow cut-off | 0.3 to 0.8, 0.2 to 0.7, 2 to 8 | |

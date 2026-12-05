@@ -63,6 +63,7 @@ File: `src/ReplicatedStorage/FlockHeist/Config.luau`. Line numbers are as of 202
 | `PigeonNames.Enabled` | 1645 | Each flock pigeon gets a name and toasts | true | true |
 | `Decrees.Enabled` | search `Config.Decrees` | One silly rule per match, picked by the last winner | true | true |
 | `AntiCheat.Enabled` / `AntiCheat.Mode` | search `Config.AntiCheat` | Remote rate limits and the server movement check. Mode "Log" only logs; "Correct" also puts the bird back | true / "Correct" | true / "Correct" |
+| `Performance.Enabled` | search `Config.Performance` | Draw-distance caps for flock pigeons, trails and hat wobble, and low detail (auto on touch devices; admin Info tab forces it). Looks only | true | true |
 | `Hats.Enabled` | search `Config.Hats` | Steal humans' hats by swooping; 15 Crumbs per hat worn at the whistle | true | true |
 | `Bots.Enabled` | 305 | Bots fill the server up to `Bots.FillTo` | true | true |
 | `Bots.FillTo` | 306 | Birds per server (bots + players) | 6 | 6 |

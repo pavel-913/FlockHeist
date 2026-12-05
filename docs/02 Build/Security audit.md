@@ -94,3 +94,26 @@ What it does not catch: a hop up to one second of top speed (about 150 studs) af
 | Sent by the server (one client) | 28 KB/s | 35 KB/s | 32 KB/s |
 
 Instances and parts rise during a match (loot, chicks, events) and fall back after each whistle (59,800 and 59,752 at the two break samples). The Signals tag kept climbing during matches and not between them; in Studio it counts the whole process, so it is listed in [[Known issues and unfinished]] to check on a live server.
+
+## Performance (Part D)
+
+Measured 2026-12-05 in Studio: the Studio player and 6 bots (7 birds), every switch on. Studio runs server and client on one PC, so these are relative numbers; a phone will be slower.
+
+**Server:** heartbeat 2.05 ms average, 2.6 ms peak over 20 s; sends about 35 KB/s to the one client; 59,910 instances, 933 workspace parts. The 30-minute soak: 0.5 to 1.7 ms, 28 to 35 KB/s.
+**Client (late in a match):** 1,293 workspace parts, 1,122 shadow casters (677 of them smaller than 4 studs), 20 flock pigeons on screen (240 parts and 180 joints posed every frame; the most possible is 8 per bird, 56 pigeons and 672 parts), 14 particle emitters at 30 to 55 particles/s (rain adds 600/s), 0 trails (bots wear none), 22 billboards, about 13 attribute changes a second reaching the client (Heat, QuirkText, Step, bot Debug*).
+
+| # | Cost | Before | After (`Config.Performance`) |
+| --- | --- | --- | --- |
+| 1 | Shadows from small parts | 1,122 casters, 677 small | Flock pigeons never cast shadows. Low detail: 796 -> 430 casters, small 366 -> 0 |
+| 2 | Flock pigeons posed every frame | up to 56 pigeons, 672 parts, all casting shadows | None drawn beyond 220 studs; low detail: 3 per bird, none beyond 110 studs (at most 21) |
+| 3 | Data from the server | about 35 KB/s per client (moving bots, humans, cargo) | Not changed (see below) |
+| 4 | Particles | 55/s; rain 600/s | Low detail: x0.4 (55 -> 22/s; rain 240/s) |
+| 5 | Per-frame client work (hat wobble, labels, HUD) and trails | every hat wobbles at any distance; trails always draw | Hats wobble within 80 studs (40 in low detail); trails off beyond 180 studs, none in low detail. Labels and HUD loops not changed |
+
+Low detail turns on by itself on a touch device without a keyboard. The admin Info tab has Auto, On and Off for everyone in the server; Off and Auto put every Rate and shadow back (tested: 430 -> 798 casters, 22 -> 55/s). A bad value is refused ("Bad value").
+
+**Not fixed, and why:**
+- Data sent (3): most of it is the server moving bots, humans and loot. Sending less means fewer bots or a lower physics rate, which changes what the server decides. 35 KB/s is under Roblox's usual 50 KB/s guide; watch it with 8 real players.
+- Collisions on small parts: turning them off could change where food lands or what a bird hits (a rule change).
+- Bot `Debug*` attributes (about 1.5 changes a second) and the per-frame loops in LabelClient and HudClient: small; changing them is a refactor.
+- Real phone numbers: never measured. Needs the F9 console on a phone during the quiet test.

@@ -72,6 +72,7 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | MusicClient | StarterPlayer.StarterPlayerScripts.FlockHeist.MusicClient | LocalScript | Match experiment: background music from Config.Music: the Menu track while the InMenu attribute is set, the Match track otherwise, crossfaded; two looping Sounds in SoundService |
 | BirdClient | StarterPlayer.StarterPlayerScripts.FlockHeist.BirdClient | LocalScript | Match experiment: animates every player's pigeon by code, colours its collar by nest, sets the camera distance to the bird's size |
 | AdminClient | StarterPlayer.StarterPlayerScripts.FlockHeist.AdminClient | LocalScript | Match experiment: the admin panel (F2, or the gear button under the minimap on phone). Only admins get its GUI; for everyone else it waits. Rebuilds the Admin Panel v3 pages into Match, Growth, Chick, Powers, World, Players, Bird size, Info |
+| PerformanceClient | StarterPlayer.StarterPlayerScripts.FlockHeist.PerformanceClient | LocalScript | Looks only (Config.Performance): trails stop drawing beyond a distance; low detail (touch devices, or forced by the admin) scales particles, turns off small-part shadows and shortens draw distances. See "How performance caps work" |
 | PowerClient | StarterPlayer.StarterPlayerScripts.FlockHeist.PowerClient | LocalScript | Match experiment: snack powers on screen. The phone Eat button beside Grab/Drop, the F keycap on PC, the active-power ring above the stamina arc, the first-carries hint with the dashed ring |
 
 Source files live in `src/` with the same folder layout. Rojo syncs `src/` into Studio through `default.project.json`.
@@ -617,3 +618,11 @@ All numbers in `Config.Leaves`, plus `Config.Flight.LeafSpeed` and `Config.Sound
 | French fry, Hot dog and Wedding cake have no food icon (the packs have none) | When food art is made |
 
 Related: [[Prototype 0 Plan]], [[Core Loop and Mechanics]]
+
+## How performance caps work (experiment/match branch)
+
+- Config.Performance (`Enabled`; off = every client draws as before). Looks only: nothing here changes a rule or what the server decides.
+- PigeonClient: a bird farther than `FlockDrawDistance` from the camera draws no flock pigeons; flock pigeons cast no shadow. In low detail at most `LowDetail.FlockPigeonsPerBird` per bird.
+- BirdClient: hats farther than `HatWobbleDistance` stop wobbling (they stay on the head).
+- PerformanceClient: every `CheckSeconds` a Trail beyond `TrailDrawDistance` is turned off and one within it back on (a trail that was off when it appeared is never touched). In low detail no trails, every ParticleEmitter's Rate x `ParticleScale`, parts smaller than `SmallShadowSize` cast no shadow, and every draw distance x `DistanceScale`. Leaving low detail puts each emitter's Rate and each shadow back.
+- `Config.lowDetail()` (client only): the `LowDetail` attribute on `ReplicatedStorage.FlockHeist` when set (the admin Info tab: Auto, On, Off; AdminService's `LowDetail` action), else on for a touch device without a keyboard (`LowDetail.AutoOnTouch`). A player setting comes later.

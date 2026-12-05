@@ -1923,6 +1923,41 @@ Config.Guard = {
 	WarnEverySeconds = 10, -- a step that keeps failing warns at most this often (per step name)
 }
 
+-- Performance (PigeonClient, BirdClient, PerformanceClient): what each client draws. Looks only: nothing here
+-- changes a rule or what the server decides. Off: everything is drawn as before.
+Config.Performance = {
+	Enabled = true,
+	FlockDrawDistance = 220, -- studs from the camera: a bird farther away draws no flock pigeons
+	TrailDrawDistance = 180, -- studs: a bird's trail (cosmetic) stops drawing beyond this
+	HatWobbleDistance = 80, -- studs: hats farther away stop wobbling (they stay on the head)
+	CheckSeconds = 0.5, -- how often PerformanceClient re-checks trail distances
+	-- Low detail: on by itself on touch devices without a keyboard; the admin Info tab can force it on or off
+	-- for everyone in the server (the LowDetail attribute on ReplicatedStorage.FlockHeist). A player setting comes later.
+	LowDetail = {
+		AutoOnTouch = true,
+		FlockPigeonsPerBird = 3, -- instead of Match.MaxVisiblePigeons
+		DistanceScale = 0.5, -- times every draw distance above
+		ParticleScale = 0.4, -- times every particle emitter's Rate
+		Trails = false, -- no trails at all (cosmetic and rare-food trails)
+		SmallShadowSize = 4, -- parts smaller than this (studs, longest side) cast no shadow
+	},
+	AdminReply = "Low detail: %s", -- %s = "auto", "on" or "off"
+}
+
+-- True when this client should draw in low detail (Config.Performance.LowDetail). Client only.
+function Config.lowDetail(): boolean
+	local P = Config.Performance
+	if not P.Enabled then
+		return false
+	end
+	local forced = game:GetService("ReplicatedStorage"):WaitForChild("FlockHeist"):GetAttribute("LowDetail")
+	if forced ~= nil then
+		return forced
+	end
+	local input = game:GetService("UserInputService")
+	return P.LowDetail.AutoOnTouch and input.TouchEnabled and not input.KeyboardEnabled
+end
+
 -- Boost mode: the Stamina stat buys a bigger boost tank (same numbers, new words in the Upgrades panel).
 if Config.Flight.StaminaMode == "Boost" then
 	Config.Stats.Stamina.Effect = string.format("+%d boost tank", Config.Stats.Stamina.PerLevel)

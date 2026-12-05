@@ -32,11 +32,20 @@ folder.Parent = Workspace
 local flocks: { [Instance]: { Pigeons: { any }, Count: number } } = {}
 local leaving = {} -- scattered pigeons flying off: the pigeon, plus its Velocity and Until
 local wild: { [BasePart]: { any } } = {} -- each perch's drawn wild pigeons
+local perf = Config.Performance
+local flockCap, flockReach = tuning.MaxVisiblePigeons, math.huge -- this frame's limits (Config.Performance), set in RenderStepped
 
 -- The players' pigeon (PigeonModel), scaled down. Body is its anchored root: moving it moves the whole bird.
 local function makePigeon(at: CFrame)
 	local model = PigeonModel.build()
 	model:ScaleTo(SCALE)
+	if perf.Enabled then
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.CastShadow = false -- a tiny pigeon's shadow is not worth drawing
+			end
+		end
+	end
 	model:PivotTo(at)
 	model.Parent = folder
 	return { Model = model, Body = model.PrimaryPart, Joints = PigeonModel.joints(model), Seed = math.random() }
@@ -136,7 +145,9 @@ local function stepFlock(p: Instance, character: Model?, dt: number, t: number)
 	end
 	flock.Count = count
 
-	local visible = if root then math.min(count, tuning.MaxVisiblePigeons) else 0
+	local camera = Workspace.CurrentCamera
+	local near = root ~= nil and (not camera or (root.Position - camera.CFrame.Position).Magnitude <= flockReach)
+	local visible = if near then math.min(count, flockCap) else 0
 	while #pigeons > visible do
 		destroy(table.remove(pigeons))
 	end
@@ -209,6 +220,11 @@ end
 
 RunService.RenderStepped:Connect(function(dt)
 	local t = os.clock()
+	if perf.Enabled then
+		local low = Config.lowDetail()
+		flockCap = if low then math.min(perf.LowDetail.FlockPigeonsPerBird, tuning.MaxVisiblePigeons) else tuning.MaxVisiblePigeons
+		flockReach = perf.FlockDrawDistance * (if low then perf.LowDetail.DistanceScale else 1)
+	end
 	for _, p in Players:GetPlayers() do
 		stepFlock(p, p.Character, dt, t)
 	end

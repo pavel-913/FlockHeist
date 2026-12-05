@@ -219,10 +219,13 @@ end)
 RunService.RenderStepped:Connect(function()
 	local t = os.clock()
 	local H = Config.Hats
+	local perf = Config.Performance
+	local camera = Workspace.CurrentCamera
+	local reach = if perf.Enabled and camera then perf.HatWobbleDistance * (if Config.lowDetail() then perf.LowDetail.DistanceScale else 1) else math.huge
 	for _, hat in CollectionService:GetTagged("FlockHeistHat") do
 		local weld = hat:FindFirstChild("HatWeld")
 		local base, level = hat:GetAttribute("BaseC0"), hat:GetAttribute("Stack")
-		if weld and base and level then
+		if weld and base and level and (reach == math.huge or (hat.Position - camera.CFrame.Position).Magnitude <= reach) then -- far hats keep still
 			local swing = math.rad(H.WobbleDegrees * level)
 			weld.C0 = base * CFrame.Angles(math.sin(t * H.WobbleRate + level) * swing, 0, math.cos(t * H.WobbleRate * 0.8 + level) * swing)
 		end

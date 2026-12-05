@@ -319,6 +319,14 @@ local ACTIONS = {
 	ReplayGuide = function(admin)
 		return FirstMinute.replay(admin)
 	end,
+	-- Low detail for everyone in this server (Config.Performance): true, false, or nil for auto (touch devices).
+	LowDetail = function(_admin, on)
+		if on ~= nil and type(on) ~= "boolean" then
+			return "Bad value"
+		end
+		sharedFolder:SetAttribute("LowDetail", on)
+		return string.format(Config.Performance.AdminReply, if on == nil then "auto" elseif on then "on" else "off")
+	end,
 	-- Products, for testing without real ones: pretend ownership is this session only; a token is saved.
 	PretendFancy = function(admin)
 		return ShopService.adminPretend(admin, "FancyFlock")

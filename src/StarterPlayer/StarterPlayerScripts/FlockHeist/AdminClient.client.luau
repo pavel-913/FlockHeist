@@ -659,6 +659,11 @@ do
 	local fps = row(page, "FPS")
 	local ping = row(page, "Ping")
 	local count = row(page, "Players")
+	header(page, "Low detail (everyone in this server)") -- Config.Performance; auto = on for touch devices
+	local detail = grid(page, 3)
+	sendButton(detail, "Auto", "LowDetail", nil)
+	sendButton(detail, "On", "LowDetail", true)
+	sendButton(detail, "Off", "LowDetail", false)
 	local reportHeader = header(page, "Last match report")
 	local box = Instance.new("ScrollingFrame")
 	box.BackgroundTransparency = 1
