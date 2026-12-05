@@ -340,3 +340,8 @@ Choices that would be costly to reverse, newest first. Copy the [[Decision]] tem
 **Trade-off:** If it misses its targets after two tuning passes, Creature Movers reuses the carrying code.
 
 Related: [[Market Notes]], [[Roadmap]]
+
+## 2026-12-05: Live store moves to FlockHeist_Live_v1; three Robux products
+
+- Live servers now save to `FlockHeist_Live_v1` (empty), so the public test starts clean. Saves in `FlockHeist_Test_v1` stay but are no longer read.
+- Robux sells looks (Fancy Flock, Squawk Pack) and one server-wide treat (Feast for All: +50% XP and Feathers at the whistle). Nothing sold changes a match. The skill tree is off (`Config.Skills.Enabled`); if it comes back, Feast XP becomes skill points, so check the no-power rule again first.

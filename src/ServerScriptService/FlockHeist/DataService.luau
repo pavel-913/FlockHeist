@@ -14,7 +14,7 @@
 -- Saves: ProfileStore's auto-save, save() at each match end (ProgressService.reward) and the session end on leaving.
 -- A failed load never kicks: the player plays on a blank copy that is never written (Unsaved), sees one toast
 -- (Config.Data.NoSaveMessage), and their real profile is left untouched.
--- Store: Config.Data.StudioStoreName in Studio, StoreName in live servers.
+-- Store: Config.Data.StudioStoreName in Studio, LiveStoreName in live servers.
 -- Schema: Version in the profile; migrate() steps an older profile up to Config.Data.SchemaVersion after loading.
 
 local Players = game:GetService("Players")
@@ -56,7 +56,10 @@ local TEMPLATE = {
 	Feathers = 0,
 	Skills = {}, -- owned skill node ids
 	Species = { Owned = {}, Selected = Config.Species[1].Id }, -- Owned: bought ones; Price 0 needs no entry
-	Cosmetics = { Owned = {}, Selected = Config.Cosmetics[1].Id },
+	-- Owned: collars bought with Feathers. Selected (collar), Trail, Squawk: the equipped ids, checked against ownership
+	-- when applied (a pass-only item counts only while ShopService says the pass is owned).
+	Cosmetics = { Owned = {}, Selected = Config.Cosmetics[1].Id, Trail = Config.Trails[1].Id, Squawk = Config.Squawks[1].Id },
+	Feasts = { Tokens = {}, Receipts = {} }, -- Feast for All: Tokens = os.time() of each unused purchase; Receipts = recent PurchaseIds granted (ShopService)
 	Records = { Matches = 0, Wins = 0, BestScore = 0 },
 	Quests = { Day = 0, Progress = {}, Paid = {} }, -- Day: the UTC day the progress belongs to
 }
@@ -219,6 +222,29 @@ function DataService.isSaving(player: Player): boolean
 	return profile ~= nil and not profile.Unsaved
 end
 
+-- Saves now and waits (up to `timeout` s) until the saved copy passes `holds`. False on an unsaved copy or no save.
+-- For ProcessReceipt: grant only once the purchase is really in the data store.
+function DataService.commit(player: Player, holds: (any) -> boolean, timeout: number): boolean
+	local profile = profiles[player]
+	if not profile or profile.Unsaved or not profile:IsActive() then
+		return false
+	end
+	if holds(profile.LastSavedData) then
+		return true
+	end
+	local done = false
+	local connection = profile.OnAfterSave:Connect(function(saved)
+		done = done or holds(saved)
+	end)
+	profile:Save()
+	local waited = 0
+	while not done and waited < timeout and profile:IsActive() do
+		waited += task.wait(0.2)
+	end
+	connection:Disconnect()
+	return done
+end
+
 -- Writes the profile now (match end); the session stays open.
 function DataService.save(player: Player)
 	local profile = profiles[player]
@@ -231,7 +257,7 @@ function DataService.init(options)
 	for key in api do
 		api[key] = options[key] or api[key]
 	end
-	store = ProfileStore.New(if RunService:IsStudio() then Config.Data.StudioStoreName else Config.Data.StoreName, TEMPLATE)
+	store = ProfileStore.New(if RunService:IsStudio() then Config.Data.StudioStoreName else Config.Data.LiveStoreName, TEMPLATE)
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do

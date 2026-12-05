@@ -464,6 +464,9 @@ do
 	sendButton(gives, "Grant test bird", "GrantBird", nil, false, true)
 	sendButton(gives, "Wipe my profile", "ResetProfile", nil, true, true)
 	sendButton(gives, "Replay my first minute", "ReplayGuide", nil, false, true)
+	sendButton(gives, "Pretend I own Fancy Flock", "PretendFancy")
+	sendButton(gives, "Pretend I own Squawk Pack", "PretendSquawk")
+	sendButton(gives, "Give me a feast token", "FeastToken")
 end
 
 -- Analytics: the last events this server fired (Analytics module), newest first. Refreshed when the tab opens.

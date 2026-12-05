@@ -5,8 +5,13 @@
 --             Level from total XP, records, and the "Finish matches" quest.
 --   Skills    owned node ids are saved; the nodes a bird plays with are fixed when its match starts, as the
 --             Skills player attribute ("Thief1,Thief2"). Every effect reads it through Config.skill(player, id).
---   Choices   the selected species (Species attribute; placeholders, no abilities) and collar (Collar attribute,
---             a Color3 or nil for the nest colour; BirdClient draws it) apply at the same moment.
+--   Choices   the selected species (Species attribute; placeholders, no abilities) applies at the same moment.
+--   Looks     the equipped collar (Collar attribute, a Color3 or nil for the nest colour), trail (Trail attribute, an
+--             id; BirdClient draws both) and squawk (Squawk attribute, a Config.Sounds name; Main plays it) apply at
+--             once, also mid-match: they change nothing in play. An item the player cannot use now (a pass check
+--             failed or pretend ownership ended) falls back to the slot's default without losing the saved choice.
+--   Skills    off while Config.Skills.Enabled is false: no node applies (the Skills attribute stays empty), owned
+--             nodes stay saved and points still come from the level.
 --   Quests    Config.Quests, counted here (addQuest), paid in Feathers at the goal, reset each UTC day.
 --             Config.WeeklyQuests (when Enabled) the same way, reset each Monday 00:00 UTC, plus the weekly chest
 --             paid by itself once all of them are done. Each resets when it is next touched, so nothing runs on a timer.
@@ -28,6 +33,7 @@ local here = script.Parent
 local AlbumService = require(here:WaitForChild("AlbumService"))
 local DataService = require(here:WaitForChild("DataService"))
 local MatchService = require(here:WaitForChild("MatchService"))
+local ShopService = require(here:WaitForChild("ShopService"))
 local StatService = require(here:WaitForChild("StatService"))
 
 local P = Config.Progress
@@ -84,6 +90,7 @@ local function push(player: Player, data)
 		Stats = data.Stats,
 		Birds = data.Birds, -- the album (MatchClient)
 		Quests = data.Quests,
+		Shop = ShopService.state(player), -- owned passes and feast tokens waiting
 		Weekly = if Config.WeeklyQuests.Enabled then weeklyOf(data) else nil,
 	})
 end
@@ -100,13 +107,26 @@ local function addXp(player: Player, data, amount: number): number?
 	return if up then level else nil
 end
 
--- The saved choices become this match's: skills, species, collar. `starting`: the bird enters a running match
+-- The equipped item of one slot if this player can use it now, else the slot's default.
+local function equipped(player: Player, data, list, id: string)
+	local item = find(list, id)
+	return if item and ShopService.canUse(player, item, data.Cosmetics.Owned) then item else list[1]
+end
+
+-- Collar, trail and squawk: looks and sound only, so they apply at once.
+local function applyLooks(player: Player, data)
+	local looks = data.Cosmetics
+	player:SetAttribute("Collar", equipped(player, data, Config.Cosmetics, looks.Selected).Color)
+	player:SetAttribute("Trail", equipped(player, data, Config.Trails, looks.Trail).Id)
+	player:SetAttribute("Squawk", equipped(player, data, Config.Squawks, looks.Squawk).Sound)
+end
+
+-- The saved choices become this match's: skills, species, looks. `starting`: the bird enters a running match
 -- now, so "start with a pigeon" is given.
 local function apply(player: Player, data, starting: boolean)
-	player:SetAttribute("Skills", table.concat(data.Skills, ","))
+	player:SetAttribute("Skills", if Config.Skills.Enabled then table.concat(data.Skills, ",") else nil)
 	player:SetAttribute("Species", data.Species.Selected)
-	local cosmetic = find(Config.Cosmetics, data.Cosmetics.Selected)
-	player:SetAttribute("Collar", cosmetic and cosmetic.Color)
+	applyLooks(player, data)
 	if starting then
 		StatService.addPigeons(player, Config.skill(player, "Hauler2") or 0)
 	end
@@ -135,7 +155,7 @@ end
 
 local function buy(data, list, owned: { string }, id: any): boolean
 	local item = find(list, id)
-	if not item or owns(owned, item) or data.Feathers < item.Price then
+	if not item or not item.Price or owns(owned, item) or data.Feathers < item.Price then -- no Price: a pass item
 		return false
 	end
 	data.Feathers -= item.Price
@@ -182,8 +202,29 @@ local ACTIONS = {
 	BuyCosmetic = function(_, data, id)
 		buy(data, Config.Cosmetics, data.Cosmetics.Owned, id)
 	end,
-	SelectCosmetic = function(_, data, id)
-		choose(Config.Cosmetics, data.Cosmetics, id)
+	SelectCosmetic = function(player, data, id)
+		local item = find(Config.Cosmetics, id)
+		if item and ShopService.canUse(player, item, data.Cosmetics.Owned) then
+			data.Cosmetics.Selected = item.Id
+			applyLooks(player, data)
+		end
+	end,
+	SelectTrail = function(player, data, id)
+		local item = find(Config.Trails, id)
+		if item and ShopService.canUse(player, item, data.Cosmetics.Owned) then
+			data.Cosmetics.Trail = item.Id
+			applyLooks(player, data)
+		end
+	end,
+	SelectSquawk = function(player, data, id)
+		local item = find(Config.Squawks, id)
+		if item and ShopService.canUse(player, item, data.Cosmetics.Owned) then
+			data.Cosmetics.Squawk = item.Id
+			applyLooks(player, data)
+		end
+	end,
+	BuyProduct = function(player, _, key)
+		ShopService.prompt(player, key)
 	end,
 }
 
@@ -202,6 +243,15 @@ local function onMenu(player: Player, action: any, id: any)
 end
 
 -- Public API ---------------------------------------------------------------
+
+-- Pass ownership or feast tokens changed (ShopService): looks and the menu follow.
+function ProgressService.refresh(player: Player)
+	local data = DataService.data(player)
+	if data and progressRemote then
+		applyLooks(player, data)
+		push(player, data)
+	end
+end
 
 -- DataService loaded this player's profile.
 function ProgressService.onLoaded(player: Player)
@@ -275,14 +325,29 @@ function ProgressService.reward(player: Player, rank: number, score: number, don
 	local placed = score > 0 -- standing still earns no bonus
 	local feathers = score // P.CrumbsPerFeather + (if placed then P.PlaceFeathers[rank] or 0 else 0)
 	local data = DataService.data(player)
+	-- Feast for All: +Bonus XP and Feathers after every other bonus, for a score above 0. Never touches the score.
+	local host = ShopService.feast()
+	local function feastOf(xp: number)
+		if not host or not placed then
+			return nil
+		end
+		return { Host = host.Name, Xp = math.floor(xp * Config.Feast.Bonus), Feathers = math.floor(feathers * Config.Feast.Bonus) }
+	end
 	if not data then
-		return { Xp = matchXp(score, rank, false), Feathers = feathers, Saved = false }
+		local xp = matchXp(score, rank, false)
+		local bonus = feastOf(xp)
+		return { Xp = xp + (if bonus then bonus.Xp else 0), Feathers = feathers + (if bonus then bonus.Feathers else 0), Feast = bonus, Saved = false }
 	end
 	-- The first scoring match of the UTC day: kept with the quests, which reset each day.
 	local quests = questsOf(data)
 	local first = placed and not quests.Played
 	quests.Played = quests.Played or placed
 	local xp = matchXp(score, rank, first)
+	local bonus = feastOf(xp)
+	if bonus then
+		xp += bonus.Xp
+		feathers += bonus.Feathers
+	end
 	data.Feathers += feathers
 	local levelUp = addXp(player, data, xp)
 	local records = data.Records
@@ -308,7 +373,7 @@ function ProgressService.reward(player: Player, rank: number, score: number, don
 	end
 	ProgressService.addQuest(player, "Matches", 1) -- pushes
 	DataService.save(player)
-	return { Xp = xp, Feathers = feathers, LevelUp = levelUp, FirstToday = first, Level = data.Level, Bird = reveal, Saved = DataService.isSaving(player) }
+	return { Xp = xp, Feathers = feathers, LevelUp = levelUp, FirstToday = first, Feast = bonus, Level = data.Level, Bird = reveal, Saved = DataService.isSaving(player) }
 end
 
 -- Counts `amount` of `stat` into one quest table (daily or weekly); a quest reaching its goal pays its Feathers once.
@@ -394,7 +459,7 @@ function ProgressService.adminUnlockAll(player: Player): string
 		return "Profile not loaded"
 	end
 	data.Skills = {}
-	for _, branch in Config.Skills do
+	for _, branch in ipairs(Config.Skills) do
 		for _, node in branch.Nodes do
 			table.insert(data.Skills, node.Id)
 		end

@@ -24,6 +24,7 @@ local Players = game:GetService("Players")
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local MarketplaceService = game:GetService("MarketplaceService")
 local TweenService = game:GetService("TweenService")
 local SocialService = game:GetService("SocialService")
 local Workspace = game:GetService("Workspace")
@@ -33,6 +34,7 @@ local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local UIStyle = require(sharedFolder:WaitForChild("UIStyle"))
 local PigeonModel = require(sharedFolder:WaitForChild("PigeonModel"))
+local Sfx = require(sharedFolder:WaitForChild("Sfx"))
 local remotes = sharedFolder:WaitForChild("Remotes")
 local menuRemote = remotes:WaitForChild("Menu")
 
@@ -178,7 +180,11 @@ local function bar(parent: Instance, fraction: number, size: UDim2, position: UD
 	end
 end
 
+-- Shown as owned: free, bought with Feathers, or its pass owned (the server decides; this only draws it).
 local function owns(slot, item): boolean
+	if item.Product then
+		return state.Shop ~= nil and state.Shop.Owned[item.Product] == true
+	end
 	return item.Price == 0 or table.find(slot.Owned, item.Id) ~= nil
 end
 
@@ -214,6 +220,9 @@ local render: () -> () -- below; the hub buttons open screens through it
 
 -- Opens a screen, or the hub (nil). Also while a match runs: a bird in the menu is not in the match.
 local function openTab(name: string?)
+	if name == "Shop" and tab ~= "Shop" then
+		remotes:WaitForChild("Analytics"):FireServer("Shop") -- analytics: shop_open
+	end
 	tab = name
 	viewed = nil
 	shopY, shopTab = 0, nil
@@ -556,6 +565,96 @@ local function speciesButton(panel: Instance, species, y: number, width: number)
 	end
 end
 
+-- The three look slots: the Config list, the saved field in state.Cosmetics, the server action that equips one.
+local LOOKS = {
+	{ Label = "COLLAR", List = Config.Cosmetics, Field = "Selected", Action = "SelectCosmetic" },
+	{ Label = "TRAIL", List = Config.Trails, Field = "Trail", Action = "SelectTrail" },
+	{ Label = "SQUAWK", List = Config.Squawks, Field = "Squawk", Action = "SelectSquawk" },
+}
+local browsing = {} -- Label -> the item index each picker shows; starts at the worn one
+
+local function lookPicker(panel: Instance, look, x: number, y: number, width: number)
+	local list = look.List
+	local worn = list[1].Id -- the saved choice if usable now, else the default (as the server applies it)
+	local wornIndex = 1
+	for index, item in list do
+		if item.Id == state.Cosmetics[look.Field] and owns(state.Cosmetics, item) then
+			worn, wornIndex = item.Id, index
+		end
+	end
+	local index = math.clamp(browsing[look.Label] or wornIndex, 1, #list)
+	local item = list[index]
+	local have, isWorn = owns(state.Cosmetics, item), item.Id == worn
+	UIStyle.kitText({ Name = look.Label, Text = look.Label, TextSize = K.Text.Small, Color = KC.Secondary, Size = UDim2.fromOffset(width, 14), Position = UDim2.fromOffset(x, y), Parent = panel })
+	local top = y + 14 + BS.LabelGap
+	local swatch = Instance.new("ImageButton")
+	swatch.Name = look.Label .. "Swatch"
+	swatch.AutoButtonColor = false
+	swatch.BackgroundColor3 = BS.SwatchFill
+	swatch.ScaleType = Enum.ScaleType.Fit
+	swatch.ImageTransparency = if have then 0 else BS.LockedTransparency
+	swatch.Size = UDim2.fromOffset(BS.LookSwatch, BS.LookSwatch)
+	swatch.Position = UDim2.fromOffset(x + width / 2, top)
+	swatch.AnchorPoint = Vector2.new(0.5, 0)
+	swatch.Parent = panel
+	if look.List == Config.Cosmetics then
+		swatch.Image = K.Images.Collar
+		swatch.ImageColor3 = item.Color or Config.Bird.Colors.Neck
+	elseif look.List == Config.Trails then
+		if item.Colors then
+			swatch.BackgroundColor3 = C.White
+			local gradient = Instance.new("UIGradient")
+			gradient.Color = ColorSequence.new(item.Colors[1], item.Colors[2])
+			gradient.Parent = swatch
+		else
+			UIStyle.kitText({ Text = BS.LookTrail, TextSize = K.Text.Small, Size = UDim2.fromScale(1, 1), Parent = swatch })
+		end
+	else
+		swatch.Image = K.Images[item.Icon] or ""
+	end
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, BS.SwatchCorner)
+	corner.Parent = swatch
+	if isWorn then
+		local outline = Instance.new("UIStroke")
+		outline.Color = C.Yellow
+		outline.Thickness = BS.SwatchStroke
+		outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		outline.Parent = swatch
+	end
+	if not have then
+		UIStyle.icon({ Image = K.Images.GlyphLock, Size = UDim2.fromOffset(BS.StatusIcon, BS.StatusIcon), Position = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0.9, 0.9), Parent = swatch })
+	end
+	swatch.Activated:Connect(function()
+		if look.List == Config.Squawks then
+			Sfx.play(item.Sound, player:FindFirstChildOfClass("PlayerGui")) -- a preview, for this player only
+		end
+		if have and not isWorn then
+			send(look.Action, item.Id)
+		end
+	end)
+	for side, step in { ["<"] = -1, [">"] = 1 } do
+		local arrow = Instance.new("TextButton")
+		arrow.Name = if step < 0 then "Previous" else "Next"
+		arrow.Text = ""
+		arrow.BackgroundTransparency = 1
+		arrow.Size = UDim2.fromOffset(BS.LookArrow, BS.LookSwatch)
+		arrow.Position = UDim2.fromOffset(x + width / 2 + step * (BS.LookSwatch / 2 + BS.LookArrow / 2 + 2), top)
+		arrow.AnchorPoint = Vector2.new(0.5, 0)
+		arrow.Parent = panel
+		UIStyle.kitText({ Text = side, TextSize = K.Text.Button, Size = UDim2.fromScale(1, 1), Parent = arrow })
+		arrow.Activated:Connect(function()
+			browsing[look.Label] = (index - 1 + step) % #list + 1
+			render()
+		end)
+	end
+	local status = if isWorn then "Worn"
+		elseif have then "Tap to wear"
+		elseif item.Product then Config.Products[item.Product].Name
+		else string.format("%d Feathers", item.Price)
+	fitted(UIStyle.kitText({ Name = look.Label .. "Status", Text = status, TextSize = K.Text.Small, Color = if have then C.Green else KC.Secondary, Size = UDim2.fromOffset(width, BS.LookStatus), Position = UDim2.fromOffset(x, top + BS.LookSwatch + 2), Parent = panel }))
+end
+
 local function detailPanel(species, height: number)
 	local panel = UIStyle.slice({ Name = "Detail", Piece = "Panel", SliceScale = K.SliceScale.Panel, Size = UDim2.fromOffset(BS.PanelSize.X, height), Position = UDim2.new(1, -L.Margin, 0, 0), AnchorPoint = Vector2.new(1, 0), Parent = birdScreen })
 	local inner = BS.PanelSize.X - 2 * BS.Pad
@@ -579,41 +678,13 @@ local function detailPanel(species, height: number)
 	divider(panel, BS.Pad, y + 4, inner, BS.DividerTransparency)
 	y += 14
 
-	-- Collars belong to the bird's owner, not the species: tap an owned one to wear it; others are bought in the Shop.
-	label("COLLAR")
-	for index, item in Config.Cosmetics do -- shortcut: one row; wrap when there are more collars than fit (5 at 260)
-		local have = owns(state.Cosmetics, item)
-		local worn = state.Cosmetics.Selected == item.Id
-		local swatch = Instance.new("ImageButton")
-		swatch.Name = item.Id
-		swatch.AutoButtonColor = false
-		swatch.BackgroundColor3 = BS.SwatchFill
-		swatch.Image = K.Images.Collar
-		swatch.ImageColor3 = item.Color or Config.Bird.Colors.Neck
-		swatch.ImageTransparency = if have then 0 else BS.LockedTransparency
-		swatch.ScaleType = Enum.ScaleType.Fit
-		swatch.Size = UDim2.fromOffset(BS.Swatch, BS.Swatch)
-		swatch.Position = UDim2.fromOffset(BS.Pad + (index - 1) * (BS.Swatch + BS.SwatchGap), y)
-		swatch.Parent = panel
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, BS.SwatchCorner)
-		corner.Parent = swatch
-		if worn then
-			local outline = Instance.new("UIStroke")
-			outline.Color = C.Yellow
-			outline.Thickness = BS.SwatchStroke
-			outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-			outline.Parent = swatch
-		end
-		if not have then
-			UIStyle.icon({ Image = K.Images.GlyphLock, Size = UDim2.fromOffset(BS.StatusIcon, BS.StatusIcon), Position = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0.9, 0.9), Parent = swatch })
-		elseif not worn then
-			swatch.Activated:Connect(function()
-				send("SelectCosmetic", item.Id)
-			end)
-		end
+	-- Looks belong to the bird's owner, not the species: one picker per slot (< swatch >). Tap an owned one to wear it;
+	-- a locked one says what unlocks it (a pass, or Feathers in the Shop).
+	local column = math.floor(inner / #LOOKS)
+	for index, look in LOOKS do
+		lookPicker(panel, look, BS.Pad + (index - 1) * column, y, column)
 	end
-	y += BS.Swatch + 10
+	y += 14 + BS.LabelGap + BS.LookSwatch + 2 + BS.LookStatus + 8
 
 	if not owns(state.Species, species) then
 		divider(panel, BS.Pad, y, inner, BS.DividerTransparency)
@@ -844,7 +915,7 @@ local function renderSkills()
 	-- The viewed node: the one tapped, else the first one that can be learned next.
 	local viewedNode = Config.SkillNodes[viewed or ""]
 	if not viewedNode then
-		for _, branch in Config.Skills do
+		for _, branch in ipairs(Config.Skills) do
 			for _, node in branch.Nodes do
 				if not viewedNode and nodeStatus(node, free) ~= "Owned" and nodeStatus(node, free) ~= "Locked" then
 					viewedNode = node
@@ -854,7 +925,7 @@ local function renderSkills()
 	end
 	viewedNode = viewedNode or Config.Skills[1].Nodes[1]
 
-	for row, branch in Config.Skills do
+	for row, branch in ipairs(Config.Skills) do
 		local y = SK.RowFirst + (row - 1) * SK.RowGap
 		local owned = 0
 		for _, node in branch.Nodes do
@@ -901,6 +972,11 @@ local SHOP_KINDS = {
 -- A section's items: { Kind, Item }, Kind nil for a Robux item.
 local function shopEntries(section)
 	local list = {}
+	if section.Products then
+		for _, key in Config.Products.Order do
+			table.insert(list, { Kind = "Product", Key = key, Item = Config.Products[key] })
+		end
+	end
 	if section.From then
 		for _, item in SHOP_KINDS[section.From].List do
 			table.insert(list, { Kind = section.From, Item = item })
@@ -922,9 +998,63 @@ local function shopEntries(section)
 	return list
 end
 
+-- Robux prices, read from Roblox once per key (never typed in Config). nil while loading or when the read failed.
+local prices = {}
+local function priceOf(key: string): number?
+	local product = Config.Products[key]
+	if prices[key] == nil and product.Id ~= 0 then
+		prices[key] = false -- asked
+		task.spawn(function()
+			local ok, info = pcall(MarketplaceService.GetProductInfoAsync, MarketplaceService, product.Id, if product.Kind == "Pass" then Enum.InfoType.GamePass else Enum.InfoType.Product)
+			if ok and info and info.PriceInRobux then
+				prices[key] = info.PriceInRobux
+				if tab == "Shop" then
+					render()
+				end
+			else
+				prices[key] = nil -- try again on the next draw
+			end
+		end)
+	end
+	return prices[key] or nil
+end
+
+-- A Robux card's lower half: what it gives, then Owned, Coming soon (Id 0) or the price button (the server prompts).
+local function productCard(card: Instance, art: GuiObject, key: string, product, inner: number, priceY: number)
+	local text = product.Text
+	local left = SH.CardPad + SH.ProductArt + 4
+	art.Size = UDim2.fromOffset(SH.ProductArt, SH.ProductArt)
+	art.Position, art.AnchorPoint = UDim2.fromOffset(SH.CardPad, SH.CardPad), Vector2.zero
+	local name = card:FindFirstChild("Name")
+	name.Size = UDim2.fromOffset(inner - left + SH.CardPad, 18)
+	name.Position = UDim2.fromOffset(left, SH.CardPad)
+	name.TextXAlignment = LEFT
+	if key == "FeastForAll" then
+		text ..= "\n" .. string.format(SH.FeastsText, if state.Shop then state.Shop.Feasts else 0)
+	end
+	local aboutTop = SH.CardPad + 20
+	local about = UIStyle.kitText({ Name = "About", Text = text, TextSize = K.Text.Small, Color = KC.Secondary, XAlign = LEFT, Size = UDim2.fromOffset(inner - left + SH.CardPad, priceY - aboutTop - 4), Position = UDim2.fromOffset(left, aboutTop), Parent = card })
+	about.TextYAlignment = Enum.TextYAlignment.Top
+	about.TextWrapped = true
+	about.TextScaled = true
+	local ownedPass = product.Kind == "Pass" and state.Shop ~= nil and state.Shop.Owned[key] == true
+	local ready = product.Id ~= 0 and not ownedPass
+	local price = UIStyle.slice({ Name = "Price", Piece = if ready then "Yellow" else "Navy", Button = ready, SliceScale = K.SliceScale.Small, Size = UDim2.fromOffset(inner, SH.PriceHeight), Position = UDim2.fromOffset(SH.CardPad, priceY), Parent = card })
+	local robux = if ready then priceOf(key) else nil
+	local label = if ownedPass then SH.OwnedText elseif product.Id == 0 then SH.SoonText elseif robux then SH.Robux .. " " .. commas(robux) else "..."
+	UIStyle.kitText({ Name = "Label", Text = label, TextSize = K.Text.Panel, Dark = ready, Color = if ownedPass then C.Green else nil, Size = UDim2.new(1, 0, 1, -L.LipShift), Parent = price })
+	if ready then
+		price.Activated:Connect(function()
+			send("BuyProduct", key)
+		end)
+	elseif product.Id == 0 then
+		dimmer(price).Visible = true
+	end
+end
+
 local function shopCard(page: Instance, entry, x: number, y: number, width: number)
 	local item, kind = entry.Item, SHOP_KINDS[entry.Kind]
-	local card = UIStyle.slice({ Name = item.Id, Piece = "Panel", SliceScale = K.SliceScale.Panel, Size = UDim2.fromOffset(width, SH.CardSize.Y), Position = UDim2.fromOffset(x, y), Parent = page })
+	local card = UIStyle.slice({ Name = entry.Key or item.Id, Piece = "Panel", SliceScale = K.SliceScale.Panel, Size = UDim2.fromOffset(width, SH.CardSize.Y), Position = UDim2.fromOffset(x, y), Parent = page })
 	local image = if entry.Kind == "Species" then K.Images[item.Portrait or "Bird"] elseif entry.Kind == "Cosmetics" then K.Images.Collar else K.Images[item.Icon]
 	local art = UIStyle.icon({ Image = image, Size = UDim2.fromOffset(SH.Art, SH.Art), Position = UDim2.new(0.5, 0, 0, SH.CardPad), AnchorPoint = Vector2.new(0.5, 0), Parent = card })
 	if entry.Kind == "Cosmetics" then
@@ -934,6 +1064,10 @@ local function shopCard(page: Instance, entry, x: number, y: number, width: numb
 	fitted(UIStyle.kitText({ Name = "Name", Text = item.Name, TextSize = K.Text.Panel, Size = UDim2.fromOffset(inner, 18), Position = UDim2.fromOffset(SH.CardPad, SH.CardPad + SH.Art + 2), Parent = card }))
 	local priceY = SH.CardSize.Y - SH.CardPad - SH.PriceHeight
 
+	if entry.Kind == "Product" then
+		productCard(card, art, entry.Key, item, inner, priceY)
+		return
+	end
 	if item.Soon then -- a preview: its feature is not built, so no price and no button
 		local tag = UIStyle.slice({ Name = "Soon", Piece = "Tag", SliceScale = K.SliceScale.Small, Size = UDim2.fromOffset(math.min(inner, SH.TagSize.X), SH.TagSize.Y), Position = UDim2.new(0.5, 0, 0, priceY + (SH.PriceHeight - SH.TagSize.Y) / 2), AnchorPoint = Vector2.new(0.5, 0), Parent = card })
 		fitted(UIStyle.kitText({ Name = "Label", Text = SH.TagText, TextSize = K.Text.Small, Dark = true, Size = UDim2.new(0.8, -6, 1, 0), Position = UDim2.fromOffset(6, 0), Parent = tag })) -- clear of the notch on the right
@@ -951,6 +1085,11 @@ local function shopCard(page: Instance, entry, x: number, y: number, width: numb
 		UIStyle.icon({ Image = K.Images.BadgeOwned, Size = UDim2.fromOffset(SH.OwnedIcon, SH.OwnedIcon), LayoutOrder = 1, Parent = line })
 		local word = UIStyle.kitText({ Name = "Label", Text = if state[kind.Slot].Selected == item.Id then kind.Using else "Owned", TextSize = K.Text.Panel, Color = C.Green, Size = UDim2.fromOffset(0, 18), LayoutOrder = 2, Parent = line })
 		word.AutomaticSize = Enum.AutomaticSize.X
+		return
+	end
+	if item.Product then -- a pass item not owned: says which pass, cannot be bought here
+		local pass = UIStyle.slice({ Name = "Price", Piece = "Navy", SliceScale = K.SliceScale.Small, Size = UDim2.fromOffset(inner, SH.PriceHeight), Position = UDim2.fromOffset(SH.CardPad, priceY), Parent = card })
+		fitted(UIStyle.kitText({ Name = "Pass", Text = Config.Products[item.Product].Name, TextSize = K.Text.Small, Size = UDim2.new(1, -8, 1, -L.LipShift), Position = UDim2.fromOffset(4, 0), Parent = pass }))
 		return
 	end
 	local afford = kind ~= nil and state.Feathers >= item.Price
@@ -1142,10 +1281,18 @@ end)
 local skillsButton = menuButton("Skills", K.Images.Skills, function()
 	openTab("Skills")
 end)
+skillsButton.Visible = Config.Skills.Enabled -- off: hidden; owned nodes and points are kept
 local skillsBadge, skillsCount = badge(skillsButton, "Points", L.Badge)
 skillsBadge.Position = UDim2.new(1, -L.ButtonPad - L.Badge / 2, 0.5, -L.LipShift)
 local recordsButton = menuButton("Records", K.Images.Records, function()
 	openTab("Records")
+end)
+local albumButton = menuButton("Album", K.Images.Ribbon, function()
+	local album = player.PlayerGui:FindFirstChild("FlockHeistAlbum") -- MatchClient's album panel, over the menu
+	local open = album and album:FindFirstChild("Open")
+	if open then
+		open:Fire() -- MatchClient sends first_album_open
+	end
 end)
 local inviteButton = menuButton("Invite", K.Images.Invite, function()
 	task.spawn(function()
@@ -1235,6 +1382,9 @@ local function arrange()
 	local squeeze = math.clamp(room / (L.ProfileToButtons + 2 * L.ButtonGap), 0, 1)
 	local y = top + L.ProfileSize.Y + L.ProfileToButtons * squeeze
 	for _, item in { shopButton, birdButton, skillsButton } do
+		if not item.Visible then
+			continue
+		end
 		item.Position = UDim2.fromOffset(L.Margin, math.round(y))
 		y += L.ButtonSize.Y + L.ButtonGap * squeeze
 	end
@@ -1242,6 +1392,8 @@ local function arrange()
 	recordsButton.AnchorPoint = Vector2.new(1, 0)
 	inviteButton.Position = UDim2.new(1, -L.Margin, 0, L.RightTop + L.ButtonSize.Y + L.ButtonGap)
 	inviteButton.AnchorPoint = Vector2.new(1, 0)
+	albumButton.Position = UDim2.new(1, -L.Margin, 0, L.RightTop + 2 * (L.ButtonSize.Y + L.ButtonGap))
+	albumButton.AnchorPoint = Vector2.new(1, 0)
 	quests.Position = UDim2.new(0, L.Margin, 1, -L.Margin)
 	play.Position = UDim2.new(1, -L.Margin, 1, -L.PlayBottom)
 

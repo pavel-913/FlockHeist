@@ -11,7 +11,7 @@
 --             Awards (Config.Match.Awards): at most one per player, a title only.
 --   Break     the intermission ends early once everyone in the menu is Ready (ProgressService.allReady). A bird
 --             still in the menu at the start is not spawned (EnterMatch); it spawns when it presses Play.
---   Late join a player who first joins mid-match gets CatchUpShare of the median score in Crumbs (once per match). Their nest
+--   Late join a player who first joins more than Config.Match.LateJoinSeconds into a match gets CatchUpShare of the median score in Crumbs (once per match). Their nest
 --             already has the join shield (Config.Raid.JoinProtectSeconds). Tracked by UserId: leaving and
 --             rejoining the same match gives nothing extra.
 --   Report    at the end, one "[FlockHeist] Report" line per player in the server output (printReport).
@@ -33,6 +33,7 @@ local crumbMultiplier = 1 -- Golden Hour: Crumbs earned by banking are multiplie
 local leader: Player? = nil
 local actions = {} -- [player] = this match's counts, see actionsOf
 local joinedThisMatch: { [number]: boolean } = {} -- UserIds that already had their chance at catch-up Crumbs
+local startedAt = 0 -- os.clock() at match start (late joiners: Config.Match.LateJoinSeconds)
 
 local api = {
 	ResetWorld = function() end, -- empty every nest, send loot home
@@ -208,6 +209,7 @@ local function startMatch()
 	sharedFolder:SetAttribute("MatchEndsAt", Workspace:GetServerTimeNow() + Config.Match.LengthSeconds)
 	sharedFolder:SetAttribute("MatchState", "Running")
 	running = true
+	startedAt = os.clock()
 	api.OnMatchStart()
 	api.NotifyAll(if sharedFolder:GetAttribute("ChickMode") then "New match! Fattest chick wins" else "New match! Most Crumbs wins")
 end
@@ -334,6 +336,7 @@ local function endMatch()
 			Feathers = reward.Feathers,
 			LevelUp = reward.LevelUp,
 			FirstToday = reward.FirstToday,
+			Feast = reward.Feast, -- { Host, Xp, Feathers } when this match was a feast and they scored
 			Award = awards[player],
 			Saved = reward.Saved,
 			Level = reward.Level,
@@ -393,9 +396,13 @@ local function onPlayerAdded(player: Player)
 	end
 
 	-- Catch-up only on the first join in a match: leaving and rejoining the same match gives none.
+	-- A late joiner only joins more than LateJoinSeconds after the start; an earlier joiner is marked and gets none.
 	if running and not joinedThisMatch[player.UserId] then
 		joinedThisMatch[player.UserId] = true
-		actionsOf(player).LateJoin = true -- analytics: joined after the start
+		if os.clock() - startedAt <= Config.Match.LateJoinSeconds then
+			return
+		end
+		actionsOf(player).LateJoin = true -- analytics: joined late
 		local catchUp = math.floor(medianScore(player) * Config.Match.CatchUpShare)
 		if catchUp > 0 then
 			crumbs.Value += catchUp -- counts toward their score, like any Crumbs earned in the match

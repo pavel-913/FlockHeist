@@ -142,7 +142,16 @@ function Analytics.onLoaded(player: Player)
 	end)
 end
 
--- From the client (the Analytics remote): "Control" (first flap or dive in the air), "Album" (opened), "Device".
+-- A custom shop event (shop_open, buy_prompt, buy_done); `key`: the Config.Products key, if any.
+function Analytics.event(player: Player, name: string, key: string?)
+	if isPlayer(player) then
+		send("Custom", player, name, 1, if key then { [F1] = key } else nil)
+	end
+end
+
+-- From the client (the Analytics remote): "Control" (first flap or dive in the air), "Album" (opened), "Shop"
+-- (opened), "Device".
+local shopOpenAt: { [Player]: number } = setmetatable({}, { __mode = "k" }) -- shop_open rate limit (a client can send "Shop" at will)
 local function onClient(player: Player, what: any, value: any)
 	if type(what) ~= "string" then
 		return
@@ -151,6 +160,9 @@ local function onClient(player: Player, what: any, value: any)
 		Analytics.reach(player, 2)
 	elseif what == "Album" then
 		Analytics.once(player, "first_album_open")
+	elseif what == "Shop" and os.clock() - (shopOpenAt[player] or -math.huge) >= Config.Analytics.ShopOpenCooldown then
+		shopOpenAt[player] = os.clock()
+		Analytics.event(player, "shop_open")
 	elseif what == "Device" and type(value) == "string" and DEVICES[value] then
 		device[player] = value
 	end

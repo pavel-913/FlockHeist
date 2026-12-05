@@ -187,6 +187,12 @@ local function openAlbum()
 	sharedFolder:WaitForChild("Remotes"):WaitForChild("Analytics"):FireServer("Album") -- analytics: first_album_open (the server keeps it once)
 end
 
+-- The menu's Album button opens the same panel (MenuClient fires this).
+local openEvent = Instance.new("BindableEvent")
+openEvent.Name = "Open"
+openEvent.Event:Connect(openAlbum)
+openEvent.Parent = albumGui
+
 local function ordinal(n: number): string
 	return ORDINALS[n] or (tostring(n) .. "th")
 end
@@ -495,6 +501,9 @@ local function showResults(list)
 			row(K.Images.Star, "First match today", string.format("x%g", Config.Progress.FirstMatchXp))
 		end
 		row(K.Images.Feather, "Feathers", string.format("+%d", mine.Feathers or 0))
+		if mine.Feast then -- Feast for All: the bonus is already in the XP and Feathers above
+			row(K.Images.Feast, string.format(Config.Feast.Thanks, mine.Feast.Host), string.format("+%d XP +%d", mine.Feast.Xp, mine.Feast.Feathers), C.Green, K.Text.Panel, R.AwardWidth)
+		end
 		if mine.Award then
 			row(AWARD_ICONS[mine.Award] or K.Images.Star, "Award", mine.Award, C.Yellow, K.Text.Panel, R.AwardWidth)
 		end

@@ -5,7 +5,7 @@ updated: 2026-12-05
 
 # State of the Build
 
-Branch `experiment/match`, the cloud place from version 261 on (chick mode fixes from 258; saving and the bird collection from 261). What is built, the switch for each, what is unfinished and the known bugs. Feature by feature test status: [[Match Mode Feature Status]]. How each works: [[Architecture]]. Tuning: [[Tuning Log]].
+Branch `experiment/match`, the cloud place from version 270 on (purchases, cosmetic slots, skills off from 270) (chick mode fixes from 258; saving and the bird collection from 261). What is built, the switch for each, what is unfinished and the known bugs. Feature by feature test status: [[Match Mode Feature Status]]. How each works: [[Architecture]]. Tuning: [[Tuning Log]].
 
 Nothing here has been hand-played by real people yet unless it says so.
 
@@ -21,8 +21,10 @@ Nothing here has been hand-played by real people yet unless it says so.
 | Upgrade shop (in-match stat levels) | `Growth.Mode = "Shop"` | on | Upgrades panel (U) |
 | Wild pigeons and espresso | `Growth.Mode = "WildPigeons"` | off | `/growth wild` or the admin Growth tab, from the next match |
 | Stamina as a boost tank | `Flight.StaminaMode = "Boost"` | on | `"Climb"` is the old stamina |
-| Saving | `Data.StoreName` "FlockHeist_Test_v1" (live), `StudioStoreName` "FlockHeist_Studio_v1" (Studio) | on | ProfileStore, schema version 2. Saves XP, Level, Feathers, Shinies (0), skills, species, collar, quests, lifetime Stats, Birds, Settings. A failed load plays unsaved with one toast |
-| Bird Level, XP, Feathers, skill tree, menu | `Progress` | on | No on/off switch |
+| Saving | `Data.LiveStoreName` "FlockHeist_Live_v1" (live, new and empty), `StudioStoreName` "FlockHeist_Studio_v1" (Studio) | on | ProfileStore, schema version 2. Saves XP, Level, Feathers, Shinies (0), skills, species, looks (collar, trail, squawk), feast tokens, quests, lifetime Stats, Birds, Settings. A failed load plays unsaved with one toast |
+| Bird Level, XP, Feathers, menu | `Progress` | on | Menu: Shop, Bird (collar, trail, squawk pickers), Album, Records, Invite |
+| Skill tree | `Skills.Enabled` | **off** | Button hidden, no perks; nodes and points kept |
+| Robux products | `Products` (Ids) | Ids 0: "Coming soon" | Fancy Flock pass (5 trails, 5 collars), Squawk Pack pass (4 squawks), Feast for All product (+50% XP and Feathers for a match). Admin: pretend ownership, feast token. [[Set up the products]] |
 | Weekly quests | `WeeklyQuests.Enabled` | off | Placeholders |
 | Bots fill the server | `Bots.Enabled`, `Bots.FillTo` | on (6) | Same rules as players |
 | Match arc: Bread Lady, Hawk, Pest Control, Golden Hour, Order Up, rares | `Timeline` | on | Rainstorm is out of the random pool |
@@ -38,6 +40,7 @@ Nothing here has been hand-played by real people yet unless it says so.
 - Chick mode: the "On a roll" streak cannot start (its bonus would pay at banking).
 - First minute: not hand-played yet. Analytics: never sent from a live server yet (Studio prints only).
 - "Longer lock" upgrade: not built.
+- Purchases: no real product exists yet (Ids 0), so no real purchase has been tested. Trails are plain gradients; Squawk Pack sounds are the squawk at other speeds; shop icons are the UI Pack's.
 - The two-player and phone tests from the Prototype 0 plan.
 
 ## Known bugs and risks

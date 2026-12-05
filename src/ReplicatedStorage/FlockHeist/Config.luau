@@ -409,6 +409,11 @@ Config.Shouts = {
 Config.Sounds = {
 	Flap = { Id = "rbxassetid://127183292018512", Volume = 0.15 }, -- "whoosh!" by LEV10_LEV20
 	Squawk = { Id = "rbxassetid://9118066964", Volume = 0.4 }, -- "Raven 11 (SFX)" by ProSoundEffects
+	-- Squawk Pack placeholders: the same squawk at other speeds (Speed = PlaybackSpeed) until Pavel supplies sounds.
+	SquawkChirp = { Id = "rbxassetid://9118066964", Volume = 0.4, Speed = 1.6 },
+	SquawkCroak = { Id = "rbxassetid://9118066964", Volume = 0.4, Speed = 0.7 },
+	SquawkPeep = { Id = "rbxassetid://9118066964", Volume = 0.4, Speed = 2.2 },
+	SquawkBellow = { Id = "rbxassetid://9118066964", Volume = 0.45, Speed = 0.5 },
 	SwatHit = { Id = "rbxassetid://89277202507201", Volume = 0.4 }, -- "boing-dizzy" by pedque5347
 	SwatMiss = { Id = "rbxassetid://138890894929151", Volume = 0.35 }, -- "Whoosh2" by Droid_Xr
 	Grab = { Id = "rbxassetid://140323850218372", Volume = 0.35 }, -- "Pop Sound Effect" by Siegegeddon
@@ -734,7 +739,7 @@ end
 
 -- Saving (ProfileStore). Changing StoreName starts everyone from scratch: use it to wipe test data.
 Config.Data = {
-	StoreName = "FlockHeist_Test_v1", -- the live game's store
+	LiveStoreName = "FlockHeist_Live_v1", -- live servers' store; the public test starts clean (the old live store was "FlockHeist_Test_v1")
 	StudioStoreName = "FlockHeist_Studio_v1", -- Studio playtests use this one, so tests never touch live saves
 	SchemaVersion = 2, -- DataService.migrate steps older profiles up to this (2: lifetime Stats, Birds, Shinies, Settings)
 	NoSaveMessage = "Your progress couldn't be loaded, so it won't be saved this session.",
@@ -812,8 +817,7 @@ Config.Guide = {
 	AirStartPathShare = 0.95, -- ...and checks this share of the way (the nest itself is not an obstacle)
 	AirStartGroundDepth = 200, -- a start point needs ground within this many studs below it
 	SnackerRadius = 25, -- a Snacker within this many studs (flat) of a start point: start above him, and he chases
-	FlapHintDrop = 10, -- chick guide: this much height lost without flapping...
-	FlapHintSeconds = 3, -- ...within this long of the start shows "Hold to flap"
+	FlapHintHeight = 18, -- first-timer guide: "Hold to flap" shows once they sink below this many studs above the ground without having flapped
 	NestNearDistance = 40, -- "Land on the ring" inside this many studs of your nest
 	RivalNestDistance = 40, -- "Steal from their plate!" inside this many studs of a rival nest with a takeable item
 	-- Exceptions for first-time players (docs/02 Build/Architecture.md "How the first minute works")
@@ -825,6 +829,7 @@ Config.Guide = {
 Config.Analytics = {
 	Enabled = true, -- false: nothing is printed or sent
 	RecentCount = 20, -- events kept for the admin panel's Analytics tab
+	ShopOpenCooldown = 10, -- shop_open is sent at most this often per player
 	RaidedRecentSeconds = 30, -- LeftEarly: raided this recently before leaving
 	TabletMinSide = 600, -- a touch screen without a keyboard is a Tablet if its short side is at least this many pixels, else a Phone
 }
@@ -915,6 +920,7 @@ Config.Match = {
 	IntermissionSeconds = 35, -- between matches: the results screen (Progress.ResultsSeconds), then the menu
 	LeaderTickSeconds = 0.5, -- how often the leader and the crown are checked
 	LeaderboardSize = 5, -- rows on the HUD's live leaderboard
+	LateJoinSeconds = 30, -- a player counts as a late joiner (catch-up Crumbs, analytics) only if they join this long after the start
 	CatchUpShare = 0.5, -- a late joiner gets this share of the current median score in Crumbs (first join in a match only)
 	RepeatRaidSeconds = 90, -- one banked raid per raider per victim this often, unless it is revenge; cleared each match
 	LogSampleSeconds = 10, -- match log (both modes): items resting on each nest are counted this often for the average
@@ -985,6 +991,7 @@ end
 -- Description is the Skills screen's sentence, also with Value put in (Explorer3 uses it twice). The server applies the nodes a bird owns when its match starts
 -- (the Skills player attribute); code reads a node with Config.skill(player, id).
 Config.Skills = {
+	Enabled = false, -- false: the Skills button hides and no node applies in matches; points still come from the level and owned nodes stay saved. Iterate the branches with ipairs
 	{ Id = "Thief", Name = "Thief", Nodes = {
 		{ Id = "Thief1", Name = "Quick claws", Text = "Grab hold x%g", Value = 0.9, Icon = "Grip",
 			Description = "You grab food faster: the hold takes %g of the usual time." },
@@ -1037,7 +1044,7 @@ Config.Skills = {
 
 -- Every node by Id, with Prev (the node it needs) and Cost (its place in the branch x NodeCost).
 Config.SkillNodes = {}
-for _, branch in Config.Skills do
+for _, branch in ipairs(Config.Skills) do
 	for index, node in branch.Nodes do
 		node.Prev = if index > 1 then branch.Nodes[index - 1].Id else nil
 		node.Cost = index * Config.Progress.NodeCost
@@ -1071,11 +1078,64 @@ Config.Species = {
 	{ Id = "Crow", Name = "Crow", Price = 120, Portrait = "SpeciesCrow", Tagline = "The rooftop schemer" },
 	{ Id = "Parrot", Name = "Parrot", Price = 300, Tagline = "Loud and proud" },
 }
+-- Cosmetic slots: Collar (Config.Cosmetics), Trail (Config.Trails), Squawk (Config.Squawks). Looks and sounds only:
+-- no item changes speed, hitbox, name tag, squawk radius or cooldown. Each item's source is one of: Price 0 (free),
+-- Price > 0 (Feathers, bought in the Shop), or Product = a Config.Products pass key (owned with the pass). The first
+-- entry of each list is the default. docs/02 Build/How to/Add a cosmetic.md
 Config.Cosmetics = {
 	{ Id = "Nest", Name = "Nest colour", Price = 0 }, -- no Color: the collar keeps the owner's nest colour
 	{ Id = "Red", Name = "Red collar", Price = 15, Color = Color3.fromRGB(220, 60, 60) },
 	{ Id = "Sky", Name = "Sky collar", Price = 15, Color = Color3.fromRGB(90, 170, 250) },
 	{ Id = "Gold", Name = "Gold collar", Price = 30, Color = Color3.fromRGB(245, 190, 50) },
+	{ Id = "Mint", Name = "Mint collar", Product = "FancyFlock", Color = Color3.fromRGB(120, 230, 180) },
+	{ Id = "Rose", Name = "Rose collar", Product = "FancyFlock", Color = Color3.fromRGB(250, 140, 190) },
+	{ Id = "Violet", Name = "Violet collar", Product = "FancyFlock", Color = Color3.fromRGB(150, 110, 240) },
+	{ Id = "Coal", Name = "Coal collar", Product = "FancyFlock", Color = Color3.fromRGB(45, 45, 55) },
+	{ Id = "Snow", Name = "Snow collar", Product = "FancyFlock", Color = Color3.fromRGB(245, 245, 250) },
+}
+-- Trails (BirdClient draws them behind every bird for everyone). Colors: the gradient from the bird back. Placeholder art.
+Config.Trails = {
+	{ Id = "None", Name = "No trail", Price = 0 },
+	{ Id = "Sunset", Name = "Sunset", Product = "FancyFlock", Colors = { Color3.fromRGB(255, 200, 80), Color3.fromRGB(240, 80, 90) } },
+	{ Id = "Ocean", Name = "Ocean", Product = "FancyFlock", Colors = { Color3.fromRGB(120, 230, 255), Color3.fromRGB(40, 90, 220) } },
+	{ Id = "Lime", Name = "Lime", Product = "FancyFlock", Colors = { Color3.fromRGB(230, 255, 120), Color3.fromRGB(60, 190, 90) } },
+	{ Id = "Candy", Name = "Candy", Product = "FancyFlock", Colors = { Color3.fromRGB(255, 180, 230), Color3.fromRGB(150, 110, 255) } },
+	{ Id = "Ember", Name = "Ember", Product = "FancyFlock", Colors = { Color3.fromRGB(255, 240, 150), Color3.fromRGB(255, 110, 30) } },
+}
+Config.TrailLook = { -- the same for every trail
+	Lifetime = 0.5, -- seconds a point of the trail lasts
+	Transparency = 0.35, -- at the bird; it fades to clear at the tail
+	Offset = 0.6, -- studs above and below the root's centre for the two attachments: the trail is twice this wide at the bird
+}
+-- Squawks: Sound is a Config.Sounds name. Radius, cooldown and the effect on humans are the same for every squawk.
+Config.Squawks = {
+	{ Id = "Classic", Name = "Classic", Price = 0, Sound = "Squawk", Icon = "GlyphSquawk" },
+	{ Id = "Chirp", Name = "Chirp", Product = "SquawkPack", Sound = "SquawkChirp", Icon = "SquawkDuck" },
+	{ Id = "Croak", Name = "Croak", Product = "SquawkPack", Sound = "SquawkCroak", Icon = "SquawkHorn" },
+	{ Id = "Peep", Name = "Peep", Product = "SquawkPack", Sound = "SquawkPeep", Icon = "SquawkBlower" },
+	{ Id = "Bellow", Name = "Bellow", Product = "SquawkPack", Sound = "SquawkBellow", Icon = "SquawkOpera" },
+}
+
+-- Robux products (ShopService). Id 0: not created yet; its shop card reads "Coming soon" and cannot be pressed. Prices
+-- are read from Roblox (MarketplaceService), never typed here. Nothing sold changes a match: see the Shop's rule.
+-- docs/02 Build/How to/Set up the products.md
+Config.Products = {
+	Order = { "FancyFlock", "SquawkPack", "FeastForAll" }, -- shop card order
+	FancyFlock = { Kind = "Pass", Id = 0, Name = "Fancy Flock", Text = "5 trails and 5 collar colours", Icon = "TrailRainbow" },
+	SquawkPack = { Kind = "Pass", Id = 0, Name = "Squawk Pack", Text = "4 new squawk sounds", Icon = "SquawkPack" },
+	FeastForAll = { Kind = "Product", Id = 0, Name = "Feast for All", Text = "+50% XP and Feathers for everyone in a match", Icon = "Feast" },
+	RetrySeconds = 30, -- a failed pass check counts as not owned and is tried again this often...
+	RetryTries = 5, -- ...this many times
+	ReceiptsKept = 50, -- purchase ids kept in the profile to refuse a repeat grant (newest kept)
+	SaveWaitSeconds = 15, -- ProcessReceipt waits this long for the profile to save the token, else NotProcessedYet (Roblox retries)
+}
+
+-- Feast for All: one per match, from the earliest-bought token of any player present at the start. Only XP and
+-- Feathers at the final whistle; never Crumbs, score, eat times or anything inside the match.
+Config.Feast = {
+	Bonus = 0.5, -- +50% XP and Feathers for every real player scoring above 0, after all other bonuses
+	Toast = "Feast for All! Hosted by %s", -- green toast to everyone at match start
+	Thanks = "Thanks, %s!", -- results screen
 }
 
 -- Daily quests (placeholders). Stat is counted by ProgressService: Banks, Raids, Matches. Text takes Goal (%d).
@@ -1123,27 +1183,16 @@ end
 -- for them. Never sells Feathers or anything that changes a match. Icon: a UIStyle.Kit.Images name.
 Config.Shop = {
 	Sections = {
+		{ Id = "Robux", Title = "ROBUX", Icon = "Star", Products = true }, -- the Config.Products cards (ShopService)
 		{ Id = "Featured", Title = "FEATURED", Icon = "Star", Items = { "Cosmetics.Gold", "Species.Parrot" } }, -- placeholders
 		{ Id = "Birds", Title = "BIRDS", Icon = "Bird", From = "Species" },
-		{ Id = "Collars", Title = "COLLARS", Icon = "Collar", From = "Cosmetics" },
+		{ Id = "Collars", Title = "COLLARS", Icon = "Collar", From = "Cosmetics" }, -- pass collars show what unlocks them
 		-- Coming later: each needs its feature built first (Menu Screens section 5, "What exists and what doesn't").
 		{ Id = "Skins", Title = "BIRD SKINS", Icon = "SkinGentleman", Items = { -- a skin slot on the bird
 			{ Id = "Gentleman", Name = "Gentleman", Icon = "SkinGentleman", Soon = true },
 			{ Id = "Pirate", Name = "Pirate", Icon = "SkinPirate", Soon = true },
 			{ Id = "Chef", Name = "Chef", Icon = "SkinChef", Soon = true },
 			{ Id = "Astronaut", Name = "Astronaut", Icon = "SkinAstronaut", Soon = true },
-		} },
-		{ Id = "Squawks", Title = "SQUAWKS", Icon = "SquawkPack", Items = { -- custom squawk sounds
-			{ Id = "Honk", Name = "Honk", Icon = "SquawkHorn", Soon = true },
-			{ Id = "Duck", Name = "Squeaky duck", Icon = "SquawkDuck", Soon = true },
-			{ Id = "Blower", Name = "Party blower", Icon = "SquawkBlower", Soon = true },
-			{ Id = "Opera", Name = "Opera", Icon = "SquawkOpera", Soon = true },
-		} },
-		{ Id = "Trails", Title = "FLIGHT TRAILS", Icon = "TrailSparkle", Items = { -- a trail behind the flying bird
-			{ Id = "Sparkle", Name = "Sparkle", Icon = "TrailSparkle", Soon = true },
-			{ Id = "Bubbles", Name = "Bubbles", Icon = "TrailBubbles", Soon = true },
-			{ Id = "Confetti", Name = "Confetti", Icon = "TrailConfetti", Soon = true },
-			{ Id = "Rainbow", Name = "Rainbow", Icon = "TrailRainbow", Soon = true },
 		} },
 		{ Id = "Flock", Title = "FLOCK LOOKS", Icon = "FlockHats", Items = { -- accessories on recruited pigeons
 			{ Id = "Hats", Name = "Party hats", Icon = "FlockHats", Soon = true },
@@ -1161,7 +1210,6 @@ Config.Shop = {
 			{ Id = "Bow", Name = "Bow", Icon = "PoseBow", Soon = true },
 		} },
 		{ Id = "Server", Title = "FOR THE WHOLE SERVER", Icon = "Crown", Items = { -- XP and Feathers bonus; a festival match
-			{ Id = "Feast", Name = "Feast for All", Icon = "Feast", Soon = true },
 			{ Id = "Festival", Name = "Server Festival", Icon = "Festival", Soon = true },
 		} },
 	},

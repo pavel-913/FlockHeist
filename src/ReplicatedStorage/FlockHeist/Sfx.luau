@@ -17,6 +17,7 @@ function Sfx.play(name: string, parent: Instance?)
 	sound.Name = name
 	sound.SoundId = def.Id
 	sound.Volume = def.Volume
+	sound.PlaybackSpeed = def.Speed or 1
 	sound.Parent = parent
 	sound.Ended:Once(function()
 		sound:Destroy()

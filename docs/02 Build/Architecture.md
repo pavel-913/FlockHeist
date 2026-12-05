@@ -38,6 +38,7 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | AlbumService | ServerScriptService.FlockHeist.AlbumService | ModuleScript | Match experiment, chick mode: hatches the grown-up bird at the whistle (kind, rarity, size, champion, story) and files it in the saved album. No gameplay effect |
 | ProgressService | ServerScriptService.FlockHeist.ProgressService | ModuleScript | Match experiment: XP, Bird Level, Feathers, skill nodes, species, the collar cosmetic, records, daily and weekly quests (weekly behind `Config.WeeklyQuests.Enabled`), and the between-matches menu state (InMenu, Ready). Owns the Menu and Progress remotes |
 | StatService | ServerScriptService.FlockHeist.StatService | ModuleScript | Stat ladder (Lift, Speed, Stamina, Grip): levels, purchases, Grip rolls. Match mode: in-match upgrades, reset each match; a hit (swat, hawk, net) scatters about a third of the recruited pigeons (`scatterPigeons`) |
+| ShopService | ServerScriptService.FlockHeist.ShopService | ModuleScript | Match experiment: Robux products (`Config.Products`): pass ownership (checked at join and after a prompt, retried on failure), prompts, ProcessReceipt for Feast for All tokens, the match feast, admin pretend ownership. Studio only: `ServerStorage.ShopServiceTest` hook for scripted tests |
 | MatchService | ServerScriptService.FlockHeist.MatchService | ModuleScript | Match experiment: match loop and intermission, score, the leader (MatchLeader; LabelClient draws the crown), results (rewards come from ProgressService.reward), the Ready shortcut in the intermission, catch-up Crumbs for late joiners |
 | ChickService | ServerScriptService.FlockHeist.ChickService | ModuleScript | Match experiment, chick mode (`Config.Chick.Enabled`, read at match start): eat timers on food resting on nests, the shrink, the gulp payout, the chick beside each nest, the hungry cheep, the whistle gulp. See "How chick mode works" |
 | CombatService | ServerScriptService.FlockHeist.CombatService | ModuleScript | Match experiment: the peck (wind-up, hit, snatch, whiff, cooldown, join-shield and defender reach), streaks and shutdowns, leader bounties |
@@ -203,7 +204,7 @@ flowchart LR
 | Player attribute | Carrying | Server sets | Name of the held loot, or empty |
 | leaderstats | Crumbs, Lift, Score | Server sets | Shown on the player list. Score (match experiment) = Crumbs earned this match |
 | RemoteEvent | MatchResults | Server to every client | Match experiment: the final ranking { UserId, Name, Score, Xp, Feathers, LevelUp, FirstToday, Award, Saved } for the results screen (LevelUp is the new Bird Level or nil) |
-| RemoteEvent | Menu | Client to server | Match experiment: (action, id). Actions: State, Open, Ready, Play, BuyNode, ResetSkills, BuySpecies, SelectSpecies, BuyCosmetic, SelectCosmetic. Everything but State, Open and Play needs InMenu. ProgressService checks prices, points and ownership |
+| RemoteEvent | Menu | Client to server | Match experiment: (action, id). Actions: State, Open, Ready, Play, BuyNode, ResetSkills, BuySpecies, SelectSpecies, BuyCosmetic, SelectCosmetic, SelectTrail, SelectSquawk, BuyProduct. Everything but State, Open and Play needs InMenu. ProgressService checks prices, points and ownership |
 | RemoteEvent | Progress | Server to one client | Match experiment: that player's progress table { XP, Level, Feathers, Skills, Species, Cosmetics, Records, Quests } after every change |
 | Folder attribute | MatchState, MatchEndsAt, NextMatchAt, MatchLeader | Server sets | Match experiment: "Running" or "Intermission", end and next-start server times, leader's UserId |
 | Folder attribute | MatchPausedLeft | Server sets | Match experiment: seconds left while an admin has paused the match timer (nil when running); HudClient shows it instead of counting down |
@@ -503,6 +504,15 @@ All numbers in `Config.Leaves`, plus `Config.Flight.LeafSpeed` and `Config.Sound
 - **Pause:** MatchService stops the end clock (`MatchPausedLeft`) and MatchTimeline stops its waiting timers; running events carry on. A jump is refused while paused. End match still works.
 - **Match length:** sets `Config.Match.LengthSeconds` on the server copy and moves the running match's end. The schedule is not scaled: a match shorter than an event's time never reaches it.
 - **Reset:** drops their loot, stat levels and pigeons back to 1, respawns them at their nest. Crumbs and score stay.
+
+## How cosmetics and purchases work (experiment/match branch)
+
+- Three slots: Collar (`Config.Cosmetics`), Trail (`Config.Trails`), Squawk (`Config.Squawks`). An item is free (Price 0), bought with Feathers (Price), or owned with a pass (Product = a `Config.Products` key). Saved in `Cosmetics` (Owned, Selected = collar, Trail, Squawk).
+- ProgressService applies looks at once (also mid-match): `Collar` (Color3), `Trail` (id) and `Squawk` (a `Config.Sounds` name) player attributes. A saved item the player cannot use now falls back to the slot's default; the saved choice stays. BirdClient draws every bird's trail on every client; Main plays the squawk sound on the server (everyone hears it). Radius, cooldown and humans are the same for all squawks.
+- ShopService: passes are checked with `UserOwnsGamePassAsync` at join and after `PromptGamePassPurchaseFinished`; a failure counts as not owned and is retried. The menu sends `BuyProduct`; the server prompts. Prices are read by MenuClient with `GetProductInfoAsync`. Id 0 shows "Coming soon".
+- Feast for All: ProcessReceipt adds a token (os.time) to `Feasts.Tokens` and the PurchaseId to `Feasts.Receipts` (newest 50), then saves and waits for the save to hold it before PurchaseGranted. At match start the earliest token among present players is used (one per match); at the whistle ProgressService.reward adds `Config.Feast.Bonus` of XP and Feathers for every real player scoring above 0, after all other bonuses. Results show the bonus and thank the host.
+- Skills: `Config.Skills.Enabled` false hides the Skills button and leaves the `Skills` attribute empty, so no node applies; nodes stay saved.
+- Analytics custom events: shop_open (client "Shop"), buy_prompt, buy_done (field 1 = product key).
 
 ## Known shortcuts
 

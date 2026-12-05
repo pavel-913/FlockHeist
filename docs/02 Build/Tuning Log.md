@@ -177,7 +177,7 @@ Not tuned by playtest yet. All in `Config.Guide` unless marked.
 | AirStartLoot | The item carried at the start | any Weight-1 loot id | Never (must stay liftable at base Lift) |
 | AirStartClearSeconds | The AirStart attribute is cleared after this | 1 to 5 | A slow client misses the start: raise |
 | SnackerRadius | A Snacker this close to a start point gives the chase start | 10 to 40 | The "Hey! My fries!" start almost never happens: raise |
-| FlapHintDrop, FlapHintSeconds | "Hold to flap" if this much height is lost this fast without flapping | 5 to 20, 2 to 5 | The hint shows to players who are fine: raise the drop |
+| FlapHintHeight | "Hold to flap" once a first-timer sinks below this height above ground without flapping (replaced FlapHintDrop/Seconds, 2026-12-05, Pavel's spec) | 10 to 30 | Players hit the ground before the hint: raise |
 | NestNearDistance | "Land on the ring" inside this distance | 20 to 60 | The hint comes too late to steer: raise |
 | RivalNestDistance | "Steal from their plate!" inside this distance of a rival nest | 20 to 60 | It never shows: raise |
 | ShieldSeconds | A first-timer's nest shield | 60 to 180 | New players lose food before they understand raids: raise |
@@ -186,3 +186,16 @@ Not tuned by playtest yet. All in `Config.Guide` unless marked.
 | Analytics.RecentCount | Events kept for the admin Analytics tab | 10 to 50 | Never needed |
 | Analytics.RaidedRecentSeconds | LeftEarly: "raided just before" window | 15 to 60 | Rage-quits after raids look rare: try 60 |
 | Analytics.TabletMinSide | A touch screen without a keyboard with this short side or more (pixels) is a Tablet | 500 to 800 | Tablets show as Phones in MatchEnd: lower |
+
+## Shop and purchase values (2026-12-05, from Pavel's spec, not yet playtested)
+
+| Setting | What it does | Range | Change when |
+| --- | --- | --- | --- |
+| Match.LateJoinSeconds = 30 | Late joiner (catch-up Crumbs, analytics) only after this long into a match | 15 to 90 | Early joiners still get catch-up: raise |
+| Data.LiveStoreName = "FlockHeist_Live_v1" | Live servers' store (was StoreName "FlockHeist_Test_v1"); public test starts clean | - | Never, once public |
+| Skills.Enabled = false | Skill tree off: button hidden, no perks | true / false | The tree is retuned and wanted back |
+| Feast.Bonus = 0.5 | Feast XP and Feathers bonus | 0.25 to 1 | - |
+| Products.RetrySeconds = 30, RetryTries = 5 | Failed pass check retries | 10 to 120, 3 to 10 | Owners report missing items: lower the wait |
+| Products.SaveWaitSeconds = 15 | ProcessReceipt waits this long for the save | 5 to 30 | Many NotProcessedYet in logs: raise |
+| TrailLook Lifetime 0.5, Transparency 0.35, Offset 0.6 | Trail look | - | Trails look too long or wide |
+| Squawk Pack placeholder speeds 1.6, 0.7, 2.2, 0.5 | Placeholder squawks | - | Real sounds arrive |

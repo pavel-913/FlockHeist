@@ -190,7 +190,16 @@ local CHICK_TEXT = {
 local FLAP_TEXT = if touch then "Hold to flap" else "Hold Space"
 local DROPPED_TEXT = "Grab the fries!"
 local chickStep, chickSince = 11, os.clock()
-local airStartSeen, airStartY, flapHint = nil, nil, false
+local airStartSeen, flapHint = nil, false
+local groundRay = RaycastParams.new()
+groundRay.FilterType = Enum.RaycastFilterType.Include -- the park and terrain only: birds, loot and humans are not ground
+
+-- Studs from the root down to whatever is below (math.huge: nothing within FlapHintHeight).
+local function heightAbove(root: BasePart): number
+	groundRay.FilterDescendantsInstances = { Workspace:FindFirstChild("Map") or Workspace.Terrain, Workspace.Terrain }
+	local hit = Workspace:Raycast(root.Position, Vector3.new(0, -G.FlapHintHeight, 0), groundRay)
+	return if hit then root.Position.Y - hit.Position.Y else math.huge
+end
 local rivalShownAt, rivalDone, upgradeDone = nil, false, false
 
 local function setChickStep(number: number)
@@ -253,10 +262,10 @@ local function chickGuide(): (GuiObject?, boolean)
 		else
 			local startAt = player:GetAttribute("AirStartAt")
 			if startAt ~= airStartSeen then
-				airStartSeen, airStartY, flapHint = startAt, root.Position.Y, false
+				airStartSeen, flapHint = startAt, false
 			end
 			local flapped = (player:GetAttribute("ControlAt") or 0) > (startAt or math.huge)
-			if startAt and not flapped and now - startAt <= G.FlapHintSeconds and airStartY - root.Position.Y >= G.FlapHintDrop then
+			if startAt and not flapped and heightAbove(root) < G.FlapHintHeight then -- sinking low without a flap
 				flapHint = true
 			end
 			if flapHint and not flapped then

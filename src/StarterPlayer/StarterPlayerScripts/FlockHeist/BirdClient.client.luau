@@ -1,6 +1,7 @@
 --!nonstrict
 -- BirdClient: animates every bird's pigeon (PigeonModel; players and bots) by code, colours its collar in its owner's nest
--- colour (Config.Match.NestColors), and sets this player's camera distance to the bird's size.
+-- colour (Config.Match.NestColors), draws its trail (Trail attribute, Config.Trails; a look only: no parts, no
+-- physics), and sets this player's camera distance to the bird's size.
 --
 -- Each bird's pose comes from what this client can see of it, so remote birds animate the same way:
 --   tumble    the body spins in the air (a wall crash, a swat): wings flail, legs up
@@ -9,7 +10,8 @@
 --   dive      sinking fast: wings swept back
 --   glide     sinking gently: wings spread
 --   ground    wings folded; hops and head bob while walking, a peck at the ground now and then when idle
--- Transforms are local to this client and set before physics every frame. Nothing here is replicated.
+-- Transforms and trails are local to this client and set before physics every frame. Nothing here is replicated;
+-- every client draws every bird's trail, so all players see it.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -20,6 +22,37 @@ local Workspace = game:GetService("Workspace")
 
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
+
+-- A Trail on the root from two attachments above and below its centre, in the item's colours. nil: no trail.
+local function makeTrail(root: BasePart, id: string?): Trail?
+	local item = nil
+	for _, entry in Config.Trails do
+		if entry.Id == id then
+			item = entry
+		end
+	end
+	if not item or not item.Colors then
+		return nil
+	end
+	local look = Config.TrailLook
+	local top, bottom = Instance.new("Attachment"), Instance.new("Attachment")
+	top.Name, bottom.Name = "TrailTop", "TrailBottom"
+	top.Position, bottom.Position = Vector3.new(0, look.Offset, 0), Vector3.new(0, -look.Offset, 0)
+	top.Parent, bottom.Parent = root, root
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1 = top, bottom
+	trail.Color = ColorSequence.new(item.Colors[1], item.Colors[2])
+	trail.Transparency = NumberSequence.new(look.Transparency, 1)
+	trail.Lifetime = look.Lifetime
+	trail.WidthScale = NumberSequence.new(1, 0)
+	trail.FaceCamera = true
+	trail.Parent = root
+	trail.Destroying:Once(function()
+		top:Destroy()
+		bottom:Destroy()
+	end)
+	return trail
+end
 local PigeonModel = require(sharedFolder:WaitForChild("PigeonModel"))
 
 local B = Config.Bird
@@ -166,6 +199,14 @@ RunService.PreSimulation:Connect(function()
 		local color = p:GetAttribute("Collar") or nestColor(bird.UserId) -- a bought collar colour (Config.Cosmetics), else the nest's
 		if collar and collar.Color ~= color then
 			collar.Color = color
+		end
+		local trailId = p:GetAttribute("Trail")
+		if b.TrailId ~= trailId then
+			b.TrailId = trailId
+			if b.Trail then
+				b.Trail:Destroy()
+			end
+			b.Trail = makeTrail(root, trailId)
 		end
 		if p == player and scale ~= cameraScale then
 			setCameraDistance(scale)

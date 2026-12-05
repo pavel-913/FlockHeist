@@ -34,6 +34,7 @@ local AdminService = require(script.Parent:WaitForChild("AdminService"))
 local BirdService = require(script.Parent:WaitForChild("BirdService"))
 local LootSpawner = require(script.Parent:WaitForChild("LootSpawner"))
 local ProgressService = require(script.Parent:WaitForChild("ProgressService"))
+local ShopService = require(script.Parent:WaitForChild("ShopService"))
 local HeatService = require(script.Parent:WaitForChild("HeatService"))
 local Birds = require(script.Parent:WaitForChild("Birds"))
 local BotService = require(script.Parent:WaitForChild("BotService"))
@@ -325,6 +326,10 @@ RareService.init({
 ProgressService.init({
 	Notify = notify,
 })
+ShopService.init({
+	OnChanged = ProgressService.refresh,
+	NotifyAll = notifyAll, -- the feast toast
+})
 
 DataService.init({
 	ReleaseNest = NestService.release,
@@ -447,6 +452,7 @@ MatchService.init({
 		ChickService.startMatch() -- chick mode on or off (Config.Chick.Enabled) from this match
 	end,
 	OnMatchStart = function()
+		ShopService.startMatch() -- Feast for All: uses the earliest waiting token, if any
 		WildPigeons.onMatchStart() -- the growth mode switches here (/growth)
 		MatchTimeline.start()
 	end,
@@ -582,7 +588,7 @@ squawkRemote.OnServerEvent:Connect(function(player)
 		bubble.Parent = head
 		Debris:AddItem(bubble, 1)
 	end
-	Sfx.play("Squawk", head)
+	Sfx.play(player:GetAttribute("Squawk") or "Squawk", head) -- the equipped squawk's sound (ProgressService); same radius and effect for all
 
 	HumanService.onSquawk(player)
 end)

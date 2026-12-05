@@ -26,6 +26,7 @@ local ProgressService = require(here:WaitForChild("ProgressService"))
 local FirstMinute = require(here:WaitForChild("FirstMinute"))
 local Analytics = require(here:WaitForChild("Analytics"))
 local RareService = require(here:WaitForChild("RareService"))
+local ShopService = require(here:WaitForChild("ShopService"))
 local StatService = require(here:WaitForChild("StatService"))
 local WildPigeons = require(here:WaitForChild("WildPigeons"))
 local WorldEvents = require(here:WaitForChild("WorldEvents"))
@@ -238,6 +239,16 @@ local ACTIONS = {
 	end,
 	ReplayGuide = function(admin)
 		return FirstMinute.replay(admin)
+	end,
+	-- Products, for testing without real ones: pretend ownership is this session only; a token is saved.
+	PretendFancy = function(admin)
+		return ShopService.adminPretend(admin, "FancyFlock")
+	end,
+	PretendSquawk = function(admin)
+		return ShopService.adminPretend(admin, "SquawkPack")
+	end,
+	FeastToken = function(admin)
+		return ShopService.adminToken(admin)
 	end,
 
 	-- Bird size
