@@ -9,7 +9,7 @@
 --             match (FirstBankInstant). Lifted off, the timer and size reset.
 --   Shrink    while eaten it shrinks to ShrinkTo of full size (LootLook.setScale, then the cake's lean is re-applied).
 --   Gulp      when the timer ends the chick swallows it: every payout recorded at the bank is paid in Crumbs (score),
---             the item leaves the game. gulpAll() at the final whistle swallows everything still resting on a plate.
+--             the item leaves the game. Timers run only while the match clock runs (frozen while paused or between matches). gulpAll() at the final whistle swallows everything still resting on a plate.
 --   Chick     one grey ball with eyes beside each owned nest, no collision or queries; its size follows the owner's
 --             score (Config.chickSize). An empty plate for HungryAfterSeconds makes it cheep every CheepRepeatSeconds.
 --   HUD       PlateCount on the owner (items resting on their nest); EatEndsAt and EatSeconds on each plate item.
@@ -49,6 +49,9 @@ local api = {
 	end,
 	OnSwallowed = function(_player: Player, _amount: number) end, -- match log
 	Notify = function(_player: Player, _text: string) end,
+	Running = function(): boolean -- the match clock is running (not paused, not between matches)
+		return true
+	end,
 }
 
 local function scoreOf(player: Player): number
@@ -184,7 +187,8 @@ function ChickService.plate(cargo, payouts: { [Player]: number }?, value: number
 		Payouts = payouts or (old and old.Payouts) or { [owner] = value },
 		Value = value,
 		Seconds = seconds,
-		StartedAt = os.clock(),
+		Eaten = 0, -- seconds eaten so far; grows only while the match clock runs (tick)
+		Eating = true,
 	}
 	plates[cargo] = true
 	setScale(cargo, 1)
@@ -195,10 +199,10 @@ end
 -- A plate item was lifted off its nest: full size, timer stopped (plate() starts it again from full).
 function ChickService.unplate(cargo)
 	local plate = cargo.Plate
-	if not plate or not plate.StartedAt then
+	if not plate or not plate.Eating then
 		return
 	end
-	plate.StartedAt = nil
+	plate.Eating = false
 	setScale(cargo, 1)
 	cargo.Part:SetAttribute("EatEndsAt", nil)
 	cargo.Part:SetAttribute("EatSeconds", nil)
@@ -212,7 +216,7 @@ function ChickService.gulpAll(): boolean
 	end
 	local any = false
 	for cargo in table.clone(plates) do
-		if cargo.State ~= "Removed" and cargo.Plate.StartedAt and api.OnPlate(cargo) then
+		if cargo.State ~= "Removed" and cargo.Plate.Eating and api.OnPlate(cargo) then
 			gulp(cargo)
 			any = true
 		end
@@ -224,6 +228,7 @@ end
 function ChickService.startMatch()
 	on = Config.Chick.Enabled == true
 	sharedFolder:SetAttribute("ChickMode", on or nil)
+	sharedFolder:SetAttribute("ChickPrice", if on then Config.Chick.PriceMultiplier else nil) -- Config.statCost
 	table.clear(plates)
 	table.clear(firstBanked)
 	for nest, chick in chicks do
@@ -240,15 +245,22 @@ function ChickService.startMatch()
 	end
 end
 
-local function tick()
+local function tick(dt: number)
 	local now = os.clock()
 	local C = Config.Chick
+	local frozen = not api.Running() -- paused, or no match: timers hold (the HUD ring is held by moving EatEndsAt)
+	sharedFolder:SetAttribute("ChickPrice", C.PriceMultiplier) -- live, so the admin stepper applies at once
 	for cargo in table.clone(plates) do
 		local plate = cargo.Plate
 		if cargo.State == "Removed" or not cargo.Trophy then
 			plates[cargo] = nil
-		elseif plate.StartedAt and api.OnPlate(cargo) then
-			local progress = (now - plate.StartedAt) / math.max(plate.Seconds, 1e-3)
+		elseif plate.Eating and api.OnPlate(cargo) then
+			if frozen then
+				cargo.Part:SetAttribute("EatEndsAt", Workspace:GetServerTimeNow() + plate.Seconds - plate.Eaten)
+				continue
+			end
+			plate.Eaten += dt
+			local progress = plate.Eaten / math.max(plate.Seconds, 1e-3)
 			if progress >= 1 then
 				gulp(cargo)
 			else
@@ -289,12 +301,17 @@ function ChickService.init(options)
 	end
 	local since = 0
 	RunService.Heartbeat:Connect(function(dt)
-		since += dt
-		if not on or since < Config.Chick.TickSeconds then
+		if not on then
+			since = 0 -- no huge first step when chick mode turns on
 			return
 		end
+		since += dt
+		if since < Config.Chick.TickSeconds then
+			return
+		end
+		local elapsed = since
 		since = 0
-		tick()
+		tick(elapsed)
 	end)
 end
 

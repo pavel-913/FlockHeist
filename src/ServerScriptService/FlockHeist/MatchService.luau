@@ -522,6 +522,11 @@ function MatchService.setPaused(on: boolean): boolean
 	return true
 end
 
+-- The match clock is ticking: a match runs and an admin has not paused it (chick mode's eat timers).
+function MatchService.clockRunning(): boolean
+	return running and pausedLeft == nil
+end
+
 -- Admin: the match length from now on, the running match included (it ends `seconds` after it started).
 function MatchService.setLength(seconds: number)
 	local change = seconds - Config.Match.LengthSeconds

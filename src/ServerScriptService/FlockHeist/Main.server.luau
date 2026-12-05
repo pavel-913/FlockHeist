@@ -411,6 +411,7 @@ ChickService.init({
 	RestingCount = CargoService.restingCount,
 	OnSwallowed = MatchService.onSwallowed, -- match log
 	Notify = notify,
+	Running = MatchService.clockRunning, -- eat timers freeze while paused and between matches
 })
 
 -- Before MatchService.init: the first match starts inside it and fills the server with bots.

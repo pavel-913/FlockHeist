@@ -423,6 +423,11 @@ local function stepFlight(b, dt: number, now: number)
 	local blocked = overSpot and vel.Y < -B.DescendSpeed / 2 and root.AssemblyLinearVelocity.Y > -1
 	if vel.Y <= 0 and now - b.LastFlap > 0.25 and (not arriving or overSpot) and (blocked or groundBelow(b, F.LandCheckDistance)) then
 		stopFlying(b)
+		if overSpot then
+			-- Landed on purpose: stay down until the job (landAt) says otherwise. Without this the ground step flapped it
+			-- straight back up before think ran (Boost mode no longer rests it for stamina), so it hovered "stuck".
+			b.WantFly = false
+		end
 	end
 end
 

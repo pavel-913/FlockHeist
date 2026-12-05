@@ -187,7 +187,9 @@ Config.Stats = {
 -- Crumbs to go from `level` to `level + 1`, rounded to a whole Crumb.
 function Config.statCost(stat: string, level: number): number
 	local def = Config.Stats[stat]
-	return math.floor(def.BaseCost * Config.Stats.CostGrowth ^ (level - 1) + 0.5)
+	-- ChickPrice: Config.Chick.PriceMultiplier while chick mode runs (ChickService sets it on this folder for both sides)
+	local share = script.Parent:GetAttribute("ChickPrice") or 1
+	return math.max(1, math.floor(def.BaseCost * Config.Stats.CostGrowth ^ (level - 1) * share + 0.5))
 end
 
 -- Growth (match experiment): how a bird grows during a match. Two versions, to compare in playtests:
@@ -799,9 +801,10 @@ Config.NestSpots = {
 -- admin panel's toggle applies from the next match. Off: the Crumbs-and-income mode, unchanged.
 Config.Chick = {
 	Enabled = false,
-	EatBaseSeconds = 8, -- eat time = EatBaseSeconds + EatSecondsPerValue x value, capped at EatMaxSeconds
+	EatBaseSeconds = 45, -- eat time = EatBaseSeconds + EatSecondsPerValue x value, capped at EatMaxSeconds
 	EatSecondsPerValue = 0.8, -- value: the item's bank value (rarity, Order Up and Golden Hour included)
-	EatMaxSeconds = 120,
+	EatMaxSeconds = 150, -- eat timers run only while a match runs: frozen while paused and between matches
+	PriceMultiplier = 0.2, -- every in-match Crumb price (Upgrades panel stat levels) x this while chick mode is on
 	FirstBankInstant = true, -- each nest owner's first bank of a match is swallowed at once
 	ShrinkTo = 0.4, -- while eaten, the item shrinks from full size to this share of it
 	GulpAllAtWhistle = true, -- the match end swallows everything still on a plate, before the results
@@ -1479,10 +1482,11 @@ Config.Admin = {
 	BotDebugRefreshSeconds = 0.25, -- the World tab's bot debug view: labels and target lines
 	-- Chick tab: Config.Chick values an admin may change live (they apply to items banked from then on).
 	ChickSliders = {
-		{ Key = "EatBaseSeconds", Min = 0, Max = 30, Step = 1 },
+		{ Key = "EatBaseSeconds", Min = 0, Max = 120, Step = 5 },
 		{ Key = "EatSecondsPerValue", Min = 0, Max = 3, Step = 0.1 },
 		{ Key = "EatMaxSeconds", Min = 10, Max = 300, Step = 10 },
 		{ Key = "LeaderEatMultiplier", Min = 0.5, Max = 3, Step = 0.1 },
+		{ Key = "PriceMultiplier", Min = 0.05, Max = 1, Step = 0.05 }, -- live: prices follow at once
 	},
 	-- Teleport targets besides the nests (X, Z on the park, see Pigeon Park Map).
 	Quarters = {
