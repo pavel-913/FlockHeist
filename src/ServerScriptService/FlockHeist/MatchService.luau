@@ -38,6 +38,10 @@ local api = {
 	ResetWorld = function() end, -- empty every nest, send loot home
 	OnMatchStart = function() end, -- start the match arc (MatchTimeline)
 	OnMatchEnd = function() end, -- clear what must not last into the break (rare spawns)
+	BeforeEnd = function() end, -- the final whistle, while the match still counts Crumbs into scores (chick mode's gulp)
+	RestingCount = function(_nest): number -- trophies resting on a nest (match log)
+		return 0
+	end,
 	ResetStats = function(_player: Player) end, -- stat levels back to 1
 	NestOf = function(_player: Player)
 		return nil
@@ -84,6 +88,13 @@ local function actionsOf(player: Player)
 			ScatterGrabs = 0, -- pigeons grabbed from scattered flocks (own ones too)
 			UpgradesSeconds = 0, -- time with the Upgrades panel open
 			UpgradesOpenAt = nil, -- os.clock() when it opened, while open
+			-- Match log (both modes, printLog):
+			Swallowed = 0, -- chick mode: Crumbs from food the chick swallowed
+			Lost = 0, -- Value of trophies raided out of their nest
+			Gained = 0, -- Value of trophies they raided into their nest
+			RaidTries = 0, -- trophies they lifted off someone else's nest
+			PlateSum = 0, -- trophies resting on their nest, summed over the samples
+			PlateSamples = 0,
 		}
 	return actions[player]
 end
@@ -182,7 +193,7 @@ local function startMatch()
 	sharedFolder:SetAttribute("MatchState", "Running")
 	running = true
 	api.OnMatchStart()
-	api.NotifyAll("New match! Most Crumbs wins")
+	api.NotifyAll(if sharedFolder:GetAttribute("ChickMode") then "New match! Fattest chick wins" else "New match! Most Crumbs wins")
 end
 
 -- One line per player in the server output (F9 on a live server), for playtests.
@@ -232,10 +243,63 @@ local function assignAwards(ranked: { Player }): { [Player]: string }
 	return given
 end
 
+-- The match log (both modes, for comparing chick mode with the Crumbs mode): one short block in the server output.
+-- "Eaten" is Crumbs swallowed in chick mode and the whole score otherwise; values lost and gained are the stolen
+-- trophies' Value (rarity included) in both modes.
+local leaderAtCheck: Player? = nil -- the leader at Config.Match.LogLeaderCheckSeconds into the match
+local leaderChecked = false
+local function printLog(ranked: { Player })
+	local chick = sharedFolder:GetAttribute("ChickMode") == true
+	local raids = 0
+	for _, player in ranked do
+		raids += actionsOf(player).Raids
+	end
+	local winner = ranked[1]
+	local checkAt = Config.Match.LogLeaderCheckSeconds
+	print(string.format(
+		"[FlockHeist] Log: %s mode, %d raids, leader at %d:%02d %s",
+		if chick then "chick" else "crumbs", raids, checkAt // 60, checkAt % 60,
+		if not leaderChecked then "(match too short)"
+			elseif not leaderAtCheck then "nobody"
+			else string.format("%s, %s", leaderAtCheck.Name, if leaderAtCheck == winner then "won" else "did not win")
+	))
+	for rank, player in ranked do
+		local done = actionsOf(player)
+		print(string.format(
+			"[FlockHeist] Log #%d %s: score %d, banked %d, %s %d, lost %d, gained %d, raids %d/%d, nest avg %.1f",
+			rank, player.Name, scoreOf(player), done.Active, if chick then "eaten" else "earned",
+			if chick then done.Swallowed else scoreOf(player), done.Lost, done.Gained, done.Raids, done.RaidTries,
+			if done.PlateSamples > 0 then done.PlateSum / done.PlateSamples else 0
+		))
+	end
+end
+
+-- Every LogSampleSeconds: count what rests on each nest; once, LogLeaderCheckSeconds in: note the leader.
+local sinceSample = 0
+local function sampleLog(dt: number, secondsIn: number)
+	sinceSample += dt
+	if sinceSample >= Config.Match.LogSampleSeconds then
+		sinceSample = 0
+		for _, player in Birds.all() do
+			local nest = api.NestOf(player)
+			if nest then
+				local done = actionsOf(player)
+				done.PlateSum += api.RestingCount(nest)
+				done.PlateSamples += 1
+			end
+		end
+	end
+	if not leaderChecked and secondsIn >= Config.Match.LogLeaderCheckSeconds then
+		leaderChecked, leaderAtCheck = true, leader
+	end
+end
+
 local function endMatch()
+	api.BeforeEnd() -- before `running` goes false: Crumbs it pays still count into the scores
 	running = false
 	api.OnMatchEnd()
 	printReport()
+	printLog(ranking())
 	local results = {}
 	local ranked = ranking()
 	local awards = assignAwards(ranked)
@@ -344,12 +408,28 @@ function MatchService.onPeckHit(pecker: Player)
 end
 
 -- A trophy was raided into someone's nest: one raid action for each thief, one "raided" for the victim.
-function MatchService.onRaided(victim: Player, thieves: { Player })
+function MatchService.onRaided(victim: Player, thieves: { Player }, value: number)
 	if running then
 		actionsOf(victim).Raided += 1
+		actionsOf(victim).Lost += value
 		for _, player in thieves do
 			actionsOf(player).Raids += 1
+			actionsOf(player).Gained += value
 		end
+	end
+end
+
+-- A trophy was lifted off someone else's nest by `thief` (match log).
+function MatchService.onRaidTry(thief: Player)
+	if running then
+		actionsOf(thief).RaidTries += 1
+	end
+end
+
+-- Chick mode: the chick swallowed food worth `amount` Crumbs for `player` (match log).
+function MatchService.onSwallowed(player: Player, amount: number)
+	if running then
+		actionsOf(player).Swallowed += amount
 	end
 end
 
@@ -469,9 +549,13 @@ function MatchService.init(options)
 		while true do
 			startMatch()
 			matchEndsAt = os.clock() + Config.Match.LengthSeconds
+			leaderChecked, leaderAtCheck, sinceSample = false, nil, 0
 			while (pausedLeft or os.clock() < matchEndsAt) and not forceEnd do
 				updateLeader()
-				task.wait(Config.Match.LeaderTickSeconds)
+				local dt = task.wait(Config.Match.LeaderTickSeconds)
+				if not pausedLeft then
+					sampleLog(dt, Config.Match.LengthSeconds - (matchEndsAt - os.clock()))
+				end
 			end
 			forceEnd = false
 			pausedLeft = nil

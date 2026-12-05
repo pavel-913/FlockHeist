@@ -9,6 +9,7 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-12-05 | Chick (whole table), Match.LogSampleSeconds, LogLeaderCheckSeconds, Hud.PlateIcon, Sounds.Gulp, Sounds.Cheep | (new) | see Config | Chick mode experiment, off by default. Starting values from the spec; FullSizeScore 200 from the 5-min chick bot soak (winner 94, so a 10-min winner lands near full size). See "Chick mode values" below |
 | 2026-12-04 | Bird.GroundProbe (BirdClient ground check: ray to ball) | thin ray | 0.8 studs radius | Pavel: wings opened while walking with WASD. Tested: 0 of 152 walking frames on the nest and 0 of 151 on the lawn showed spread wings |
 | 2026-12-03 | Bots.Personalities.Coward.HomeRadius | 130 | 230 | Soak test: nests sit at the park edge, 0 to 2 foods within 130 studs (Nest6 none); Cowards banked 0 to 1 in 3.5 min. At 230 every nest has 6+ foods; Cowards banked 4 and 2 in 5 min |
 | 2026-12-03 | Bots.Enabled | false | true | 5-minute soak (6 bots, no player flying): 0 stuck events, every bot banked; full solo match ran without errors |
@@ -118,3 +119,25 @@ Every Config change that came from playing goes here, newest first. Change one v
 | Timeline.Hawk.LeadShare | 1 (the dive aims where the bird will be) | Fast birds outrun the dive in a straight line | The dive overshoots birds that slow down |
 
 Related: [[Prototype 0 Plan]], [[Playtest Checklist]]
+
+## Chick mode values
+
+`Config.Chick`, used only while `Enabled` is true. The four marked * can be changed live in the admin panel's Chick tab (they apply to food banked from then on). See [[Chick Mode Design]].
+
+| Setting | What it does | Safe range | Change it when |
+| --- | --- | --- | --- |
+| Enabled | The switch, read at each match start | true / false | You want the other mode next match |
+| EatBaseSeconds * | Eat time for food worth nothing | 4 to 30 | Plates are always empty and nobody raids: raise. Food sits so long nobody's score moves: lower |
+| EatSecondsPerValue * | Extra eat seconds per Crumb of value | 0.3 to 3 | Big food is eaten before anyone can raid it: raise. A cake blocks a plate for minutes: lower |
+| EatMaxSeconds * | Cap on eat time | 30 to 300 | Rare or Order Up food is eaten too fast to steal: raise. One item lingers half the match: lower |
+| FirstBankInstant | First bank of a match into each nest is eaten at once | true / false | New players' first bank feels like nothing happened: keep true |
+| ShrinkTo | Size just before the gulp, as a share of full | 0.2 to 0.8 | You can't tell which food is nearly eaten: lower. Food looks broken or vanishes: raise |
+| GulpAllAtWhistle | The final whistle eats every plate | true / false | Players hoard at the end and lose it all: keep true |
+| LeaderEatMultiplier * | Leader's eat time x this | 1.0 to 2.0 | The leader runs away with it: raise (comeback lever). 1.0 is off |
+| MinSize / MaxSize | Chick diameter at score 0 / at FullSizeScore | 1.5 to 3 / 6 to 10 | The chick is hard to see: raise. It covers the nest or the view: lower |
+| FullSizeScore | Score at which the chick is full size (square-root curve) | 150 to 2000 | Winners' chicks are full size by mid-match: raise. Winners end small: lower. Bot soak winner: 94 in 5 min |
+| HungryAfterSeconds | Empty-plate time before the first cheep | 10 to 60 | The cheep is noise: raise. Nobody notices an empty plate: lower |
+| CheepRepeatSeconds | Time between cheeps while empty | 5 to 30 | Cheeping annoys: raise |
+| TickSeconds | How often timers, shrink and sizes update | 0.1 to 0.5 | The shrink looks steppy: lower. Server time is high: raise |
+| SizeTweenSeconds, PopScale, PopSeconds | Growth tween, gulp puff size and time | 0.3 to 1.5, 1.1 to 1.4, 0.08 to 0.3 | Look only |
+| ChickGap | Studs between the nest edge and the chick | 0 to 3 | The chick overlaps the pad or another prop |

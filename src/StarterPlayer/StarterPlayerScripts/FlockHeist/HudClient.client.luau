@@ -237,7 +237,11 @@ chipRow(scorePill, 4)
 UIStyle.icon({ Name = "Crumb", Image = UIStyle.Kit.Images.Crumb, Size = UDim2.fromOffset(H.ScoreIcon, H.ScoreIcon), LayoutOrder = 1, Parent = scorePill })
 local scoreLabel = chipText({ Name = "Score", TextSize = H.ScoreText, LayoutOrder = 2, Parent = scorePill })
 scoreLabel.Size = UDim2.fromOffset(0, H.ScorePillHeight)
-local incomeLabel = chipText({ Name = "Income", TextSize = H.ScoreIncomeText, LayoutOrder = 3, Parent = scorePill })
+-- Chick mode: a plate icon and the count of items waiting on your nest take the income's place (update()).
+-- shortcut: the nest icon stands in for a plate until the kit has one.
+local plateIcon = UIStyle.icon({ Name = "Plate", Image = UIStyle.Icons.House, Size = UDim2.fromOffset(H.PlateIcon, H.PlateIcon), LayoutOrder = 3, Parent = scorePill })
+plateIcon.Visible = false
+local incomeLabel = chipText({ Name = "Income", TextSize = H.ScoreIncomeText, LayoutOrder = 4, Parent = scorePill })
 incomeLabel.Size = UDim2.fromOffset(0, H.ScorePillHeight)
 
 -- Heat (spec 4 "Heat dots"): three small dots at the end of the score pill, filling from the left. None under
@@ -247,7 +251,7 @@ local heatColumn = Instance.new("Frame")
 heatColumn.Name = "Heat"
 heatColumn.BackgroundTransparency = 1
 heatColumn.AutomaticSize = Enum.AutomaticSize.XY
-heatColumn.LayoutOrder = 4
+heatColumn.LayoutOrder = 5
 heatColumn.Interactable = false
 heatColumn.Parent = scorePill
 local heatLayout = Instance.new("UIListLayout")
@@ -1172,8 +1176,12 @@ local function update(dt: number)
 	local levels = Config.Heat.Levels
 	heatPulse.Scale = if player:GetAttribute("HeatLevel") == levels[#levels].Name then 1 + L.HeatPulse * math.abs(math.sin(os.clock() * math.pi / H.RaidPulseSeconds)) else 1
 	local income = player:GetAttribute("Income") or 0
-	incomeLabel.Text = string.format("+%s/s", if income < 10 then string.format("%.1f", income) else tostring(math.floor(income)))
-	incomeLabel.TextColor3 = if player:GetAttribute("GuideStep") == 4 then C.Yellow else C.Green
+	local chick = sharedFolder:GetAttribute("ChickMode") == true
+	plateIcon.Visible = chick
+	incomeLabel.Text = if chick
+		then tostring(player:GetAttribute("PlateCount") or 0) -- items waiting on your plate
+		else string.format("+%s/s", if income < 10 then string.format("%.1f", income) else tostring(math.floor(income)))
+	incomeLabel.TextColor3 = if player:GetAttribute("GuideStep") == 4 then C.Yellow elseif chick then C.White else C.Green
 	if not topbarSafe then
 		local inset = GuiService.TopbarInset
 		strip.Position = UDim2.fromOffset(inset.Min.X / topScale.Scale, inset.Min.Y / topScale.Scale)

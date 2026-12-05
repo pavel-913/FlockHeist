@@ -2,7 +2,7 @@
 
 Written 5 December 2026. Builds on [[Match Mode Design]], [[Loot, Spawns and Banking]] and [[Difficulty - Heat, Reach and Bots]]. Idea 1 from [[Big Moves - 41 Game-Shaping Ideas]].
 
-**Status:** approved by Pavel to build as a test, behind a switch. Not built, not played. If it loses the comparison in section 8, the switch stays off and nothing else changes.
+**Status:** built behind `Config.Chick.Enabled` (off) on 5 December 2026, bot-soaked, not hand-played. See section 11 for what was built and where it differs. If it loses the comparison in section 8, the switch stays off and nothing else changes.
 
 **The pitch:** steal snacks from humans and each other to raise the fattest chick.
 
@@ -331,3 +331,21 @@ REPORT
 7. What I should hand-play, and anything you are unsure about.
 Then save this spec as a note in docs/01 Design and commit.
 ````
+
+---
+
+## 11. As built (5 December 2026)
+
+Built on `experiment/match` by ChickService, with small hooks in CargoService, NestService, MatchService, Main, AdminService and three clients. See [[Architecture]] "How chick mode works" and [[State of the Build]].
+
+Where the build differs from sections 3 to 5, and why:
+
+- **Full payouts:** every carrier of a banked item gets its full value when the chick swallows it, not only the nest owner. The project rule "every carrier gets the whole reward" wins over "added to the owner's score".
+- **"On a roll" bonus:** off in chick mode. It pays Crumbs at banking, which chick mode forbids. Streaks still never start, so the shutdown bonus cannot happen either.
+- **FirstBankInstant** is per nest owner: the first fresh bank into each nest in a match is eaten at once.
+- **Admin controls** are -/+ steppers, not sliders (the panel kit has no slider). Steps and limits: `Config.Admin.ChickSliders`.
+- **Plate icon** on the HUD is the nest icon until the kit has a plate.
+- **Placement:** the chick sits beside each nest on its +X side, outside the 10-stud pad, at nest-top height. It has no collision, no queries and no touch, so it never blocks landing, banking, grabbing or the camera. On tower nests it hangs in the air beside the pad.
+- **Shrink:** LootLook.setScale rescales the look's pieces and weld offsets from their built values, then CargoQuirks.refreshLook re-applies the cake lean; hidden pizza slices stay hidden. Grey-box loot scales its part.
+- **Nest capacity:** NestService has no slot limit (rings stack higher); chick mode keeps that. In the 5-minute bot soak plates averaged 0.2 to 0.4 items, against 1.8 to 4.7 trophies per nest with the switch off.
+- **Risk seen in the soak:** with the starting eat times, plates are nearly always empty (section 7's failure case). Bots raided once in chick mode and twice in the off run. Raise `EatBaseSeconds` or `EatSecondsPerValue` from the admin panel to test longer plates.

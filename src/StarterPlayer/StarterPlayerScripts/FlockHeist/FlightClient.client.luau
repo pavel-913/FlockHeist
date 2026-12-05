@@ -984,6 +984,8 @@ keyGui.Parent = player.PlayerGui
 local keyChip = UIStyle.chip({ Name = "Chip", Size = UDim2.fromOffset(KEY, KEY), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = keyGui })
 UIStyle.hudText({ Name = "Letter", Text = "E", TextSize = H.SmallText + 3, Size = UDim2.fromScale(1, 1), Parent = keyChip })
 local setKeyRing = UIStyle.dotRing(keyChip, H.RingDots, KEY / 2 + 3, 4)
+-- Chick mode: a ring round the trophy tag's icon shows the eat time left (EatEndsAt, EatSeconds on the item).
+local setEatRing = UIStyle.dotRing(tagIcon, H.RingDots, L.TagIcon / 2 + H.EatRingGap, H.EatRingDot)
 
 -- The grab target's highlight (local, so only you see it; a Highlight under the camera does not draw).
 local reachGlow = Instance.new("Highlight")
@@ -1105,6 +1107,7 @@ local function updateInteractTag(closed: string?, closedIcon: string?)
 	UIStyle.worldFit(tagGroup, tagScale, ((if bird.Root then bird.Root.Position else camera.CFrame.Position) - target.Position).Magnitude, L.InteractDistance, L.TagText)
 
 	tagBar.Visible = false
+	setEatRing(0, C.Yellow)
 	tagRow.BackgroundTransparency = if mode == "Heavy" then 1 - S_CHIP else 1 -- too heavy: on a dark chip
 	tagText.TextColor3 = C.White
 	if mode == "Heavy" then
@@ -1120,7 +1123,15 @@ local function updateInteractTag(closed: string?, closedIcon: string?)
 		else
 			local name = prompt.ObjectText
 			tagIcon.Image = UIStyle.FoodIcons[name] or UIStyle.Icons.Trophy
-			tagText.Text = string.format('%s  <font color="#4FAE8E">+%.1f/s</font>', name, target:GetAttribute("Income") or 0)
+			if sharedFolder:GetAttribute("ChickMode") then
+				tagText.Text = name -- chick mode: no income; the ring shows how long until the chick eats it
+				local eatEnds = target:GetAttribute("EatEndsAt")
+				if eatEnds then
+					setEatRing((eatEnds - Workspace:GetServerTimeNow()) / math.max(target:GetAttribute("EatSeconds") or 0, 0.01), C.Yellow)
+				end
+			else
+				tagText.Text = string.format('%s  <font color="#4FAE8E">+%.1f/s</font>', name, target:GetAttribute("Income") or 0)
+			end
 			tagBar.Visible = touch -- PC: the key chip's ring shows the hold
 			local fraction = if holdStart then math.clamp((os.clock() - holdStart) / math.max(prompt.HoldDuration, 0.01), 0, 1) else 0
 			tagFill.Size = UDim2.fromScale(fraction, 1)

@@ -58,6 +58,10 @@ local api = {
 		return 1 -- Golden Hour x2 on the revenge bonus
 	end,
 	OnIncome = function(_player: Player, _amount: number) end, -- trophy income paid (match report)
+	OnRaidTry = function(_thief: Player) end, -- a trophy was lifted off someone else's nest (match log)
+	ChickOn = function(): boolean
+		return false -- chick mode: no trophy income
+	end,
 }
 
 -- Is `avenger` still allowed revenge on `raider`?
@@ -275,6 +279,11 @@ end
 NestService.release = release
 NestService.assign = assign -- BotService: a player who found no free spot gets the one a bot just left
 
+-- Every nest spot, owned or free (ChickService puts a chick beside each).
+function NestService.all()
+	return nests
+end
+
 function NestService.nestOf(player: Player)
 	return byPlayer[player]
 end
@@ -438,6 +447,7 @@ function NestService.onRaidStarted(nest, thief: Player, part: BasePart, itemName
 	if not owner or owner == thief then
 		return
 	end
+	api.OnRaidTry(thief)
 	api.RaidAlert(owner, nest.Top, thief, part, itemName)
 end
 
@@ -551,8 +561,9 @@ function NestService.init(options)
 		for _, nest in nests do
 			local owner = nest.Owner
 			if owner then
-				owner:SetAttribute("Income", valueOf(nest)) -- Crumbs per second, for the HUD's score chip
-				nest.IncomeCarry += valueOf(nest) * elapsed
+				local perSecond = if api.ChickOn() then 0 else valueOf(nest) -- chick mode: food scores when eaten, never as income
+				owner:SetAttribute("Income", perSecond) -- Crumbs per second, for the HUD's score chip
+				nest.IncomeCarry += perSecond * elapsed
 				local whole = math.floor(nest.IncomeCarry)
 				if whole > 0 then
 					nest.IncomeCarry -= whole

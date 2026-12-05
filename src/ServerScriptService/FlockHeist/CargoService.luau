@@ -27,6 +27,7 @@ local cargos = {} -- every cargo record
 local byPart: { [BasePart]: any } = {} -- cargo record by its part, for bots (grab, holdBegin, holdEnd)
 local carrying = {} -- [Player] = cargo record they hold
 local Nests = nil -- NestService (raid experiment): where loot banks and who may raid
+local Chick = nil -- ChickService (chick mode): eat timers on items resting on a nest
 local groundY = 0
 local lootFolder: Instance? = nil
 local notify = function(_player: Player, _text: string) end
@@ -364,9 +365,29 @@ local function resetHome(cargo)
 	cargo.DroppedAt = nil
 	cargo.State = "Active"
 	updateLabel(cargo)
+	if trophy and Chick.isOn() then
+		Chick.plate(cargo, nil, nil, false) -- back in its nest slot: on the plate again, full timer
+	end
 end
 
 local createCargo -- defined below; banking makes a trophy copy with it
+
+-- What banking this cargo pays one carrier: quirks (fallen slices, a squashed cake), the order/Golden Hour
+-- `multiplier`, rarity and roll. `penaltyScale` is a "Big wings" carrier's quirk penalty.
+local function bankValue(cargo, multiplier: number, penaltyScale: number?): number
+	return math.floor(CargoQuirks.payout(cargo, penaltyScale) * multiplier * rarityMultiplier(cargo) * rollMultiplier(cargo) + 0.5) -- x1.5 can leave a half
+end
+
+-- Chick mode: what each carrier will be paid when the chick swallows this cargo, at today's multipliers.
+-- Returns the payouts and the bank value (no "Big wings") that sets the eat time.
+local function platePayouts(cargo, carriers: { Player }): ({ [Player]: number }, number)
+	local multiplier = payoutMultiplier(cargo.Def.Id, carriers)
+	local payouts = {}
+	for _, player in carriers do
+		payouts[player] = bankValue(cargo, multiplier, Config.skill(player, "Hauler5")) -- full value to every carrier
+	end
+	return payouts, bankValue(cargo, multiplier, nil)
+end
 
 -- A trophy carried into a nest moves there. Into someone else's nest, that is a successful raid.
 local function moveTrophy(cargo, nest)
@@ -379,6 +400,12 @@ local function moveTrophy(cargo, nest)
 	cargo.Part:SetAttribute("TrophyOwner", nest.Owner.UserId)
 	cargo.Home = home
 	resetHome(cargo) -- drops the carriers and sets it down on its new nest
+	if Chick.isOn() and oldNest ~= nest then
+		-- Chick mode: resetHome put it back on a plate with its old payouts; a thief's bank gets the multipliers
+		-- that apply now instead.
+		local payouts, value = platePayouts(cargo, carriers)
+		Chick.plate(cargo, payouts, value, false)
+	end
 	if oldNest ~= nest then
 		Sfx.play("Bank", cargo.Part)
 		for _, player in carriers do
@@ -396,20 +423,24 @@ local function bank(cargo, nest)
 	local carriers = table.clone(cargo.Carriers)
 	-- Quirks can lower the payout (fallen slices, a squashed cake); an order can multiply it.
 	local multiplier = payoutMultiplier(def.Id, carriers)
-	local function valueFor(penaltyScale: number?): number
-		return math.floor(CargoQuirks.payout(cargo, penaltyScale) * multiplier * rarityMultiplier(cargo) * rollMultiplier(cargo) + 0.5) -- x1.5 can leave a half
-	end
-	local value = valueFor(nil) -- for the celebration and the match report; a "Big wings" carrier may get more
+	local value = bankValue(cargo, multiplier, nil) -- for the celebration and the match report; a "Big wings" carrier may get more
 	local bonus = if multiplier > 1 then string.format(" (x%d)", multiplier) else ""
+	local chick = Chick.isOn()
+	local payouts = {} -- chick mode: paid when the chick swallows it, not now
 	for _, player in carriers do
 		local stats = player:FindFirstChild("leaderstats")
 		local crumbs = stats and stats:FindFirstChild("Crumbs")
-		local mine = valueFor(Config.skill(player, "Hauler5"))
-		if crumbs then
-			-- Full payout to every carrier. Never split: one more bird must never cost anyone.
-			crumbs.Value += mine
+		local mine = bankValue(cargo, multiplier, Config.skill(player, "Hauler5"))
+		if chick then
+			payouts[player] = mine -- full value to every carrier, like the Crumbs below
+			notify(player, string.format("For your chick: +%d%s", mine, bonus))
+		else
+			if crumbs then
+				-- Full payout to every carrier. Never split: one more bird must never cost anyone.
+				crumbs.Value += mine
+			end
+			notify(player, string.format("+%d Crumbs%s", mine, bonus))
 		end
-		notify(player, string.format("+%d Crumbs%s", mine, bonus))
 		removeCarrier(cargo, player)
 	end
 	-- After the personal "Banked" toasts, so a server-wide message is not overwritten by them.
@@ -427,6 +458,9 @@ local function bank(cargo, nest)
 	copy.Quirk = table.clone(cargo.Quirk) -- the trophy keeps its slices and quality
 	CargoQuirks.refreshLook(copy) -- and shows them (hidden slices, a leaning cake)
 	updateLabel(copy)
+	if chick then
+		Chick.plate(copy, payouts, value, true)
+	end
 
 	if cargo.OneOff or cargo.Loose then
 		removeCargo(cargo) -- a rare spawn does not come back; loose loot was replaced when it was taken
@@ -795,6 +829,7 @@ local function stepCargo(cargo, dt: number, now: number)
 		-- A trophy really leaving its nest slot: one raid alert to the owner (naming the first thief) and each thief's toast.
 		local trophy = cargo.Trophy
 		if trophy and (part.Position - cargo.Home.Position).Magnitude <= Config.Cargo.AtHomeStuds then
+			Chick.unplate(cargo) -- chick mode: off the plate, full size, timer reset
 			local alerted = false
 			for _, player in cargo.Carriers do
 				if player ~= trophy.Owner then
@@ -1008,6 +1043,34 @@ local function restingOn(cargo, nest): boolean
 		and not cargo.Thief
 end
 
+-- How many trophies sit on a nest right now (the plate count in chick mode; the match log in both modes).
+function CargoService.restingCount(nest): number
+	local count = 0
+	for _, cargo in cargos do
+		if restingOn(cargo, nest) then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Chick mode: is this trophy on its plate? Resting on its slot, or gripped there by a bird too weak to lift it
+-- (it has not left the plate). Not lifted, dropped elsewhere or in the seagull's beak.
+function CargoService.onPlate(cargo): boolean
+	return cargo.State == "Active" and cargo.Trophy ~= nil and not cargo.Lifted and not cargo.DroppedAt and not cargo.Thief
+end
+
+-- Chick mode: the chick swallowed this trophy. It leaves its slot and the game.
+function CargoService.swallow(cargo)
+	if cargo.State == "Removed" then
+		return
+	end
+	if cargo.Trophy then
+		Nests.freeSlot(cargo.Trophy.Nest, cargo.Trophy.Slot)
+	end
+	removeCargo(cargo)
+end
+
 -- Total Income of the trophies sitting on a nest (rarity included): what its income is paid on.
 function CargoService.trophyIncome(nest): number
 	local income = 0
@@ -1131,6 +1194,7 @@ end
 function CargoService.init(options)
 	local layout = options.Layout
 	Nests = options.Nests
+	Chick = options.Chick
 	groundY = layout.GroundY
 	lootFolder = layout.LootFolder
 	notify = options.Notify or notify

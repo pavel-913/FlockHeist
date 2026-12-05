@@ -7,6 +7,7 @@
 --   2  "Tap Grab!"                      a dashed ring around the Grab button          (food in reach)
 --   3  "Land on your nest!"             FlightClient's nest pointer shows while carrying (grabbed)
 --   4  "Your food earns Crumbs!"        the income line turns yellow (HudClient)    (income starts)
+--      chick mode: "Your chick is eating!", right after the bank
 --   5  "Recruit a pigeon!"              a dashed ring around Upgrades, then around Lift's price
 --                                                                                   (Lift is affordable)
 --                                      WildPigeons growth: the hint only, no ring, right away
@@ -124,6 +125,7 @@ end
 -- Every hint (its toast and its dashed ring) shows for Config.Guide.HintSeconds, then waits HintReturnSeconds
 -- before showing again. Doing the expected action moves to a later step, whose hint starts fresh; falling back
 -- to an earlier step (food out of reach, dropped) keeps the timer, so the hint does not nag.
+local CHICK_STEP4 = "Your chick is eating!"
 local function hint(number: number): boolean
 	local now = os.clock()
 	if hintStep == nil or number > hintStep then
@@ -135,7 +137,8 @@ local function hint(number: number): boolean
 	elseif not hintHiddenAt and now - hintShownAt >= Config.Guide.HintSeconds then
 		hintHiddenAt = now
 	end
-	show(number, if hintHiddenAt then nil else TEXT[number])
+	local text = if number == 4 and sharedFolder:GetAttribute("ChickMode") then CHICK_STEP4 else TEXT[number]
+	show(number, if hintHiddenAt then nil else text)
 	return hintHiddenAt == nil
 end
 
@@ -178,14 +181,15 @@ RunService.RenderStepped:Connect(function()
 			letGoAt = nil
 		else
 			letGoAt = letGoAt or os.clock()
-			if stat("Score") > scoreAtGrab then
+			if stat("Score") > scoreAtGrab or (player:GetAttribute("PlateCount") or 0) > 0 then -- chick mode: banked food waits on the plate
 				step, letGoAt = 4, nil -- banked
 			elseif os.clock() - letGoAt > 1 then
 				step, letGoAt = 1, nil -- dropped on the way: find food again
 			end
 		end
 	elseif step == 4 then
-		if (player:GetAttribute("Income") or 0) > 0 then
+		-- Chick mode has no income: the bank itself starts step 4 (the first bank is eaten at once).
+		if sharedFolder:GetAttribute("ChickMode") or (player:GetAttribute("Income") or 0) > 0 then
 			incomeSince = incomeSince or os.clock()
 			hint(4)
 			if os.clock() - incomeSince > Config.Guide.IncomeStepSeconds then

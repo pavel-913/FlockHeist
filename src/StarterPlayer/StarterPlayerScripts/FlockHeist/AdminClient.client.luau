@@ -230,6 +230,46 @@ do
 	end
 end
 
+-- Chick mode: the toggle (next match) and Config.Admin.ChickSliders as -/+ steppers (live, for items banked from then on)
+do
+	local page = newPage("Chick")
+	header(page, "Chick mode")
+	local now = row(page, "This match")
+	local nextMatch = row(page, "Next match")
+	local modes = grid(page, 2)
+	for _, enabled in { true, false } do
+		button(modes, if enabled then "On" else "Off", function()
+			send("ChickMode", enabled)
+			nextMatch.Text = if enabled then "On" else "Off"
+		end)
+	end
+	local values = {}
+	for _, slider in Admin.ChickSliders do
+		header(page, slider.Key)
+		local value = row(page, "Now")
+		values[slider.Key] = value
+		local steps = grid(page, 2)
+		for _, sign in { -1, 1 } do
+			button(steps, if sign < 0 then "-" .. slider.Step else "+" .. slider.Step, function()
+				local current = tonumber(value.Text) or 0
+				local answer = send("ChickSet", { Key = slider.Key, Value = current + sign * slider.Step })
+				local set = type(answer) == "string" and tonumber(string.match(answer, "= (%S+)$"))
+				if set then
+					value.Text = string.format("%g", set)
+				end
+			end)
+		end
+	end
+	onOpen.Chick = function()
+		refreshState()
+		now.Text = if sharedFolder:GetAttribute("ChickMode") then "On" else "Off"
+		nextMatch.Text = if state.ChickNext then "On" else "Off"
+		for key, value in values do
+			value.Text = string.format("%g", state.Chick and state.Chick[key] or 0)
+		end
+	end
+end
+
 -- World
 do
 	local page = newPage("World")

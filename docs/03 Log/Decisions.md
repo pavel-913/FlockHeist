@@ -1,11 +1,17 @@
 ---
 tags: [log, decisions]
-updated: 2026-12-04
+updated: 2026-12-05
 ---
 
 # Decisions
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
+
+## 2026-12-05: Chick mode pays every carrier at the gulp
+
+**Decision:** In chick mode, a banked item records the full payout for every bird that carried it, and all of them are paid when the chick swallows it. A thief's bank replaces the payouts with the thieves' at the multipliers of that moment. The "On a roll" bank bonus is off in chick mode.
+**Why:** The spec said the value goes to the nest owner's score, but the project rule says every carrier gets the whole reward. The roll bonus pays Crumbs at banking, which chick mode forbids.
+**Trade-off:** A co-carrier's score grows from food on someone else's plate, and loses it if that plate is raided. Streaks (and the shutdown bonus) cannot start while chick mode is on.
 
 ## 2026-12-04: Skill nodes cost their place in the branch; 3 points a level to 20
 

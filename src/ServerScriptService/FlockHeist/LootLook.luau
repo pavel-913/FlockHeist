@@ -97,6 +97,35 @@ function LootLook.setVisible(look, visible: boolean)
 	end
 end
 
+-- Chick mode: the whole look at `scale` of its built size, sinking so its bottom stays on the box's bottom.
+-- Rescales each piece and its weld offset from the built values; the caller then re-applies lean
+-- (CargoQuirks.refreshLook), which works from the scaled offsets. Hidden slices stay hidden.
+function LootLook.setScale(look, scale: number)
+	if not look or look.Scale == scale then
+		return
+	end
+	look.Scale = scale
+	local drop = Vector3.new(0, -(1 - scale) * look.Part.Size.Y / 2, 0)
+	local named = {} -- [piece] = its Welds entry (one per name; lean() reads and leans these)
+	for _, entry in look.Welds do
+		named[entry.Piece] = entry
+	end
+	look.Bases = look.Bases or {} -- [piece] = { Size, C0 } as built, unleaned; every piece, also ones that share a name
+	for _, piece in look.Model:GetDescendants() do
+		local weld = piece:IsA("BasePart") and piece:FindFirstChildOfClass("Weld")
+		if weld then
+			local entry = named[piece]
+			local base = look.Bases[piece] or { Size = piece.Size, C0 = if entry then entry.C0 else weld.C0 }
+			look.Bases[piece] = base
+			piece.Size = base.Size * scale
+			weld.C0 = base.C0.Rotation + base.C0.Position * scale + drop
+			if entry then
+				entry.C0 = weld.C0 -- the unleaned offset at this scale: lean() (refreshLook) leans from it
+			end
+		end
+	end
+end
+
 -- The cake's tiers lean over: the middle tier and everything on it tilt about the middle tier's base by half of
 -- `degrees`, the top tier and topper by the other half again about the top tier's base.
 function LootLook.lean(look, degrees: number)

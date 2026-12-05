@@ -37,6 +37,7 @@ local ProgressService = require(script.Parent:WaitForChild("ProgressService"))
 local HeatService = require(script.Parent:WaitForChild("HeatService"))
 local Birds = require(script.Parent:WaitForChild("Birds"))
 local BotService = require(script.Parent:WaitForChild("BotService"))
+local ChickService = require(script.Parent:WaitForChild("ChickService"))
 
 BirdService.init() -- first: players spawn as pigeons
 
@@ -194,6 +195,7 @@ CargoService.init({
 	Layout = layout,
 	Notify = notify,
 	Nests = NestService,
+	Chick = ChickService,
 	OnLooseTaken = LootSpawner.onTaken,
 	OnBanked = function(def, carriers: { Player }, value: number, position: Vector3, rarity: string?, roll: string?)
 		Celebration.celebrate(def, carriers, value, position)
@@ -210,7 +212,9 @@ CargoService.init({
 				end
 			end
 		end
-		CombatService.onBanked(carriers, value) -- after the payout, so a roll started now pays from the next bank
+		if not ChickService.isOn() then -- chick mode: banking pays nothing now, so no "On a roll" bonus either
+			CombatService.onBanked(carriers, value) -- after the payout, so a roll started now pays from the next bank
+		end
 	end,
 	OnRobbed = function(guardId: string, player: Player)
 		HumanService.onRobbed(guardId, player)
@@ -243,6 +247,8 @@ NestService.init({
 	Notify = notify,
 	BankMultiplier = MatchService.bankMultiplier, -- Golden Hour doubles the revenge bonus
 	OnIncome = MatchService.onIncome, -- match report
+	OnRaidTry = MatchService.onRaidTry, -- match log
+	ChickOn = ChickService.isOn, -- chick mode: no trophy income
 	TrophyIncome = CargoService.trophyIncome,
 	RemoveTrophies = CargoService.removeTrophies,
 	MoveTrophies = CargoService.moveNestTrophies,
@@ -252,7 +258,7 @@ NestService.init({
 		end
 	end,
 	OnRaided = function(victim: Player, thieves: { Player }, value: number): number
-		MatchService.onRaided(victim, thieves)
+		MatchService.onRaided(victim, thieves, value)
 		if MatchService.isRunning() then
 			for _, thief in thieves do
 				if not Birds.isBot(thief) then
@@ -397,6 +403,16 @@ MatchTimeline.init({
 	end,
 })
 
+ChickService.init({
+	Nests = NestService.all,
+	Leader = MatchService.leader,
+	Swallow = CargoService.swallow,
+	OnPlate = CargoService.onPlate,
+	RestingCount = CargoService.restingCount,
+	OnSwallowed = MatchService.onSwallowed, -- match log
+	Notify = notify,
+})
+
 -- Before MatchService.init: the first match starts inside it and fills the server with bots.
 BotService.init({
 	Layout = layout,
@@ -411,11 +427,18 @@ MatchService.init({
 		RaidFairness.resetForMatch()
 		CombatService.resetForMatch()
 		HeatService.resetForMatch() -- every bird starts the match Calm
+		ChickService.startMatch() -- chick mode on or off (Config.Chick.Enabled) from this match
 	end,
 	OnMatchStart = function()
 		WildPigeons.onMatchStart() -- the growth mode switches here (/growth)
 		MatchTimeline.start()
 	end,
+	BeforeEnd = function()
+		if ChickService.gulpAll() then -- chick mode: the whistle swallows every plate first
+			task.wait() -- Crumbs.Changed is deferred: let the scores take the gulps before the match stops counting
+		end
+	end,
+	RestingCount = CargoService.restingCount, -- match log
 	OnMatchEnd = function()
 		MatchTimeline.stop() -- ends running events, cancels waiting ones
 		CargoService.removeRares()

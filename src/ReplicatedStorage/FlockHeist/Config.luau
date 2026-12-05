@@ -418,6 +418,8 @@ Config.Sounds = {
 	Tick = { Id = "rbxassetid://134410911353980", Volume = 0.6 }, -- "clock tick" by (official) soul fighters
 	Crown = { Id = "rbxassetid://93661952952602", Volume = 0.5 }, -- "Ding SFX" by PrazerOsvaldo
 	Rustle = { Id = "rbxassetid://9114518386", Volume = 0.5 }, -- "Foliage Movement 4 (SFX)" by ProSoundEffects
+	Gulp = { Id = "rbxassetid://140323850218372", Volume = 0.5 }, -- chick mode: the chick swallows an item. Placeholder: the Grab pop
+	Cheep = { Id = "rbxassetid://9118066964", Volume = 0.25 }, -- chick mode: a hungry chick. Placeholder: the squawk, quieter
 	Whistle = { Id = "", Volume = 0.5 }, -- Wanted: a guard's whistle. shortcut: no asset yet (plays silent); main session picks a free Creator Store whistle
 }
 
@@ -547,6 +549,9 @@ Config.Hud = {
 	ScorePillHeight = 30, -- one line: crumb, score, income, heat dots
 	ScoreIcon = 22, -- the crumb in the score pill
 	ScoreIncomeText = 12,
+	PlateIcon = 16, -- chick mode: the plate icon before the count of items on your nest (where the income was)
+	EatRingGap = 3, -- chick mode: the eat-time dot ring sits this far outside the trophy tag's icon
+	EatRingDot = 3, -- and its dots are this big
 	ChipPadding = 12, -- inside a chip, from its ends
 	ChipIcon = 16, -- icons in chips (the Order Up food is ChipIcon + 4)
 	OrderMultText = 14, -- "x3", in yellow
@@ -789,6 +794,36 @@ Config.NestSpots = {
 	ChurchSteeple = 0.8, -- 70
 }
 
+-- Chick mode (experiment, docs/01 Design/Chick Mode Design.md): every nest has a chick, banked food sits on the
+-- nest until the chick eats it, the fattest chick wins (ChickService). Enabled is read at each match start, so the
+-- admin panel's toggle applies from the next match. Off: the Crumbs-and-income mode, unchanged.
+Config.Chick = {
+	Enabled = false,
+	EatBaseSeconds = 8, -- eat time = EatBaseSeconds + EatSecondsPerValue x value, capped at EatMaxSeconds
+	EatSecondsPerValue = 0.8, -- value: the item's bank value (rarity, Order Up and Golden Hour included)
+	EatMaxSeconds = 120,
+	FirstBankInstant = true, -- each nest owner's first bank of a match is swallowed at once
+	ShrinkTo = 0.4, -- while eaten, the item shrinks from full size to this share of it
+	GulpAllAtWhistle = true, -- the match end swallows everything still on a plate, before the results
+	LeaderEatMultiplier = 1.0, -- eat time x this for the current leader only; 1.0 means off
+	MinSize = 2, -- chick diameter in studs at score 0
+	MaxSize = 8, -- and at FullSizeScore or more (square-root curve between)
+	FullSizeScore = 200, -- a 5-min chick-mode bot soak winner scored 94, so a 10-min winner ends near full size (Tuning Log)
+	HungryAfterSeconds = 20, -- an empty plate this long: the chick cheeps
+	CheepRepeatSeconds = 10, -- and again this often while the plate stays empty
+	TickSeconds = 0.25, -- how often eat timers, shrinking, plate counts and chick sizes update
+	SizeTweenSeconds = 0.6, -- chick growth tween
+	PopScale = 1.2, -- a gulp puffs the chick up by this much for a moment
+	PopSeconds = 0.12, -- how long the puff takes (it settles back in twice that)
+	ChickGap = 1, -- studs between the nest's edge and the chick
+	EyeShare = 0.18, -- eye diameter, as a share of the chick's
+	EyeForward = 0.42, -- eyes sit this share of the diameter towards the nest...
+	EyeUp = 0.15, -- ...this share up...
+	EyeSide = 0.18, -- ...and this share either side of the middle
+	Color = Color3.fromRGB(200, 200, 200), -- placeholder grey ball
+	EyeColor = Color3.fromRGB(30, 30, 30),
+}
+
 -- Match mode (experiment): short server-wide matches. Score = Crumbs earned this match; spending never lowers it.
 Config.Match = {
 	LengthSeconds = 600, -- one match
@@ -797,6 +832,8 @@ Config.Match = {
 	LeaderboardSize = 5, -- rows on the HUD's live leaderboard
 	CatchUpShare = 0.5, -- a late joiner gets this share of the current median score in Crumbs (first join in a match only)
 	RepeatRaidSeconds = 90, -- one banked raid per raider per victim this often, unless it is revenge; cleared each match
+	LogSampleSeconds = 10, -- match log (both modes): items resting on each nest are counted this often for the average
+	LogLeaderCheckSeconds = 300, -- match log: who leads this far into the match (5:00), compared with the winner
 	-- Match XP and Feathers: Config.Progress.
 	-- End-of-match awards, in this order; each player gets at most one (ties go to the higher rank). A title only.
 	Awards = {
@@ -1440,6 +1477,13 @@ Config.Admin = {
 	ConfirmSeconds = 3, -- End match, Reset and Kick need a second press within this time
 	InfoRefreshSeconds = 0.5, -- the Info tab's FPS, ping and player count
 	BotDebugRefreshSeconds = 0.25, -- the World tab's bot debug view: labels and target lines
+	-- Chick tab: Config.Chick values an admin may change live (they apply to items banked from then on).
+	ChickSliders = {
+		{ Key = "EatBaseSeconds", Min = 0, Max = 30, Step = 1 },
+		{ Key = "EatSecondsPerValue", Min = 0, Max = 3, Step = 0.1 },
+		{ Key = "EatMaxSeconds", Min = 10, Max = 300, Step = 10 },
+		{ Key = "LeaderEatMultiplier", Min = 0.5, Max = 3, Step = 0.1 },
+	},
 	-- Teleport targets besides the nests (X, Z on the park, see Pigeon Park Map).
 	Quarters = {
 		{ Name = "Plaza", X = 0, Z = 0 },
@@ -1459,6 +1503,21 @@ if Config.Flight.StaminaMode == "Boost" then
 	Config.Stats.Stamina.Effect = string.format("+%d boost tank", Config.Stats.Stamina.PerLevel)
 	Config.Stats.Stamina.Short = "Bigger boost"
 end
+
+-- Chick mode: eat time for an item of this bank value; `leader` = the nest owner leads the match.
+function Config.eatSeconds(value: number, leader: boolean?): number
+	local C = Config.Chick
+	local seconds = math.min(C.EatBaseSeconds + C.EatSecondsPerValue * value, C.EatMaxSeconds)
+	return seconds * (if leader then C.LeaderEatMultiplier else 1)
+end
+assert(Config.eatSeconds(0) == Config.Chick.EatBaseSeconds and Config.eatSeconds(1e6) == Config.Chick.EatMaxSeconds, "Config.eatSeconds: base at 0, capped")
+
+-- Chick mode: chick diameter for a score.
+function Config.chickSize(score: number): number
+	local C = Config.Chick
+	return C.MinSize + (C.MaxSize - C.MinSize) * math.min(1, math.sqrt(math.max(score, 0) / C.FullSizeScore))
+end
+assert(Config.chickSize(0) == Config.Chick.MinSize and Config.chickSize(Config.Chick.FullSizeScore * 4) == Config.Chick.MaxSize, "Config.chickSize: min at 0, max at full")
 
 -- Self-check: the boost maths (Config.boostTarget, Config.climbSpeedShare).
 do

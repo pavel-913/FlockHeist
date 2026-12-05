@@ -115,6 +115,26 @@ local ACTIONS = {
 		return mode .. " from the next match"
 	end,
 
+	-- Chick mode
+	ChickMode = function(_, enabled)
+		if type(enabled) ~= "boolean" then
+			return "Bad request"
+		end
+		Config.Chick.Enabled = enabled -- read at the next match start (ChickService.startMatch)
+		return (if enabled then "Chick mode on" else "Chick mode off") .. " from the next match"
+	end,
+	ChickSet = function(_, arg)
+		local key, value = type(arg) == "table" and arg.Key, type(arg) == "table" and arg.Value
+		for _, slider in Admin.ChickSliders do
+			if slider.Key == key and type(value) == "number" and value == value then
+				value = math.clamp(math.round(value / slider.Step) * slider.Step, slider.Min, slider.Max)
+				Config.Chick[key] = value -- items banked from now on
+				return string.format("%s = %g", key, value)
+			end
+		end
+		return "Bad request"
+	end,
+
 	-- World
 	SpawnRare = function()
 		return if RareService.spawnNow() then "Rare spawned" else "No free spot for a rare"
@@ -239,6 +259,8 @@ local function state()
 		NextGrowth = WildPigeons.nextMode(),
 		LengthMinutes = Config.Match.LengthSeconds / 60,
 		Report = MatchService.lastReport(),
+		ChickNext = Config.Chick.Enabled,
+		Chick = Config.Chick, -- the slider values (a copy goes over the wire)
 	}
 end
 
