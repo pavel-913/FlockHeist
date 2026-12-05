@@ -5,7 +5,7 @@ updated: 2026-12-05
 
 # State of the Build
 
-Branch `experiment/match`, the cloud place from version 270 on (purchases, cosmetic slots, skills off from 270) (chick mode fixes from 258; saving and the bird collection from 261). What is built, the switch for each, what is unfinished and the known bugs. Feature by feature test status: [[Match Mode Feature Status]]. How each works: [[Architecture]]. Tuning: [[Tuning Log]].
+Branch `experiment/match`. Start at [[START HERE]] for the switch table and How-to notes. The cloud place from version 270 on (purchases, cosmetic slots, skills off from 270) (chick mode fixes from 258; saving and the bird collection from 261). What is built, the switch for each, what is unfinished and the known bugs. Feature by feature test status: [[Match Mode Feature Status]]. How each works: [[Architecture]]. Tuning: [[Tuning Log]].
 
 Nothing here has been hand-played by real people yet unless it says so.
 
@@ -57,3 +57,4 @@ Nothing here has been hand-played by real people yet unless it says so.
 - In chick mode with eat base 45 / max 150, plates averaged 1.5 items in a 5-min bot soak; not hand-played yet.
 - Studio playtests now save to a separate store, so Studio profiles started fresh on 2026-12-05.
 - `Raid.TestStartTrophies` is 3 and must be 0 before any public release.
+- Latest bot soak (2026-12-05, chick mode, cravings, powers, feed, names on, 10 min): PASS, 0 errors, 71 banks, 10 raids, 1 stuck. How: [[Run the tests]].

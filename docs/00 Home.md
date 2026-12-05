@@ -8,7 +8,7 @@ updated: 2026-11-29
 Be a bird. Form a flock. Steal everything that is not nailed down, then steal the things that are.
 
 **Stage:** Prototype 0, proving the core loop is fun.
-**Now:** install the first scripts in Studio and get one clean playtest. See [[Prototype 0 Plan]].
+**New here? Read [[START HERE]] first.** It lists every switch, every How-to note and what is unfinished.
 
 ## Design: what the game is
 
@@ -32,6 +32,9 @@ Be a bird. Form a flock. Steal everything that is not nailed down, then steal th
 - [[Tuning Log]]
 - [[Playtest Checklist]]
 - [[Backlog]]
+- [[Placeholders]]
+- [[Known issues and unfinished]]
+- How-to notes: see [[START HERE]]
 
 ## Log: what happened
 
