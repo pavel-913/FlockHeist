@@ -6,10 +6,10 @@
 -- FlightClient (action buttons) puts its pieces in it too; MatchClient puts the compass on the top bar strip.
 --
 -- Layout v4 (UI Polish Spec v2):
---   Top left     the score pill (score and crumb, green income under them), Order Up under it, the event feed under
+--   Top left     the score pill (score and crumb, green income under them), Order Up (or your chick's craving) under
 --                that; on a phone the group fades while chat is open. A bank's reward pop flies into the score.
 --   Top right    the timer pill, the standings pill under it (top 3, crown on first, "You" in yellow as a 4th row when
---                you are lower; tap for the full list), on the right margin.
+--                you are lower; tap for the full list), the funny feed under them (outlined text), on the right margin.
 --   Top centre   the compass (MatchClient); one toast pill under it (danger > reward > hint; danger has a red outline
 --                and stays while a human is still chasing you; the raid banner can be tapped to track the trophy;
 --                the guide's hint when the slot is free). Too wide for the gap between the top groups, it drops under them.
@@ -695,18 +695,17 @@ end)
 
 -- Feed ----------------------------------------------------------------------
 
--- One dark pill per line (spec 3), as wide as its text up to H.FeedWidth (then it truncates). Each line is a
--- CanvasGroup so it fades as one; the pill sits inside it with room for its outline, which the group would clip.
+-- The funny feed (Config.Feed): top right under the timer and standings, outlined white text at the small HUD size,
+-- no plate, right-aligned, truncated at H.FeedWidth. Each line is a CanvasGroup so text and outline fade as one.
 local FEED_LINES = if touch then Config.Feed.LinesTouch else Config.Feed.LinesPC
-local FEED_RIM = math.ceil(H.PillOutline)
-local FEED_ROW = L.FeedPill + L.FeedPillGap
+local FEED_ROW = H.SmallText + 4 -- room for the text outline
 local feed = Instance.new("Frame")
 feed.Name = "Feed"
 feed.BackgroundTransparency = 1
 feed.Size = UDim2.fromOffset(H.FeedWidth, FEED_ROW * FEED_LINES)
-feed.LayoutOrder = 3 -- top left, under the score and Order Up
+feed.LayoutOrder = 3 -- top right, under the timer and the standings
 feed.Interactable = false
-feed.Parent = leftColumn
+feed.Parent = rightColumn
 local feedLayout = Instance.new("UIListLayout")
 feedLayout.SortOrder = Enum.SortOrder.LayoutOrder
 feedLayout.Parent = feed
@@ -720,16 +719,9 @@ remotes:WaitForChild("Feed").OnClientEvent:Connect(function(line: string)
 	row.LayoutOrder = feedCount
 	row.Size = UDim2.new(1, 0, 0, FEED_ROW)
 	row.BackgroundTransparency = 1
-	local pill = UIStyle.infoChip({ Name = "Pill", Position = UDim2.fromOffset(FEED_RIM, FEED_RIM), Parent = row })
-	local label = UIStyle.chipText({ Name = "Text", Text = line, TextSize = H.SmallText, Size = UDim2.new(1, -2 * H.ChipPadding, 1, 0), Position = UDim2.fromOffset(H.ChipPadding, 0), Parent = pill })
-	label.TextXAlignment = Enum.TextXAlignment.Left
+	local label = UIStyle.chipText({ Name = "Text", Text = line, TextSize = H.SmallText, Size = UDim2.new(1, -4, 1, 0), Position = UDim2.fromOffset(2, 0), Parent = row })
+	label.TextXAlignment = Enum.TextXAlignment.Right
 	label.TextTruncate = Enum.TextTruncate.AtEnd
-	local function sizePill() -- again whenever attachHudScale raises the text size on a small screen
-		local textWidth = TextService:GetTextSize(line, label.TextSize, label.Font, Vector2.new(math.huge, math.huge)).X
-		pill.Size = UDim2.fromOffset(math.min(textWidth + 2 * H.ChipPadding, H.FeedWidth - 2 * FEED_RIM), L.FeedPill)
-	end
-	sizePill()
-	label:GetPropertyChangedSignal("TextSize"):Connect(sizePill)
 	row.Parent = feed
 	local lines = {}
 	for _, child in feed:GetChildren() do

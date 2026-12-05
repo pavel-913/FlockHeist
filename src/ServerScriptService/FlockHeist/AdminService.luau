@@ -145,6 +145,13 @@ local ACTIONS = {
 		end
 		return "Bad request"
 	end,
+	FeedOn = function(_, enabled)
+		if type(enabled) ~= "boolean" then
+			return "Bad request"
+		end
+		Config.Feed.Enabled = enabled -- live
+		return if enabled then "Funny feed on" else "Funny feed off"
+	end,
 	CravingsOn = function(_, enabled)
 		if type(enabled) ~= "boolean" then
 			return "Bad request"
@@ -318,6 +325,7 @@ local function state()
 		ChickNext = Config.Chick.Enabled,
 		Chick = Config.Chick, -- the slider values (a copy goes over the wire)
 		Cravings = Config.Cravings,
+		FeedOn = Config.Feed.Enabled,
 		Powers = (function()
 			local values = {}
 			for index, slider in Admin.PowerSliders do

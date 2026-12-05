@@ -283,6 +283,24 @@ do
 	end
 end
 
+-- The funny feed (Config.Feed): on/off, live.
+do
+	local page = newPage("Feed")
+	header(page, "Funny feed (live)")
+	local now = row(page, "Now")
+	local modes = grid(page, 2)
+	for _, enabled in { true, false } do
+		button(modes, if enabled then "On" else "Off", function()
+			send("FeedOn", enabled)
+			now.Text = if enabled then "On" else "Off"
+		end)
+	end
+	onOpen.Feed = function()
+		refreshState()
+		now.Text = if state.FeedOn then "On" else "Off"
+	end
+end
+
 -- Snack powers: on/off (live), Config.Admin.PowerSliders as -/+ steppers, and a power food in your claws.
 do
 	local page = newPage("Powers")

@@ -18,6 +18,7 @@ local RunService = game:GetService("RunService")
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
+local FeedService = require(script.Parent:WaitForChild("FeedService"))
 
 -- No attacks between matches or in the calm opening (MatchTimeline sets CalmOver at CalmSeconds).
 local function matchRunning(): boolean
@@ -219,6 +220,7 @@ local function step(dt: number)
 				gull.FleeDirection = if away.Magnitude > 0.1 then away.Unit else gull.SwoopDirection
 				Sfx.play("Screech", gull.Body)
 				api.Notify(target, "Seagull took it! Chase it!")
+				FeedService.post("Seagull", { A = target.DisplayName })
 				setState("Flee")
 				return
 			end

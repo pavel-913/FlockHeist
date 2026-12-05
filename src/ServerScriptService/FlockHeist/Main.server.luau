@@ -40,6 +40,7 @@ local Birds = require(script.Parent:WaitForChild("Birds"))
 local BotService = require(script.Parent:WaitForChild("BotService"))
 local ChickService = require(script.Parent:WaitForChild("ChickService"))
 local CravingService = require(script.Parent:WaitForChild("CravingService"))
+local FeedService = require(script.Parent:WaitForChild("FeedService"))
 local Analytics = require(script.Parent:WaitForChild("Analytics"))
 local FirstMinute = require(script.Parent:WaitForChild("FirstMinute"))
 local PowerService = require(script.Parent:WaitForChild("PowerService"))
@@ -174,14 +175,15 @@ local function notifyAll(text: string, kind: string?, icon: string?)
 	notifyRemote:FireAllClients(text, kind, icon)
 end
 
-local function feed(text: string)
-	feedRemote:FireAllClients(text)
-end
+FeedService.init(feedRemote)
+local feed = FeedService.line
 
 -- An event line for the feed. With a kind ("Danger", "Reward", "Hint") it is also a toast for everyone
 -- (icon: a UIStyle.Icons or food icon name) with the event fanfare.
-local function announce(text: string, kind: string?, icon: string?)
-	feed(text)
+local function announce(text: string, kind: string?, icon: string?, skipFeed: boolean?)
+	if not skipFeed then -- the feed already has its own line for it
+		feed(text)
+	end
 	if kind then
 		notifyAll(text, kind, icon)
 		Sfx.play("Banner", SoundService)
@@ -211,10 +213,16 @@ CargoService.init({
 		FirstMinute.onBanked(carriers) -- before Analytics: it counts SessionBanks
 		Analytics.onBanked(carriers)
 		Celebration.celebrate(def, carriers, value, position)
+		local label = if rarity then Config.Rare.Kinds[rarity].Label elseif roll then string.upper(roll) else nil
+		local funny = label ~= nil and carriers[1] ~= nil
+			and (rarity ~= nil or Config.getRarity(roll).Announce)
+			and FeedService.post("RareBanked", { A = carriers[1].DisplayName, rarity = string.lower(label), food = string.lower(def.Name) })
 		if rarity and carriers[1] then
-			feed(string.format("%s banked a %s %s!", carriers[1].DisplayName, Config.Rare.Kinds[rarity].Label, def.Name))
+			if not funny then
+				feed(string.format("%s banked a %s %s!", carriers[1].DisplayName, label, def.Name))
+			end
 		elseif roll and Config.getRarity(roll).Announce and carriers[1] then
-			announce(string.format("%s banked a %s %s!", carriers[1].DisplayName, string.upper(roll), string.lower(def.Name)), "Reward", "Star")
+			announce(string.format("%s banked a %s %s!", carriers[1].DisplayName, label, string.lower(def.Name)), "Reward", "Star", funny)
 		end
 		MatchService.onBanked(carriers, def.Weight, value, def.Id)
 		if MatchService.isRunning() then
@@ -270,7 +278,7 @@ NestService.init({
 			revengeMarkRemote:FireClient(victim, Birds.wire(raider), seconds)
 		end
 	end,
-	OnRaided = function(victim: Player, thieves: { Player }, value: number): number
+	OnRaided = function(victim: Player, thieves: { Player }, value: number, food: string?): number
 		MatchService.onRaided(victim, thieves, value)
 		Analytics.onRaided(victim, thieves)
 		if MatchService.isRunning() then
@@ -282,7 +290,9 @@ NestService.init({
 		end
 		-- Leader bounty, before the crown can move. Golden Hour doubles it (Crumbs for banking a stolen trophy).
 		CombatService.onRaided(victim, thieves, value * MatchService.bankMultiplier())
-		feed(string.format("%s raided %s's nest!", thieves[1].DisplayName, victim.DisplayName))
+		if not (food and FeedService.post("Raid", { A = thieves[1].DisplayName, B = victim.DisplayName, food = string.lower(food) })) then
+			feed(string.format("%s raided %s's nest!", thieves[1].DisplayName, victim.DisplayName))
+		end
 		return RaidFairness.onRaided(victim, thieves, value)
 	end,
 	RaidAlert = function(player: Player, nestPosition: Vector3, thief: Player?, part: BasePart?, itemName: string?)
@@ -414,6 +424,7 @@ WorldEvents.init({
 		local character = player.Character
 		Sfx.play("Dizzy", character and character:FindFirstChild("HumanoidRootPart"))
 		notify(player, (if dropped then "Caught by the hawk! Loot dropped" else "Caught by the hawk!") .. scattered, "Danger", "Warning")
+		FeedService.post("Hawk", { A = player.DisplayName })
 	end,
 })
 
@@ -431,6 +442,7 @@ PestControl.init({
 		local scattered = scatterPigeons(player)
 		CombatService.onSwatted(player)
 		notify(player, "Netted!" .. (if dropped then " Loot dropped" else "") .. scattered, "Danger", "Warning")
+		FeedService.post("Netted", { A = player.DisplayName })
 	end,
 })
 
@@ -471,8 +483,11 @@ CravingService.init({
 	LooseFood = CargoService.looseFood,
 	SetChickCraving = ChickService.setCraving,
 	Notify = notify,
-	OnCraving = function(player: Player, fed: boolean, _food: string?)
+	OnCraving = function(player: Player, fed: boolean, food: string?)
 		MatchService.onCraving(player, fed)
+		if fed and food then
+			FeedService.post("CravingFed", { A = player.DisplayName, food = string.lower(food) })
+		end
 	end,
 })
 

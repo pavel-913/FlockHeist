@@ -8,16 +8,22 @@ local TweenService = game:GetService("TweenService")
 
 local Sfx = require(ReplicatedStorage:WaitForChild("FlockHeist"):WaitForChild("Sfx"))
 local Birds = require(script.Parent.Parent:WaitForChild("Birds"))
+local FeedService = require(script.Parent.Parent:WaitForChild("FeedService"))
 
 local Burp = {}
 
 function Burp.start(power)
 	local api, def, from = power.Api, power.Def, power.Root.Position
+	local first = nil -- the feed names one bird hit
 	for _, other in Birds.all() do
 		local root = other ~= power.Bird and api.RootOf(other)
 		if root and (root.Position - from).Magnitude <= power.Radius and not api.Protected(other) and not api.Absorb(other) then
 			api.Knock(other, from, def.KnockbackScale)
+			first = first or other
 		end
+	end
+	if first then
+		FeedService.post("Burp", { A = power.Bird.DisplayName, B = first.DisplayName })
 	end
 	api.Startle(from, power.Radius, def.StartleSeconds)
 	Sfx.play("Burp", power.Root)

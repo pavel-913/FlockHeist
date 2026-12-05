@@ -1006,9 +1006,6 @@ UIStyle.Layout = {
 	-- Lock too far from your nest (spec 3): a small house on the dimmed button's bottom-right edge.
 	LockHouse = 16,
 	LockHouseAt = 0.85, -- its centre, as a share of the face (on the circle's edge at 45 degrees)
-	-- The event feed (spec 3): one dark pill per line.
-	FeedPill = 22, -- pill height
-	FeedPillGap = 4, -- between pills
 	-- PC: Roblox's chat window is narrowed to end Config.Hud.Gap left of the key row (spec 4 "PC bottom").
 	ChatMinWidthScale = 0.5, -- never narrower than this share of its default width
 	ChatWidthStep = 0.005, -- WidthScale is only rewritten when it is off by more than this
