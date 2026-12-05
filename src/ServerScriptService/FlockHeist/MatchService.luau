@@ -46,7 +46,7 @@ local api = {
 	NestOf = function(_player: Player)
 		return nil
 	end,
-	Reward = function(_player: Player, _rank: number, _score: number) -- ProgressService.reward
+	Reward = function(_player: Player, _rank: number, _score: number, _done, _place: number) -- ProgressService.reward
 		return { Xp = 0, Feathers = 0, Saved = false }
 	end,
 	EnterMatch = function(_player: Player): boolean -- false: still in the menu, do not spawn it yet
@@ -95,6 +95,14 @@ local function actionsOf(player: Player)
 			RaidTries = 0, -- trophies they lifted off someone else's nest
 			PlateSum = 0, -- trophies resting on their nest, summed over the samples
 			PlateSamples = 0,
+			-- Lifetime stats and the bird collection (ProgressService.reward, AlbumService):
+			Banked = {}, -- fresh loot banked, count by food id
+			Swatted = 0, -- swats by a human
+			Hawked = 0, -- caught by the hawk
+			Gulled = 0, -- cargo taken by the seagull
+			Food = {}, -- chick mode: swallowed value by food id
+			Rarity = {}, -- chick mode: swallowed value by rarity id
+			Victims = {}, -- value raided from each bird, by display name
 		}
 	return actions[player]
 end
@@ -304,12 +312,12 @@ local function endMatch()
 	local ranked = ranking()
 	local awards = assignAwards(ranked)
 	local playerRank = 0 -- XP and Feathers by place among players only; bots still take podium places
-	for _, player in ranked do
+	for place, player in ranked do
 		local score = scoreOf(player)
 		if not Birds.isBot(player) then
 			playerRank += 1
 		end
-		local reward = api.Reward(player, playerRank, score)
+		local reward = api.Reward(player, playerRank, score, actionsOf(player), place)
 		table.insert(results, {
 			UserId = player.UserId,
 			Name = player.DisplayName,
@@ -320,6 +328,8 @@ local function endMatch()
 			FirstToday = reward.FirstToday,
 			Award = awards[player],
 			Saved = reward.Saved,
+			Level = reward.Level,
+			Bird = reward.Bird, -- chick mode: the grown-up bird this match earned (results reveal)
 			Bot = Birds.isBot(player) or nil, -- the results list marks bots
 		})
 	end
@@ -389,11 +399,12 @@ end
 
 -- Fresh loot of this Weight banked for `value` Crumbs each: one bank action for each carrier, their heaviest
 -- bank so far, and the Crumbs for the report.
-function MatchService.onBanked(carriers: { Player }, weight: number, value: number)
+function MatchService.onBanked(carriers: { Player }, weight: number, value: number, food: string)
 	if running then
 		for _, player in carriers do
 			local done = actionsOf(player)
 			done.Banks += 1
+			done.Banked[food] = (done.Banked[food] or 0) + 1
 			done.Active += value
 			done.BiggestBank = math.max(done.BiggestBank, weight)
 		end
@@ -413,8 +424,10 @@ function MatchService.onRaided(victim: Player, thieves: { Player }, value: numbe
 		actionsOf(victim).Raided += 1
 		actionsOf(victim).Lost += value
 		for _, player in thieves do
-			actionsOf(player).Raids += 1
-			actionsOf(player).Gained += value
+			local done = actionsOf(player)
+			done.Raids += 1
+			done.Gained += value
+			done.Victims[victim.DisplayName] = (done.Victims[victim.DisplayName] or 0) + value
 		end
 	end
 end
@@ -427,9 +440,19 @@ function MatchService.onRaidTry(thief: Player)
 end
 
 -- Chick mode: the chick swallowed food worth `amount` Crumbs for `player` (match log).
-function MatchService.onSwallowed(player: Player, amount: number)
+function MatchService.onSwallowed(player: Player, amount: number, food: string, rarity: string)
 	if running then
-		actionsOf(player).Swallowed += amount
+		local done = actionsOf(player)
+		done.Swallowed += amount
+		done.Food[food] = (done.Food[food] or 0) + amount
+		done.Rarity[rarity] = (done.Rarity[rarity] or 0) + amount
+	end
+end
+
+-- A mishap for the lifetime stats: "Swatted" (a human), "Hawked" (the hawk caught it), "Gulled" (the seagull took its cargo).
+function MatchService.onMishap(player: Player, kind: string)
+	if running then
+		actionsOf(player)[kind] += 1
 	end
 end
 

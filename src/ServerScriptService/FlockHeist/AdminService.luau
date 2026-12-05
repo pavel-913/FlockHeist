@@ -225,6 +225,9 @@ local ACTIONS = {
 	GiveFeathers = function(admin)
 		return ProgressService.adminGive(admin, "Feathers", Admin.FeatherStep)
 	end,
+	GrantBird = function(admin)
+		return ProgressService.adminGrantBird(admin)
+	end,
 	ResetProfile = function(admin)
 		return ProgressService.adminReset(admin)
 	end,

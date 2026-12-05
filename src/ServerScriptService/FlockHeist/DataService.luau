@@ -11,10 +11,14 @@
 --
 -- Leaving: the nest and its trophies leave the server with the player, then the session ends and saves.
 -- XP is written into the profile the moment it is earned, so there is no live state to copy.
--- A failed load kicks the player instead of handing out a blank profile that could overwrite
--- real data.
+-- Saves: ProfileStore's auto-save, save() at each match end (ProgressService.reward) and the session end on leaving.
+-- A failed load never kicks: the player plays on a blank copy that is never written (Unsaved), sees one toast
+-- (Config.Data.NoSaveMessage), and their real profile is left untouched.
+-- Store: Config.Data.StudioStoreName in Studio, StoreName in live servers.
+-- Schema: Version in the profile; migrate() steps an older profile up to Config.Data.SchemaVersion after loading.
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -24,8 +28,25 @@ local ProfileStore = require(ServerStorage:WaitForChild("ProfileStore"))
 local DataService = {}
 
 local TEMPLATE = {
+	Version = 0, -- schema version; 0 = saved before versioning (Reconcile fills it in), migrate() raises it
+	FirstJoin = 0, -- os.time() of the first load
+	Shinies = 0, -- not earned anywhere yet
+	-- Lifetime counters, added at each final whistle (ProgressService.reward). Banked: count by food id.
+	-- HeaviestBank: the Weight of the heaviest fresh loot banked. Version 1 kept stat levels here (migrate drops them).
+	Stats = {
+		MatchesPlayed = 0,
+		MatchesWon = 0,
+		Banked = {},
+		RaidsCompleted = 0,
+		TimesRaided = 0,
+		TimesSwatted = 0,
+		HawkCaught = 0,
+		SeagullLost = 0,
+		HeaviestBank = 0,
+	},
+	Birds = {}, -- the bird collection: ["Food_Rarity"] = { Count, First, Best } (AlbumService)
+	Settings = {}, -- nothing yet
 	Crumbs = 0, -- open-world wallet; kept but unused in match mode
-	Stats = { Lift = 1, Speed = 1, Stamina = 1, Grip = 1 }, -- saved stat levels; kept but not applied in match mode
 	Trophies = {}, -- open-world trophies; kept but unused in match mode
 	Initialized = false,
 	XP = 0, -- from matches (Config.Progress)
@@ -40,7 +61,7 @@ local TEMPLATE = {
 }
 -- What "reset my profile" (admin panel) puts back to the template.
 -- Weekly (ProgressService, only while Config.WeeklyQuests is on) has no template entry, so a reset removes it.
-local PROGRESS_KEYS = { "XP", "GuideDone", "Level", "Feathers", "Skills", "Species", "Cosmetics", "Records", "Quests", "Weekly" }
+local PROGRESS_KEYS = { "XP", "GuideDone", "Level", "Feathers", "Skills", "Species", "Cosmetics", "Records", "Quests", "Weekly", "Shinies", "Stats", "Birds", "Settings" }
 
 local function deepCopy(value)
 	if type(value) ~= "table" then
@@ -59,7 +80,25 @@ local profiles: { [Player]: any } = {}
 local api = {
 	ReleaseNest = function(_player: Player) end,
 	OnLoaded = function(_player: Player) end, -- the profile is ready (ProgressService)
+	Notify = function(_player: Player, _text: string) end,
 }
+
+-- Steps a loaded profile up to Config.Data.SchemaVersion. Each step only adds or moves; it never empties progress.
+local function migrate(data)
+	if data.Version < 2 then
+		-- 2: Stats becomes lifetime counters. The old stat levels (unused since match mode) go; matches and wins
+		-- start from the Records the menu already kept.
+		for _, key in { "Lift", "Speed", "Stamina", "Grip" } do
+			data.Stats[key] = nil
+		end
+		data.Stats.MatchesPlayed = math.max(data.Stats.MatchesPlayed, data.Records.Matches)
+		data.Stats.MatchesWon = math.max(data.Stats.MatchesWon, data.Records.Wins)
+	end
+	data.Version = math.max(data.Version, Config.Data.SchemaVersion) -- never lowers a newer profile (rollback)
+	if data.FirstJoin == 0 then
+		data.FirstJoin = os.time()
+	end
+end
 
 local function setGuide(player: Player, data)
 	player:SetAttribute("Guide", (Config.Guide.ForceShow or not data.GuideDone) or nil) -- GuideClient runs the guide while this is true
@@ -67,7 +106,7 @@ end
 
 local function onPlayerAdded(player: Player)
 	local profile = if Config.Data.DebugForceLoadFail
-		then nil -- testing aid: behave exactly like a failed load
+		then (task.wait(Config.Data.DebugFailSeconds) and nil) -- testing aid: behave like a failed load (nil after a wait)
 		else store:StartSessionAsync("Player_" .. player.UserId, {
 			Cancel = function()
 				return player.Parent ~= Players
@@ -75,12 +114,30 @@ local function onPlayerAdded(player: Player)
 		})
 	if not profile then
 		if player.Parent == Players then
-			player:Kick(Config.Data.KickMessage)
+			-- Play on a blank copy that is never written: the real profile stays as it was.
+			local data = deepCopy(TEMPLATE)
+			migrate(data)
+			profiles[player] = { Data = data, Unsaved = true }
+			data.Initialized = true
+			setGuide(player, data)
+			player:SetAttribute("SaveOff", true) -- for playtest checks
+			player:SetAttribute("DataLoaded", true)
+			api.OnLoaded(player)
+			task.spawn(function() -- toasts show on the HUD, which the menu hides: wait until the bird is in the park
+				while player.Parent == Players and player:GetAttribute("InMenu") do
+					player:GetAttributeChangedSignal("InMenu"):Wait()
+				end
+				task.wait(Config.Data.NoSaveToastDelay)
+				if player.Parent == Players then
+					api.Notify(player, Config.Data.NoSaveMessage)
+				end
+			end)
 		end
 		return
 	end
 	profile:AddUserId(player.UserId) -- GDPR
 	profile:Reconcile()
+	migrate(profile.Data)
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil
 		if player.Parent == Players then
@@ -133,7 +190,7 @@ function DataService.onLeave(player: Player)
 	api.ReleaseNest(player)
 	local profile = profiles[player]
 	profiles[player] = nil
-	if profile then
+	if profile and not profile.Unsaved then
 		profile:EndSession()
 	end
 end
@@ -142,11 +199,25 @@ function DataService.isLoaded(player: Player): boolean
 	return profiles[player] ~= nil
 end
 
+-- False while the player plays on an unsaved copy (the load failed).
+function DataService.isSaving(player: Player): boolean
+	local profile = profiles[player]
+	return profile ~= nil and not profile.Unsaved
+end
+
+-- Writes the profile now (match end); the session stays open.
+function DataService.save(player: Player)
+	local profile = profiles[player]
+	if profile and not profile.Unsaved and profile:IsActive() then
+		profile:Save()
+	end
+end
+
 function DataService.init(options)
 	for key in api do
 		api[key] = options[key] or api[key]
 	end
-	store = ProfileStore.New(Config.Data.StoreName, TEMPLATE)
+	store = ProfileStore.New(if RunService:IsStudio() then Config.Data.StudioStoreName else Config.Data.StoreName, TEMPLATE)
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do

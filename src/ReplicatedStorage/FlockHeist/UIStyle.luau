@@ -1484,6 +1484,37 @@ UIStyle.Results = {
 	BirdTurn = 20, -- degrees: second and third turn a little toward first
 	CrownLift = 0.5, -- studs above the bird
 	CrownSize = 1.4, -- studs
+	-- Chick mode's bird reveal (one section of the rewards panel) and the ALBUM button under the rewards.
+	RevealHeight = 60,
+	RevealBird = 52, -- the placeholder bird, tinted with the kind's colour
+	RevealCrown = 22, -- the Champion crown over the bird
+	RevealNameTop = 2, -- the name, two lines at most...
+	RevealNameHeight = 32,
+	RevealSizeTop = 36, -- ...then the size and NEW!
+	RevealSizeHeight = 16,
+	AlbumButtonHeight = 34,
+}
+
+-- The bird album (MatchClient): a panel over the results and the menu, a grid of kind x rarity slots, the story below.
+UIStyle.Album = {
+	DisplayOrder = 7, -- over the menu (6)
+	Dim = 0.45, -- the screen behind
+	Width = 460,
+	Height = 340,
+	Pad = 12,
+	TitleHeight = 28,
+	Close = 28,
+	Cell = Vector2.new(100, 74), -- four across: one row per kind, Common to Rainbow
+	CellGap = 6,
+	CellBird = 34,
+	CellInset = 6, -- bird from the top, name from the bottom
+	CellNameHeight = 24,
+	CellNameSide = 8, -- the name's width is the cell's less this
+	CountSize = Vector2.new(30, 14), -- "x3", top right
+	CountInset = Vector2.new(6, 4),
+	StoryHeight = 64,
+	LockedTint = Color3.fromRGB(110, 110, 120), -- an undiscovered slot...
+	LockedFade = 0.5, -- ...faded, so it reads grey
 }
 
 return UIStyle

@@ -204,7 +204,7 @@ CargoService.init({
 		elseif roll and Config.getRarity(roll).Announce and carriers[1] then
 			announce(string.format("%s banked a %s %s!", carriers[1].DisplayName, string.upper(roll), string.lower(def.Name)), "Reward", "Star")
 		end
-		MatchService.onBanked(carriers, def.Weight, value)
+		MatchService.onBanked(carriers, def.Weight, value, def.Id)
 		if MatchService.isRunning() then
 			for _, player in carriers do
 				if not Birds.isBot(player) then -- bots' results never count for quests
@@ -322,6 +322,7 @@ ProgressService.init({
 DataService.init({
 	ReleaseNest = NestService.release,
 	OnLoaded = ProgressService.onLoaded,
+	Notify = notify, -- the "won't be saved" toast
 })
 
 RaidFairness.init({
@@ -357,6 +358,7 @@ WorldEvents.init({
 	Announce = announce,
 	IsCarrying = CargoService.isCarrying,
 	Catch = function(player: Player, from: Vector3) -- the hawk caught a bird: loot drops (no Grip), part of the flock scatters, it tumbles
+		MatchService.onMishap(player, "Hawked")
 		CargoService.hit(player)
 		local dropped = CargoService.forceDrop(player, Config.Timeline.Hawk.StunSeconds)
 		local scattered = scatterPigeons(player)
@@ -453,11 +455,11 @@ MatchService.init({
 		StatService.setLevels(player, {})
 	end,
 	NestOf = NestService.nestOf,
-	Reward = function(player: Player, rank: number, score: number)
+	Reward = function(player: Player, rank: number, score: number, done, place: number)
 		if Birds.isBot(player) then
-			return { Xp = 0, Feathers = 0, Saved = false } -- bots earn no XP or Feathers
+			return { Xp = 0, Feathers = 0, Saved = false } -- bots earn no XP or Feathers, and have no profile
 		end
-		return ProgressService.reward(player, rank, score)
+		return ProgressService.reward(player, rank, score, done, place, ChickService.isOn())
 	end,
 	EnterMatch = function(player: Player): boolean
 		return Birds.isBot(player) or ProgressService.onMatchStart(player) -- bots have no menu
@@ -493,7 +495,13 @@ LeafService.init() -- InLeaves on every bird, before the seagull and the hawk re
 SeagullService.init({
 	Layout = layout,
 	GetAirborneCarriers = CargoService.getAirborneCarriers,
-	Steal = CargoService.steal,
+	Steal = function(player: Player, thief: BasePart, offset: CFrame)
+		local cargo = CargoService.steal(player, thief, offset)
+		if cargo then
+			MatchService.onMishap(player, "Gulled")
+		end
+		return cargo
+	end,
 	Release = CargoService.release,
 	Notify = notify,
 })
@@ -503,6 +511,7 @@ HumanService.init({
 	GetGuardedCarriers = CargoService.getGuardedCarriers,
 	AddHeldLoot = CargoService.addHeldCargo,
 	Swat = function(player: Player, human)
+		MatchService.onMishap(player, "Swatted")
 		CargoService.hit(player) -- slices fall even when Grip holds on
 		local dropped = CargoService.forceDrop(player, Config.Human.DizzySeconds, true) -- Grip applies to human swats only
 		local scattered = scatterPigeons(player)

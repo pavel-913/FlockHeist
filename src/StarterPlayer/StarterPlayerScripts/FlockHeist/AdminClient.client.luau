@@ -461,7 +461,8 @@ do
 	sendButton(gives, "+" .. Admin.XpStep .. " XP", "GiveXp")
 	sendButton(gives, "+" .. Admin.FeatherStep .. " Feathers", "GiveFeathers")
 	sendButton(gives, "Unlock all nodes", "UnlockNodes")
-	sendButton(gives, "Reset my profile", "ResetProfile", nil, true, true)
+	sendButton(gives, "Grant test bird", "GrantBird", nil, false, true)
+	sendButton(gives, "Wipe my profile", "ResetProfile", nil, true, true)
 end
 
 -- Bird size

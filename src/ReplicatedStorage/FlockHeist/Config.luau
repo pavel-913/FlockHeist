@@ -733,11 +733,65 @@ end
 
 -- Saving (ProfileStore). Changing StoreName starts everyone from scratch: use it to wipe test data.
 Config.Data = {
-	StoreName = "FlockHeist_Test_v1",
-	KickMessage = "Your Flock Heist save could not be loaded, so nothing was changed. Please rejoin in a minute.",
+	StoreName = "FlockHeist_Test_v1", -- the live game's store
+	StudioStoreName = "FlockHeist_Studio_v1", -- Studio playtests use this one, so tests never touch live saves
+	SchemaVersion = 2, -- DataService.migrate steps older profiles up to this (2: lifetime Stats, Birds, Shinies, Settings)
+	NoSaveMessage = "Your progress couldn't be loaded, so it won't be saved this session.",
+	NoSaveToastDelay = 2, -- seconds after the bird first enters the park (the menu hides toasts)
 	SessionEndedMessage = "Your Flock Heist save was opened somewhere else. Please rejoin.",
-	DebugForceLoadFail = false, -- testing aid: true makes every load fail, to see the kick message. Keep false
+	DebugForceLoadFail = false, -- testing aid: true makes every load fail (play on, nothing saved). Keep false
+	DebugFailSeconds = 3, -- ...after this long, as a real failed load takes seconds of retries
 }
+
+-- The bird collection (chick mode only): at the final whistle each real player scoring MinScore or more gets one
+-- grown-up bird, a record with no gameplay effect (AlbumService). Album slot = kind + rarity.
+Config.Collection = {
+	MinScore = 30,
+	TopFoods = 3, -- foods listed in a bird's story
+	-- Rarity: the first rule whose share of the score came from items of that rarity or better (Config.Rarity order)
+	Rarities = {
+		{ Id = "Rainbow", Share = 0.15 },
+		{ Id = "Golden", Share = 0.25 },
+		{ Id = "Shiny", Share = 0.30 },
+	}, -- otherwise Common
+	-- Size: score / Config.Chick.FullSizeScore below Below; the last has none
+	Sizes = {
+		{ Name = "Small", Below = 0.25 },
+		{ Name = "Plump", Below = 0.6 },
+		{ Name = "Chonky", Below = 1 },
+		{ Name = "Absolute Unit" },
+	},
+	-- Kind: the food with the most swallowed value this match. Every Config.Loot id needs one (self-check below).
+	-- Colour: the food's main colour (Config.Loot Color). Order here is the album's order.
+	Kinds = {
+		{ Food = "Fry", Name = "Fry Pigeon", Color = Color3.fromRGB(245, 205, 70) },
+		{ Food = "HotDog", Name = "Hot Dog Pigeon", Color = Color3.fromRGB(205, 110, 70) },
+		{ Food = "Pizza", Name = "Pizza Pigeon", Color = Color3.fromRGB(235, 150, 60) },
+		{ Food = "Soda", Name = "Soda Pigeon", Color = Color3.fromRGB(70, 160, 230) },
+		{ Food = "Bread", Name = "Bread Pigeon", Color = Color3.fromRGB(222, 184, 135) },
+		{ Food = "Cake", Name = "Cake Pigeon", Color = Color3.fromRGB(250, 240, 245) },
+		{ Food = "Pretzel", Name = "Pretzel Pigeon", Color = Color3.fromRGB(165, 95, 40) },
+		{ Food = "Watermelon", Name = "Melon Pigeon", Color = Color3.fromRGB(60, 150, 70) },
+		{ Food = "PicnicBasket", Name = "Picnic Pigeon", Color = Color3.fromRGB(190, 140, 80) },
+		{ Food = "Donut", Name = "Donut Pigeon", Color = Color3.fromRGB(255, 127, 174) },
+	},
+}
+
+-- The collection kind for a food id, or nil.
+function Config.birdKind(food: string)
+	for _, kind in Config.Collection.Kinds do
+		if kind.Food == food then
+			return kind
+		end
+	end
+	return nil
+end
+
+-- "Golden Pizza Pigeon"; Common has no prefix.
+function Config.birdName(food: string, rarity: string): string
+	local kind = Config.birdKind(food)
+	return (if rarity ~= "Common" then rarity .. " " else "") .. (if kind then kind.Name else food)
+end
 
 -- The first-minute guide (UI Design Spec section 5): only in a player's first match ever.
 Config.Guide = {
@@ -1537,5 +1591,11 @@ do
 	assert(Config.climbSpeedShare(0, steepest) == 1 and Config.climbSpeedShare(-0.5, steepest) == 1, "Config.climbSpeedShare: level and descending are full speed")
 	assert(near(Config.climbSpeedShare(steepest, steepest), B.ClimbSpeedShare), "Config.climbSpeedShare: the steepest climb is ClimbSpeedShare")
 end
+
+-- Self-check: every food has a collection kind.
+for _, loot in Config.Loot do
+	assert(Config.birdKind(loot.Id), "Config.Collection.Kinds needs a kind for " .. loot.Id)
+end
+assert(Config.birdName("Pizza", "Golden") == "Golden Pizza Pigeon" and Config.birdName("Fry", "Common") == "Fry Pigeon", "Config.birdName self-check")
 
 return Config

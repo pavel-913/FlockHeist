@@ -25,6 +25,7 @@ local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 
 local here = script.Parent
+local AlbumService = require(here:WaitForChild("AlbumService"))
 local DataService = require(here:WaitForChild("DataService"))
 local MatchService = require(here:WaitForChild("MatchService"))
 local StatService = require(here:WaitForChild("StatService"))
@@ -80,6 +81,8 @@ local function push(player: Player, data)
 		Species = data.Species,
 		Cosmetics = data.Cosmetics,
 		Records = data.Records,
+		Stats = data.Stats,
+		Birds = data.Birds, -- the album (MatchClient)
 		Quests = data.Quests,
 		Weekly = if Config.WeeklyQuests.Enabled then weeklyOf(data) else nil,
 	})
@@ -262,7 +265,8 @@ local function matchXp(score: number, rank: number, first: boolean): number
 	return (score // P.CrumbsPerXp + P.FinishXp + (P.PlaceXp[rank] or 0)) * (if first then P.FirstMatchXp else 1)
 end
 
-function ProgressService.reward(player: Player, rank: number, score: number)
+-- `done`: MatchService's counts for this match; `place`: overall place (bots included); `chick`: chick mode ran.
+function ProgressService.reward(player: Player, rank: number, score: number, done, place: number, chick: boolean)
 	local placed = score > 0 -- standing still earns no bonus
 	local feathers = score // P.CrumbsPerFeather + (if placed then P.PlaceFeathers[rank] or 0 else 0)
 	local data = DataService.data(player)
@@ -280,8 +284,26 @@ function ProgressService.reward(player: Player, rank: number, score: number)
 	records.Matches += 1
 	records.Wins += if rank == 1 and placed then 1 else 0
 	records.BestScore = math.max(records.BestScore, score)
+	local stats = data.Stats -- lifetime counters
+	stats.MatchesPlayed += 1
+	stats.MatchesWon += if rank == 1 and placed then 1 else 0
+	for food, count in done.Banked do
+		stats.Banked[food] = (stats.Banked[food] or 0) + count
+	end
+	stats.RaidsCompleted += done.Raids
+	stats.TimesRaided += done.Raided
+	stats.TimesSwatted += done.Swatted
+	stats.HawkCaught += done.Hawked
+	stats.SeagullLost += done.Gulled
+	stats.HeaviestBank = math.max(stats.HeaviestBank, done.BiggestBank)
+	local bird = if chick then AlbumService.hatch(done, score, place, os.time()) else nil
+	local reveal = nil
+	if bird then
+		reveal = { Kind = bird.Kind, Rarity = bird.Rarity, Size = bird.Size, Champion = bird.Champion, New = AlbumService.add(data.Birds, bird) }
+	end
 	ProgressService.addQuest(player, "Matches", 1) -- pushes
-	return { Xp = xp, Feathers = feathers, LevelUp = levelUp, FirstToday = first, Saved = true }
+	DataService.save(player)
+	return { Xp = xp, Feathers = feathers, LevelUp = levelUp, FirstToday = first, Level = data.Level, Bird = reveal, Saved = DataService.isSaving(player) }
 end
 
 -- Counts `amount` of `stat` into one quest table (daily or weekly); a quest reaching its goal pays its Feathers once.
@@ -344,6 +366,21 @@ function ProgressService.adminReset(player: Player): string
 	end
 	push(player, DataService.data(player))
 	return "Profile reset (this match keeps its skills; the first-match guide is back)"
+end
+
+-- Admin: a random bird for the album (a test record; it never affects play).
+function ProgressService.adminGrantBird(player: Player): string
+	local data = DataService.data(player)
+	if not data then
+		return "Profile not loaded"
+	end
+	local kinds, tiers = Config.Collection.Kinds, Config.Rarity.Tiers
+	local food, rarity = kinds[math.random(#kinds)].Food, tiers[math.random(#tiers)].Id
+	local score = math.random(Config.Collection.MinScore, Config.Chick.FullSizeScore)
+	local bird = AlbumService.hatch({ Food = { [food] = score }, Rarity = { [rarity] = score }, Victims = {} }, score, 1, os.time())
+	local new = AlbumService.add(data.Birds, bird)
+	push(player, data)
+	return string.format("%s%s (%s)", Config.birdName(food, bird.Rarity), if new then " NEW" else "", bird.Size)
 end
 
 function ProgressService.adminUnlockAll(player: Player): string

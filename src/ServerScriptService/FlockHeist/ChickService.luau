@@ -47,7 +47,7 @@ local api = {
 	RestingCount = function(_nest): number
 		return 0
 	end,
-	OnSwallowed = function(_player: Player, _amount: number) end, -- match log
+	OnSwallowed = function(_player: Player, _amount: number, _food: string, _rarity: string) end, -- match log, collection
 	Notify = function(_player: Player, _text: string) end,
 	Running = function(): boolean -- the match clock is running (not paused, not between matches)
 		return true
@@ -145,7 +145,7 @@ local function gulp(cargo)
 	for player, amount in plate.Payouts do
 		if player.Parent and amount > 0 then
 			addCrumbs(player, amount)
-			api.OnSwallowed(player, amount)
+			api.OnSwallowed(player, amount, cargo.Def.Id, cargo.Rarity or "Common")
 			api.Notify(player, string.format(if player == cargo.Trophy.Owner then "Your chick ate it! +%d" else "A chick ate food you carried! +%d", amount))
 		end
 	end

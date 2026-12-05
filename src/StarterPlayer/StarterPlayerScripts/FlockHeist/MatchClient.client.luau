@@ -2,7 +2,10 @@
 -- MatchClient (match experiment): the match HUD, built with UIStyle.
 --
 --   Results       at match end (UI Kit v1): the top three birds on a 3D podium on the plaza with name plates, the place
---                 ribbon, your rewards (XP, Feathers, an award, a level-up) and CONTINUE, which opens the menu (MenuClient).
+--                 ribbon, your rewards (XP, Feathers, an award, your Bird Level or a level-up, chick mode's grown-up bird)
+--                 and CONTINUE, which opens the menu (MenuClient). ALBUM opens the bird album over everything.
+--   Album         chick mode's bird collection (AlbumService on the server): a grid of kind x rarity slots from the
+--                 Progress remote's Birds; tap a found slot for its best bird's story.
 --   Top centre    the compass (UI Polish Spec v2; it replaced the minimap), on HudClient's top bar strip: a line with
 --                 ticks and N, E, S, W turning with the camera; markers for your nest (with distance; red flash while
 --                 raided), rares, the leader, the world event, a trophy you track (with distance), a flock scatter, and the two
@@ -63,6 +66,125 @@ local PODIUM_SLOTS = { { 1 }, { 2, 1 }, { 2, 1, 3 } }
 local MEDALS = { K.Images.MedalGold, K.Images.MedalSilver, K.Images.MedalBronze }
 local AWARD_ICONS = { ["Top Pecker"] = I.MedalGold, ["Biggest Heist"] = I.Trophy, ["Master Thief"] = I.Star, ["Biggest Flock"] = I.Flock }
 local ORDINALS = { "1st", "2nd", "3rd" }
+
+-- Album -------------------------------------------------------------------------
+local A = UIStyle.Album
+local savedBirds = {} -- the album, from the Progress remote
+remotes:WaitForChild("Progress").OnClientEvent:Connect(function(data)
+	savedBirds = data.Birds or savedBirds
+end)
+
+local albumGui = Instance.new("ScreenGui")
+albumGui.Name = "FlockHeistAlbum"
+albumGui.ResetOnSpawn = false
+albumGui.DisplayOrder = A.DisplayOrder
+albumGui.Enabled = false
+albumGui.Parent = player:WaitForChild("PlayerGui")
+UIStyle.attachScale(albumGui)
+local dim = Instance.new("TextButton") -- takes the taps behind the panel
+dim.Text = ""
+dim.AutoButtonColor = false
+dim.BackgroundColor3 = Color3.new(0, 0, 0)
+dim.BackgroundTransparency = A.Dim
+dim.Size = UDim2.fromScale(1, 1)
+dim.Parent = albumGui
+local albumPanel = UIStyle.slice({ Name = "Album", Piece = "Panel", SliceScale = K.SliceScale.Panel, Size = UDim2.fromOffset(A.Width, A.Height), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = albumGui })
+UIStyle.kitText({ Name = "Title", Text = "ALBUM", TextSize = K.Text.Title, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(0.5, 0, 0, A.TitleHeight), Position = UDim2.fromOffset(A.Pad, A.Pad), Parent = albumPanel })
+local albumCount = UIStyle.kitText({ Name = "Progress", TextSize = K.Text.Panel, Color = KC.Secondary, XAlign = Enum.TextXAlignment.Right, Size = UDim2.new(0.4, 0, 0, A.TitleHeight), Position = UDim2.new(1, -A.Pad - A.Close - A.Pad, 0, A.Pad), AnchorPoint = Vector2.new(1, 0), Parent = albumPanel })
+local albumClose = Instance.new("ImageButton")
+albumClose.Name = "Close"
+albumClose.Image = I.Close
+albumClose.BackgroundTransparency = 1
+albumClose.Size = UDim2.fromOffset(A.Close, A.Close)
+albumClose.Position = UDim2.new(1, -A.Pad, 0, A.Pad)
+albumClose.AnchorPoint = Vector2.new(1, 0)
+albumClose.Parent = albumPanel
+albumClose.Activated:Connect(function()
+	albumGui.Enabled = false
+end)
+local grid = Instance.new("ScrollingFrame")
+grid.Name = "Grid"
+grid.BackgroundTransparency = 1
+grid.BorderSizePixel = 0
+grid.ScrollBarThickness = 6
+grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
+grid.CanvasSize = UDim2.new()
+grid.Position = UDim2.fromOffset(A.Pad, A.Pad + A.TitleHeight + A.Pad)
+grid.Size = UDim2.new(1, -2 * A.Pad, 1, -(3 * A.Pad + A.TitleHeight + A.StoryHeight + A.Pad))
+grid.Parent = albumPanel
+local layout = Instance.new("UIGridLayout")
+layout.CellSize = UDim2.fromOffset(A.Cell.X, A.Cell.Y)
+layout.CellPadding = UDim2.fromOffset(A.CellGap, A.CellGap)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = grid
+local story = UIStyle.kitText({ Name = "Story", Text = "", TextSize = K.Text.Small, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -2 * A.Pad, 0, A.StoryHeight), Position = UDim2.new(0, A.Pad, 1, -A.Pad), AnchorPoint = Vector2.new(0, 1), Parent = albumPanel })
+story.TextWrapped = true
+story.TextYAlignment = Enum.TextYAlignment.Top
+
+local function foodName(id: string): string
+	for _, loot in Config.Loot do
+		if loot.Id == id then
+			return loot.Name
+		end
+	end
+	return id
+end
+
+local function birdIcon(color: Color3, size: number, parent: Instance, position: UDim2, anchor: Vector2): ImageLabel
+	local icon = UIStyle.icon({ Name = "Bird", Image = I.Bird, Size = UDim2.fromOffset(size, size), Position = position, AnchorPoint = anchor, Parent = parent })
+	icon.ImageColor3 = color
+	return icon
+end
+
+local function storyText(food: string, rarity: string, slot): string
+	local best = slot.Best
+	local s = best.Story
+	local foods = {}
+	for _, id in s.Top do
+		table.insert(foods, foodName(id))
+	end
+	local lines = {
+		string.format("%s, %s%s. Score %d, %s place, %s.", Config.birdName(food, rarity), best.Size, if best.Champion then ", Champion" else "", s.Score, ORDINALS[s.Rank] or (s.Rank .. "th"), os.date("%d %b %Y", s.Date)),
+		"Ate most: " .. table.concat(foods, ", ") .. (if s.Victim then ". Raided most from " .. s.Victim .. "." else "."),
+		string.format("Hatched %d time%s, first on %s.", slot.Count, if slot.Count == 1 then "" else "s", os.date("%d %b %Y", slot.First)),
+	}
+	return table.concat(lines, "\n")
+end
+
+local function openAlbum()
+	for _, child in grid:GetChildren() do
+		if child ~= layout then
+			child:Destroy()
+		end
+	end
+	story.Text = "Tap a bird to see its story."
+	local found, total = 0, 0
+	for kindIndex, kind in Config.Collection.Kinds do
+		for tierIndex, tier in Config.Rarity.Tiers do
+			total += 1
+			local slot = savedBirds[kind.Food .. "_" .. tier.Id]
+			local cell = UIStyle.slice({ Name = kind.Food .. "_" .. tier.Id, Piece = "Navy", Button = slot ~= nil, SliceScale = K.SliceScale.Button, Parent = grid })
+			cell.LayoutOrder = kindIndex * 10 + tierIndex
+			if slot then
+				found += 1
+				birdIcon(kind.Color, A.CellBird, cell, UDim2.new(0.5, 0, 0, A.CellInset), Vector2.new(0.5, 0))
+				local name = UIStyle.kitText({ Text = Config.birdName(kind.Food, tier.Id), TextSize = K.Text.Small, Size = UDim2.new(1, -A.CellNameSide, 0, A.CellNameHeight), Position = UDim2.new(0.5, 0, 1, -A.CellInset), AnchorPoint = Vector2.new(0.5, 1), Parent = cell })
+				name.TextWrapped = true
+				name.TextScaled = true
+				UIStyle.kitText({ Text = "x" .. slot.Count, TextSize = K.Text.Small, Color = C.Yellow, XAlign = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(A.CountSize.X, A.CountSize.Y), Position = UDim2.new(1, -A.CountInset.X, 0, A.CountInset.Y), AnchorPoint = Vector2.new(1, 0), Parent = cell })
+				cell.Activated:Connect(function()
+					story.Text = storyText(kind.Food, tier.Id, slot)
+				end)
+			else
+				cell.ImageColor3 = A.LockedTint
+				cell.ImageTransparency = A.LockedFade
+				UIStyle.kitText({ Text = "?", TextSize = K.Text.Title, Size = UDim2.fromScale(1, 1), Parent = cell })
+			end
+		end
+	end
+	albumCount.Text = string.format("%d / %d", found, total)
+	albumGui.Enabled = true
+end
 
 local function ordinal(n: number): string
 	return ORDINALS[n] or (tostring(n) .. "th")
@@ -378,6 +500,9 @@ local function showResults(list)
 		if mine.Saved == false then
 			row(K.Images.Warning, "Not saved this time")
 		end
+		if not mine.LevelUp and mine.Level then
+			row(K.Images.Star, "Bird Level", tostring(mine.Level))
+		end
 		if mine.LevelUp then
 			-- A thin line, then the burst with the new level, LEVEL UP!, your XP in the new level and the skill point.
 			local rule = Instance.new("Frame")
@@ -423,6 +548,34 @@ local function showResults(list)
 			end
 			y += R.LevelRowHeight
 		end
+		local bird = mine.Bird
+		if bird then
+			-- Chick mode: the grown-up bird. The placeholder bird in the kind's colour, a crown for a Champion, its name
+			-- ("Golden Pizza Pigeon"), its size and NEW! for the first in its album slot.
+			local kind = Config.birdKind(bird.Kind)
+			local reveal = Instance.new("Frame")
+			reveal.Name = "Bird"
+			reveal.BackgroundTransparency = 1
+			reveal.Size = UDim2.new(1, -2 * R.PanelPad, 0, R.RevealHeight)
+			reveal.Position = UDim2.fromOffset(R.PanelPad, y + R.RuleGap)
+			reveal.Parent = rewards
+			local icon = birdIcon(if kind then kind.Color else C.White, R.RevealBird, reveal, UDim2.fromScale(0, 0.5), Vector2.new(0, 0.5))
+			if bird.Champion then
+				UIStyle.icon({ Image = I.Crown, Size = UDim2.fromOffset(R.RevealCrown, R.RevealCrown), Position = UDim2.fromScale(1, 0), AnchorPoint = Vector2.new(0.75, 0.1), Parent = icon })
+			end
+			local left = R.RevealBird + R.RowIconGap
+			local name = UIStyle.kitText({ Text = Config.birdName(bird.Kind, bird.Rarity), TextSize = K.Text.Panel, Color = C.Yellow, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -left, 0, R.RevealNameHeight), Position = UDim2.fromOffset(left, R.RevealNameTop), Parent = reveal })
+			name.TextWrapped = true
+			UIStyle.kitText({ Text = bird.Size .. (if bird.New then "  NEW!" else ""), TextSize = K.Text.Small, Color = if bird.New then C.Yellow else KC.Secondary, XAlign = Enum.TextXAlignment.Left, Size = UDim2.new(1, -left, 0, R.RevealSizeHeight), Position = UDim2.fromOffset(left, R.RevealSizeTop), Parent = reveal })
+			y += R.RevealHeight + 2 * R.RuleGap
+		end
+	end
+	-- ALBUM only when there is something to see: a bird this match, or birds saved before.
+	if (mine and mine.Bird) or next(savedBirds) ~= nil then
+		local albumButton = UIStyle.slice({ Name = "AlbumButton", Piece = "Navy", Button = true, SliceScale = K.SliceScale.Button, Size = UDim2.new(1, -2 * R.PanelPad, 0, R.AlbumButtonHeight), Position = UDim2.fromOffset(R.PanelPad, y + R.RuleGap), Parent = rewards })
+		UIStyle.kitText({ Text = "ALBUM", TextSize = K.Text.Button, Size = UDim2.fromScale(1, 0.85), Parent = albumButton })
+		albumButton.Activated:Connect(openAlbum)
+		y += R.AlbumButtonHeight + R.RuleGap
 	end
 	local columnLeft = layoutColumn(y + R.PanelPad)
 

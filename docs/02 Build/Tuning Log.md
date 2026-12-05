@@ -1,6 +1,6 @@
 ---
 tags: [build, tuning]
-updated: 2026-11-29
+updated: 2026-12-05
 ---
 
 # Tuning Log
@@ -9,6 +9,9 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-12-05 | Chick.EatBaseSeconds, EatMaxSeconds | 8, 120 | 45, 150 | Pavel's hand-play of chick mode: plates were nearly always empty, nothing to raid. 5-min chick soak after: plates averaged 1.5 items, 2 raids |
+| 2026-12-05 | Chick.PriceMultiplier | (new) | 0.2 | Chick-mode scores are about a fifth of the old mode's (soak winners 94 vs 638), so Upgrades prices were 5x too dear. Lift level 2: 32 → 6 |
+| 2026-12-05 | Collection (whole table), Data.StudioStoreName, SchemaVersion, NoSaveMessage, NoSaveToastDelay, DebugFailSeconds | (new) | see Config | Saving and the bird collection. Starting values from the brief; not tuned by playtest. See "Collection and saving values" below |
 | 2026-12-05 | Chick (whole table), Match.LogSampleSeconds, LogLeaderCheckSeconds, Hud.PlateIcon, Sounds.Gulp, Sounds.Cheep | (new) | see Config | Chick mode experiment, off by default. Starting values from the spec; FullSizeScore 200 from the 5-min chick bot soak (winner 94, so a 10-min winner lands near full size). See "Chick mode values" below |
 | 2026-12-04 | Bird.GroundProbe (BirdClient ground check: ray to ball) | thin ray | 0.8 studs radius | Pavel: wings opened while walking with WASD. Tested: 0 of 152 walking frames on the nest and 0 of 151 on the lawn showed spread wings |
 | 2026-12-03 | Bots.Personalities.Coward.HomeRadius | 130 | 230 | Soak test: nests sit at the park edge, 0 to 2 foods within 130 studs (Nest6 none); Cowards banked 0 to 1 in 3.5 min. At 230 every nest has 6+ foods; Cowards banked 4 and 2 in 5 min |
@@ -120,6 +123,23 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 Related: [[Prototype 0 Plan]], [[Playtest Checklist]]
 
+## Collection and saving values
+
+`Config.Collection` (chick mode only, a record with no gameplay effect) and `Config.Data`. See [[Architecture]] "How saving and the album work".
+
+| Setting | What it does | Safe range | Change it when |
+| --- | --- | --- | --- |
+| Chick.PriceMultiplier * | Every in-match Crumb price (Upgrades panel) x this while chick mode runs. Live from the admin Chick tab | 0.1 to 0.5 | Birds max their stats by mid-match: raise. Nobody can afford a level before the 5-minute mark: lower |
+| Collection.MinScore | Score needed to hatch a bird at the whistle | 10 to 100 | Idle or late players get birds too easily: raise. Real players often leave with nothing: lower |
+| Collection.TopFoods | Foods listed in a bird's story | 1 to 5 | Look only |
+| Collection.Rarities Share | Share of the score from Rainbow (0.15), Golden-or-better (0.25), Shiny-or-better (0.30) for that rarity | 0.05 to 0.5 | One slot fills every match: raise its share. A rarity never shows in a week of play: lower |
+| Collection.Sizes Below | Score / Chick.FullSizeScore cut-offs: Small 0.25, Plump 0.6, Chonky 1 | ascending, 0.1 to 1.5 | Almost every bird is Absolute Unit: raise the cut-offs (or FullSizeScore). Almost all are Small: lower |
+| Collection.Kinds | Name and colour per food; album order | one per Config.Loot id (self-check) | A new food is added: see [[How to Add a Collectible Kind]] |
+| Data.StoreName / StudioStoreName | Live store / Studio store | names | Only to start fresh: a new name abandons every save in the old one |
+| Data.SchemaVersion | Version migrate() raises profiles to | +1 per change | The profile shape changes: add a migrate step |
+| Data.NoSaveToastDelay | Seconds after entering the park before the "won't be saved" toast | 1 to 5 | The toast is lost under the start-of-match toasts: raise |
+| Data.DebugForceLoadFail, DebugFailSeconds | Testing aid: every load fails after this wait | false; 1 to 5 | Keep false outside a test |
+
 ## Chick mode values
 
 `Config.Chick`, used only while `Enabled` is true. The four marked * can be changed live in the admin panel's Chick tab (they apply to food banked from then on). See [[Chick Mode Design]].
@@ -127,7 +147,7 @@ Related: [[Prototype 0 Plan]], [[Playtest Checklist]]
 | Setting | What it does | Safe range | Change it when |
 | --- | --- | --- | --- |
 | Enabled | The switch, read at each match start | true / false | You want the other mode next match |
-| EatBaseSeconds * | Eat time for food worth nothing | 4 to 30 | Plates are always empty and nobody raids: raise. Food sits so long nobody's score moves: lower |
+| EatBaseSeconds * | Eat time for food worth nothing | 20 to 120 | Plates are always empty and nobody raids: raise. Food sits so long nobody's score moves: lower |
 | EatSecondsPerValue * | Extra eat seconds per Crumb of value | 0.3 to 3 | Big food is eaten before anyone can raid it: raise. A cake blocks a plate for minutes: lower |
 | EatMaxSeconds * | Cap on eat time | 30 to 300 | Rare or Order Up food is eaten too fast to steal: raise. One item lingers half the match: lower |
 | FirstBankInstant | First bank of a match into each nest is eaten at once | true / false | New players' first bank feels like nothing happened: keep true |

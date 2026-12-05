@@ -7,6 +7,18 @@ updated: 2026-12-05
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-05: Saves split by Studio and live; a failed load plays unsaved
+
+**Decision:** Studio uses the store "FlockHeist_Studio_v1", live servers keep "FlockHeist_Test_v1". A failed load no longer kicks: the player plays on a copy that is never written, with one toast. Profiles carry a schema Version and a migrate() step; version 2 turns Stats into lifetime counters and drops the old stat levels.
+**Why:** Studio tests must never touch live saves, and players should not be locked out by a DataStore outage.
+**Trade-off:** Progress made in Studio before this lives in the old store only. Progress made while a load failed is lost. Dropping the old stat levels cannot be undone, but nothing has read them since match mode.
+
+## 2026-12-05: The bird collection is a record only
+
+**Decision:** Chick mode hatches one bird per real player with 30+ score at the whistle. Album slots are kind + rarity with a count, first date and best specimen only. Champion means first overall, bots included. XP values stay in `Config.Progress` (not moved to a new `Config.XP`).
+**Why:** Collecting gives a reason to come back without any power; keeping the album small keeps saves small.
+**Trade-off:** Renaming a food Id after release orphans its saved birds.
+
 ## 2026-12-05: Chick mode pays every carrier at the gulp
 
 **Decision:** In chick mode, a banked item records the full payout for every bird that carried it, and all of them are paid when the chick swallows it. A thief's bank replaces the payouts with the thieves' at the multipliers of that moment. The "On a roll" bank bonus is off in chick mode.
