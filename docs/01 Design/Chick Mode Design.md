@@ -341,7 +341,7 @@ Built on `experiment/match` by ChickService, with small hooks in CargoService, N
 Where the build differs from sections 3 to 5, and why:
 
 - **Full payouts:** every carrier of a banked item gets its full value when the chick swallows it, not only the nest owner. The project rule "every carrier gets the whole reward" wins over "added to the owner's score".
-- **"On a roll" bonus:** off in chick mode. It pays Crumbs at banking, which chick mode forbids. Streaks still never start, so the shutdown bonus cannot happen either.
+- **"On a roll" bonus:** (changed 2026-12-05) streaks start in chick mode too; a bank by a bird on a roll adds the +10% to that item's plate payout, fixed at banking like the other multipliers, and it is paid when the chick swallows it. The shutdown bonus (pecking a bird on a roll) pays Crumbs at once, like every peck bounty.
 - **FirstBankInstant** is per nest owner: the first fresh bank into each nest in a match is eaten at once.
 - **Admin controls** are -/+ steppers, not sliders (the panel kit has no slider). Steps and limits: `Config.Admin.ChickSliders`.
 - **Plate icon** on the HUD is the nest icon until the kit has a plate.

@@ -279,14 +279,18 @@ function CombatService.peck(pecker: Player)
 end
 
 -- Fresh loot banked, paying `value` to each carrier. A bird on a roll gets RollBonus on top;
--- StreakBanks banks inside StreakWindowSeconds start a roll.
-function CombatService.onBanked(carriers: { Player }, value: number)
+-- StreakBanks banks inside StreakWindowSeconds start a roll. Chick mode passes the item's `payouts`
+-- (paid when the chick swallows it): the bonus joins them, fixed at banking, instead of paying now.
+function CombatService.onBanked(carriers: { Player }, value: number, payouts: { [Player]: number }?)
 	local tuning = Config.Combat
 	local now = os.clock()
 	for _, player in carriers do
 		if onRoll[player] then
 			local bonus = math.floor(value * tuning.RollBonus + 0.5)
-			if bonus > 0 then
+			if bonus > 0 and payouts then
+				payouts[player] = (payouts[player] or 0) + bonus
+				api.Notify(player, string.format(tuning.RollChickText, bonus))
+			elseif bonus > 0 then
 				addCrumbs(player, bonus)
 				api.Notify(player, string.format("On a roll! +%d", bonus))
 			end

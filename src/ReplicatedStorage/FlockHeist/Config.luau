@@ -1255,6 +1255,7 @@ Config.Combat = {
 	StreakBanks = 3,
 	StreakWindowSeconds = 60,
 	RollBonus = 0.1, -- "On a roll": +10% Crumbs on every bank (rounded), until pecked or swatted
+	RollChickText = "On a roll! +%d for your chick", -- chick mode: the bonus joins that item's plate payout
 	ShutdownBonus = 30, -- Crumbs for pecking a bird that is on a roll (counts toward score); 0.6x with the value-by-weight loot
 
 	-- Leader bounty: the crown holder is worth more.
@@ -1887,7 +1888,7 @@ end
 -- Off: no rate limits and no movement check, exactly as before.
 Config.AntiCheat = {
 	Enabled = true,
-	Mode = "Correct", -- "Log": only log breaches. "Correct": also put the bird back and refuse the grab, bank,
+	Mode = "Log", -- quiet test: log only (see how often real phones exceed LagSeconds). "Log": only log breaches. "Correct": also put the bird back and refuse the grab, bank,
 	-- peck, swoop, pickup, eat or lock asked for in that moment
 	-- Movement: a distance budget that refills at the bird's top legal speed and holds at most LagSeconds of it,
 	-- so a burst of late position updates after lag passes but a teleport or a steady speed hack does not.

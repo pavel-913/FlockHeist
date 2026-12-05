@@ -34,7 +34,7 @@ local groundY = 0
 local lootFolder: Instance? = nil
 local notify = function(_player: Player, _text: string) end
 local onRobbed = function(_guardId: string, _player: Player) end
-local onBanked = function(_def, _carriers: { Player }, _value: number, _position: Vector3, _rarity: string?, _roll: string?) end
+local onBanked = function(_def, _carriers: { Player }, _value: number, _position: Vector3, _rarity: string?, _roll: string?, _payouts: { [Player]: number }?) end
 local onRecovered = function(_cargo) end
 local payoutMultiplier = function(_lootId: string, _carriers: { Player }, _nest: any?): number -- _nest: where it banks
 	return 1
@@ -453,7 +453,7 @@ local function bank(cargo, nest)
 		removeCarrier(cargo, player)
 	end
 	-- After the personal "Banked" toasts, so a server-wide message is not overwritten by them.
-	onBanked(def, carriers, value, nest.Top, cargo.Rarity, cargo.Roll)
+	onBanked(def, carriers, value, nest.Top, cargo.Rarity, cargo.Roll, if chick then payouts else nil) -- a roll bonus joins payouts
 
 	-- The loot stays on display. The park's own copy respawns as before.
 	local slot, home = Nests.claimSlot(nest, cargo.Part.Size)

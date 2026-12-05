@@ -27,7 +27,7 @@ Nothing here has been hand-played by real people yet unless it says so.
 | **Hats** | `Hats.Enabled` | on | Swoop past a human's head at speed to take their hat (no button); the human shouts and chases. Up to 5 stack on your head; a landed peck or swat knocks the top one off for anyone to pick up. 15 Crumbs per hat worn at the whistle (own results line). Mad Hatter award, lifetime HatsTaken. Bots never take hats. Admin Hats tab. Scripted tests only. [[Add a hat]] |
 | **Named pigeons** | `PigeonNames.Enabled` | on | Each flock pigeon gets a name; low-priority join, move and leave toasts. [[Add a pigeon name]] |
 | **Funny feed** | `Feed.Enabled` | on | Event lines (raid, seagull, hawk, net, burp, rare bank, craving fed) top right under the timer, outlined text, one per 1.5 s. Admin Feed tab. [[Add a feed line]] |
-| **Anti-cheat** | `AntiCheat.Enabled` | on, `Mode` "Correct" | Rate limits on every client remote; server movement check that puts a too-fast bird back and refuses the grab, bank, peck, hat, eat or lock it asked for. Never kicks. [[Security audit]] |
+| **Anti-cheat** | `AntiCheat.Enabled` | on, `Mode` **"Log"** for the quiet test | Rate limits on every client remote (on). Server movement check: in "Log" it only logs breaches (`[FlockHeist] AntiCheat breach` line, `anticheat_breach` event), so the logs show how often real phones exceed `LagSeconds` (1); "Correct" also puts a too-fast bird back and refuses the grab, bank, peck, hat, eat or lock. Never kicks. [[Security audit]] |
 | **Error guard** | (always on) | on | `Guard.run` wraps each per-bird, per-cargo, per-human and per-service step of the match loop: an error is warned (at most every `Guard.WarnEverySeconds`) and the match carries on. No rule changes. [[Architecture]] "How the match survives errors" |
 | **Performance caps** | `Performance.Enabled` | on | Looks only. Flock pigeons drawn within 220 studs and cast no shadow; trails within 180; hats wobble within 80. Low detail (auto on touch devices without a keyboard; admin Info tab: Auto, On, Off): 3 flock pigeons a bird, particles x0.4, no small-part shadows or trails, distances halved. Tested in Studio, never on a phone. [[Security audit]] |
 | Saving | `Data.LiveStoreName` "FlockHeist_Live_v1" (live, new and empty), `StudioStoreName` "FlockHeist_Studio_v1" (Studio) | on | ProfileStore, schema version 2. Saves XP, Level, Feathers, Shinies (0), skills, species, looks (collar, trail, squawk), feast tokens, quests, lifetime Stats, Birds, Settings. A failed load plays unsaved with one toast |
@@ -46,7 +46,6 @@ Nothing here has been hand-played by real people yet unless it says so.
 - Bird collection: the placeholder bird is the UI Pack's white bird icon tinted; no 3D bird. Shinies are saved as 0 and earned nowhere. Settings is an empty table.
 - Saving: no stats screen shows the lifetime Stats yet (they are saved and sent to the client).
 - Chick mode: hand-played once by Pavel (2026-12-05) before the fixes; plate icon is a placeholder (nest icon); Gulp and Cheep sounds are placeholders; the chick is a grey ball.
-- Chick mode: the "On a roll" streak cannot start (its bonus would pay at banking).
 - First minute: not hand-played yet. Analytics: never sent from a live server yet (Studio prints only).
 - "Longer lock" upgrade: not built.
 - Purchases: no real product exists yet (Ids 0), so no real purchase has been tested. Trails are plain gradients; Squawk Pack sounds are the squawk at other speeds; shop icons are the UI Pack's.
@@ -57,9 +56,9 @@ Nothing here has been hand-played by real people yet unless it says so.
 - In Studio the MatchEnd event always says "Late": the first match starts before the Studio player loads. Live, the first player of a fresh server is also "Late".
 - The guide's food pin skipped every modelled item before 2026-12-05 (their box is invisible); it now uses the grab prompt.
 - Bot stuck events: fixed (a bot landing on its own nest or perch flapped straight back up in Boost mode). Soaks after the fix: 0 with chick mode off, 1 with it on.
-- The server output shows "ContentId rbxassetid://203785492 failed: Asset type does not match" during some world events. The id is not in `src/`: something saved in the place.
+- Solved 2026-12-05: "ContentId rbxassetid://203785492 failed: Asset type does not match" is the Rojo Studio plugin's notification sound (Rojo `plugin/src/Assets.lua`), loaded once per DataModel in Studio. Nothing in the place uses it; live servers never show it.
 - The match log's "leader at 5:00" is only meaningful in matches longer than 5 minutes.
 - In chick mode with eat base 45 / max 150, plates averaged 1.5 items in a 5-min bot soak; not hand-played yet.
 - Studio playtests now save to a separate store, so Studio profiles started fresh on 2026-12-05.
-- `Raid.TestStartTrophies` is 3 and must be 0 before any public release.
+- `Raid.TestStartTrophies` is 0 (set 2026-12-05); keep it 0 for any public release.
 - Latest bot soak (2026-12-05, security audit, 30 min, 3 matches, chick mode, cravings, powers, feed, names, hats, decrees, anti-cheat on): PASS, 0 errors, 0 warnings, 220 banks, 22 raids, 2 stuck. Instances and parts fall back near the start count at each break (59,800 and 59,752 against 59,779). How: [[Run the tests]].

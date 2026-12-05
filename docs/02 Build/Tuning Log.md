@@ -9,6 +9,8 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-12-05 | AntiCheat.Mode | "Correct" | "Log" | Quiet public test: log breaches only, to see how often real phones exceed LagSeconds 1 (kept). Switch to "Correct" after a week of logs |
+| 2026-12-05 | Combat.RollChickText | (new) | "On a roll! +%d for your chick" | Chick mode: the roll bonus joins the plate payout |
 | 2026-12-05 | AntiCheat (whole table) | (new) | see Config | Security audit. BaseSpeed 110 x Tolerance 1.25 is above every legal top speed (95 dive cap); LagSeconds 1.5 → 1 after a Studio test let a 218-stud teleport through. Legal 95 studs/s for 4 s: no breach |
 | 2026-12-05 | Cargo grab reach slack | +4 inline | AntiCheat.ReachSlack 4 | Same value, moved to Config |
 | 2026-12-05 | Decrees.OutOfPool | (new) | { LowGravity = true } | Low gravity soak: 16 bot stuck events. Out of cards and random rolls; module kept |

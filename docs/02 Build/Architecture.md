@@ -288,7 +288,7 @@ Design: [[Chick Mode Design]]. Off by default; every hook below does nothing whi
 - **Whistle:** MatchService calls BeforeEnd before it stops counting Crumbs into scores; Main runs ChickService.gulpAll and waits one frame (Crumbs.Changed is deferred).
 - **Chick:** a grey anchored ball with two eyes under each nest part, CanCollide/CanQuery/CanTouch off, hidden while the nest has no owner. Size `Config.chickSize(score)`, tweened. `PlateCount` on the owner; Cheep sound after `HungryAfterSeconds` of an empty plate, every `CheepRepeatSeconds`.
 - **Clients:** HudClient shows the nest icon and PlateCount in place of income; FlightClient's trophy tag shows a dot ring of eat time left (EatEndsAt, EatSeconds on the item) in place of income; GuideClient step 4 says "Your chick is eating!".
-- **Not in chick mode:** the "On a roll" bank bonus (CombatService.onBanked is skipped).
+- **"On a roll":** streaks start in chick mode too. A bank by a bird on a roll adds `Combat.RollBonus` of the bank value to that bird's plate payout for the item (CargoService.bank passes `payouts` through OnBanked to CombatService.onBanked), fixed at banking like the other multipliers and paid when the chick swallows it. Toast `Combat.RollChickText`.
 - **Match log (both modes):** MatchService prints `[FlockHeist] Log:` (mode, total raids, the leader at `Match.LogLeaderCheckSeconds` and whether they won) and one `[FlockHeist] Log #n` line per bird: score, banked, eaten (chick) or earned, Value lost to and gained by raids, raids completed/attempted, average items resting on the nest sampled every `Match.LogSampleSeconds`.
 
 - **Prices:** ChickService sets `ChickPrice` (`Config.Chick.PriceMultiplier`) on ReplicatedStorage.FlockHeist while chick mode runs; `Config.statCost` multiplies by it, so the Upgrades panel, bots, the guide and the server all see the same price.
@@ -601,21 +601,23 @@ All numbers in `Config.Leaves`, plus `Config.Flight.LeafSpeed` and `Config.Sound
 
 | Shortcut | Replace when |
 | --- | --- |
-| The avatar flies; no bird model | After Gate 1 |
-| Humans are blocks with no pathfinding | Phase 1 |
-| Park is rebuilt from code at every start | When Pigeon Park is built by hand |
-| Client controls its own flight with no server checks (Speed and Stamina levels are applied client-side too) | Before public launch (Backlog: server-side speed check) |
-| Repeat-raid timers live in server memory: a new server forgets them | If players hop servers to dodge them |
-| Saves go to the test store FlockHeist_Test_v1 | Before public launch: pick the real store name |
-| Saving exists only on experiment/raid; main saves nothing | If raid mode is kept and merged |
+Checked against the code on 2026-12-05.
+
+| Shortcut | Replace when |
+| --- | --- |
+| Humans walk straight lines and loops with no pathfinding | If they get stuck on new map pieces |
+| The client flies its own bird (Speed and Stamina levels too). The server movement check (`Config.AntiCheat`) only logs during the quiet test (`Mode = "Log"`); "Correct" puts a too-fast bird back | After a week of breach logs: switch to "Correct" ([[START HERE]]) |
+| Repeat-raid timers live in server memory (RaidFairness): a new server forgets them | If players hop servers to dodge them |
 | The bank "+value" tween runs on the server, so it can look steppy on a laggy connection | If it looks bad in the phone test |
-| Particle and bubble styling numbers sit in Celebration, HumanService and FlightClient, not Config | If they need tuning |
+| Some particle styling numbers sit in Celebration and FlightClient, not Config | If they need tuning |
 | Seagull hits are judged on the server's lagged view of the bird | If dodging feels unfair on phones or high ping |
 | ProximityPrompts only show for loot on screen; big cargo must be looked at to grab | Fine for players; tests must aim the camera |
-| Match: the crown is an emoji BillboardGui, pigeons are two grey parts | After match mode is kept |
-| HUD: toast kind (danger, reward, hint) is guessed from keywords in the text, except match events, which send it | If a toast shows the wrong colour: send the kind with Notify |
+| HUD: toast kind (danger, reward, hint) is guessed from words in the text unless Notify sends the kind | If a toast shows the wrong colour: send the kind with Notify |
 | HUD icons come from packs without a licence file (all but v3.1 Basic), by Pavel's choice | Before public launch: confirm the terms or replace those icons |
-| French fry, Hot dog and Wedding cake have no food icon (the packs have none) | When food art is made |
+| Several foods have an emoji glyph for an icon ([[Placeholders]]) | When food art is made |
+| The chick is a grey ball; the album bird is a tinted UI Pack icon | When art is made |
+
+Gone since the first prototype: the avatar flying (pigeon meshes, PigeonModel), the park built from code (Greybox reads `Workspace.Map`), the emoji crown (LabelClient draws an icon), the test save store (live `FlockHeist_Live_v1`, Studio `FlockHeist_Studio_v1`, on this branch).
 
 Related: [[Prototype 0 Plan]], [[Core Loop and Mechanics]]
 

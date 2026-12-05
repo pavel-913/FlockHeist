@@ -215,7 +215,7 @@ CargoService.init({
 		Analytics.onGrabbed(player, parkFood)
 		PowerService.onGrab(player) -- a grab ends the rocket
 	end,
-	OnBanked = function(def, carriers: { Player }, value: number, position: Vector3, rarity: string?, roll: string?)
+	OnBanked = function(def, carriers: { Player }, value: number, position: Vector3, rarity: string?, roll: string?, payouts: { [Player]: number }?)
 		FirstMinute.onBanked(carriers) -- before Analytics: it counts SessionBanks
 		Analytics.onBanked(carriers)
 		Celebration.celebrate(def, carriers, value, position)
@@ -238,9 +238,8 @@ CargoService.init({
 				end
 			end
 		end
-		if not ChickService.isOn() then -- chick mode: banking pays nothing now, so no "On a roll" bonus either
-			CombatService.onBanked(carriers, value) -- after the payout, so a roll started now pays from the next bank
-		end
+		-- After the payout, so a roll started now pays from the next bank. Chick mode: payouts are the item's plate.
+		CombatService.onBanked(carriers, value, payouts)
 	end,
 	OnRobbed = function(guardId: string, player: Player)
 		HumanService.onRobbed(guardId, player)
