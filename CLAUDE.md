@@ -4,7 +4,7 @@ This file is for any coding assistant (Claude Code or another). It is self-conta
 
 ## The game
 
-Flock Heist is a Roblox co-op game. Players are city pigeons who steal snacks from park humans and fly them to their nest. Cargo moves only when the combined Lift of the birds holding it meets its Weight, so a bigger flock lifts heavier food. A match is 10 minutes; score = Crumbs banked this match; XP and Feathers are saved. Bots fill empty slots. Optional modes sit behind Config switches.
+Flock Heist is a Roblox game where it is everyone for themselves, with co-operative lifts. Players are city pigeons who steal snacks from park humans and fly them to their nest. Cargo moves only when the combined Lift of the birds holding it meets its Weight, so a bigger flock lifts heavier food. A match is 10 minutes; score = Crumbs banked this match; XP and Feathers are saved. Bots fill empty slots. Optional modes sit behind Config switches.
 
 Stage: grey-box prototype in match mode, about to go to a quiet public test.
 

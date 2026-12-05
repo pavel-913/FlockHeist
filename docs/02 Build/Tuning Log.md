@@ -9,6 +9,8 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-12-05 | Decrees.OutOfPool | (new) | { LowGravity = true } | Low gravity soak: 16 bot stuck events. Out of cards and random rolls; module kept |
+| 2026-12-05 | Raid.TestStartTrophies | 3 | 0 | Public release rule |
 | 2026-12-05 | Chick.FullSizeScore | 200 | 450 | The 5-min chick soak winner now scores 219, so 200 was reached by minute 5 of a 10-min match |
 | 2026-12-05 | Guide.AirStart* , SnackerRadius, FlapHint*, NestNearDistance, RivalNestDistance, ShieldSeconds, BotRaidFreeSeconds; Analytics (whole table) | (new) | see Config | First minute and analytics. Starting values from the brief; not tuned by playtest. See "First minute and analytics values" below |
 | 2026-12-05 | Chick.EatBaseSeconds, EatMaxSeconds | 8, 120 | 45, 150 | Pavel's hand-play of chick mode: plates were nearly always empty, nothing to raid. 5-min chick soak after: plates averaged 1.5 items, 2 raids |

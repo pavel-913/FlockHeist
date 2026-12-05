@@ -46,7 +46,12 @@ local offer: { Player: Player, Ids: { string }, Until: number }? = nil
 local told: { [Player]: boolean } = {} -- players who saw this match's decree toast
 
 local function randomIds(count: number): { string }
-	local ids = table.clone(Config.Decrees.Order)
+	local ids = {}
+	for _, id in Config.Decrees.Order do
+		if not Config.Decrees.OutOfPool[id] then
+			table.insert(ids, id)
+		end
+	end
 	for i = #ids, 2, -1 do
 		local j = math.random(i)
 		ids[i], ids[j] = ids[j], ids[i]
@@ -211,6 +216,9 @@ end
 -- Self-check: every listed decree has a module and a Config entry.
 for _, id in Config.Decrees.Order do
 	assert(modules[id] and Config.Decrees.List[id], "DecreeService self-check: decree " .. id .. " needs a module and a Config entry")
+end
+for id in Config.Decrees.OutOfPool do
+	assert(Config.Decrees.List[id], "DecreeService self-check: OutOfPool names an unknown decree " .. id)
 end
 
 return DecreeService

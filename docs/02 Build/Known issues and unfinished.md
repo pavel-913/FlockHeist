@@ -11,7 +11,7 @@ As of 2026-12-05. Feature-by-feature test history: [[Match Mode Feature Status]]
 
 ## Bugs and risks
 
-- `Raid.TestStartTrophies` is 3 and must be 0 before any public release.
+- `Raid.TestStartTrophies` is 0 (set 2026-12-05, security audit).
 - The server output shows "ContentId rbxassetid://203785492 failed: Asset type does not match" during some world events. The id is not in `src/`; something saved in the place uses it.
 - MatchEnd analytics always says "Late" in Studio, and for the first player of a fresh live server (the first match starts before they load).
 - The client controls its own flight with no server speed check: an exploiter can fly fast. Before a big launch: server-side speed check ([[Backlog]]).

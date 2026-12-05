@@ -7,7 +7,7 @@ updated: 2026-12-05
 
 ## The game in five lines
 
-1. Flock Heist is a Roblox co-op game: players are city pigeons who steal snacks from park humans and fly them to their nest.
+1. Flock Heist is a Roblox game where it is everyone for themselves, with co-operative lifts: players are city pigeons who steal snacks from park humans and fly them to their nest.
 2. Food moves only when the combined Lift of the birds holding it meets its Weight; more pigeons in your flock lift heavier food.
 3. A match is 10 minutes. Score = Crumbs banked this match. Crown, podium, awards; XP and Feathers are saved between matches.
 4. Humans chase and swat, a seagull and a hawk steal, other birds peck you and raid your nest. Bots fill empty slots.
@@ -73,7 +73,7 @@ File: `src/ReplicatedStorage/FlockHeist/Config.luau`. Line numbers are as of 202
 | `Flight.StaminaMode` | 37 | `"Boost"` (stamina is a boost tank) or `"Climb"` (old stamina) | "Boost" | "Boost" |
 | `Match.LengthSeconds` | 927 | Match length | 600 | 600 |
 | `Timeline.WorldEventPool` | 1277 | World events that can be drawn | Hawk, BreadLady | same |
-| `Raid.TestStartTrophies` | 526 | Open-world test aid (unused in match mode) | 3 | **0 before release** |
+| `Raid.TestStartTrophies` | 526 | Open-world test aid (unused in match mode) | 0 | 0 |
 | `Products.*.Id` | 1132-1134 | Robux product Ids; 0 shows "Coming soon" | 0 | Real Ids, or leave 0 |
 | `Admin.UserIds` | 1751 | Who gets the admin panel in live servers | Pavel | Pavel only |
 | `Data.DebugForceLoadFail` | 754 | Test aid: every save load fails | false | **keep false** |

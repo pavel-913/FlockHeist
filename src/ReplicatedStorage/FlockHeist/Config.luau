@@ -524,7 +524,7 @@ Config.Raid = {
 	AlertSeconds = 5, -- how long the raid alert shows (red Lock, compass flash)
 	AlarmCooldown = 8, -- Guardian "Alarm": at most one per nest this often (a real theft always alerts)
 	MoveCooldown = 60, -- seconds between "Move nest here" uses (the first move is free)
-	TestStartTrophies = 3, -- unused in match mode (trophies belong to the match). Open-world aid: must be 0 before any public release
+	TestStartTrophies = 0, -- unused in match mode (trophies belong to the match). Open-world aid: must be 0 before any public release
 
 	-- Losing stings, not ruins. The repeat-raid lock is Config.Match.RepeatRaidSeconds.
 	InsuranceShare = 0.25, -- the victim gets this share of a stolen trophy's Value when it is banked
@@ -1805,6 +1805,9 @@ Config.Decrees = {
 	ForceNone = "Next match: no forced decree",
 	ForceUnknown = "Unknown decree",
 	Order = { "LowGravity", "BigHeads", "TinyHumans", "GoldenPark", "RaidNight", "PowerHour" },
+	-- Never dealt as a card or rolled at random; the module stays and the admin can still force it.
+	-- LowGravity: 16 bot stuck events in its 5-minute soak (2026-12-05).
+	OutOfPool = { LowGravity = true },
 	List = {
 		LowGravity = { Name = "Low gravity", Text = "Birds and dropped food fall slowly", Icon = "glyph:\u{1F4A8}", FallScale = 0.4 },
 		BigHeads = { Name = "Big heads", Text = "Every head is twice the size", Icon = "glyph:\u{1F5FF}", HeadScale = 2, CheckSeconds = 1 },
