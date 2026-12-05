@@ -17,6 +17,7 @@
 -- All numbers in Config.Combat. The client mirrors the cooldown from the PeckReadyAt attribute.
 
 local Birds = require(script.Parent:WaitForChild("Birds"))
+local PowerService = require(script.Parent:WaitForChild("PowerService"))
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -151,6 +152,10 @@ end
 
 local function hit(pecker: Player, victim: Player, from: Vector3)
 	local tuning = Config.Combat
+	if PowerService.absorb(victim) then
+		api.Notify(pecker, "Popped their bubble!") -- the peck's cooldown is spent all the same
+		return
+	end
 	api.OnPeckHit(pecker)
 	-- Bounties (shutdown, leader) pay once per pecker-victim pair every BountyPairCooldown; the peck itself always works.
 	local paid = bountyPaidAt[pecker] or {}

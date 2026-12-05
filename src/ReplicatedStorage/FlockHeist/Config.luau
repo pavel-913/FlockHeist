@@ -428,6 +428,8 @@ Config.Sounds = {
 	Rustle = { Id = "rbxassetid://9114518386", Volume = 0.5 }, -- "Foliage Movement 4 (SFX)" by ProSoundEffects
 	Gulp = { Id = "rbxassetid://140323850218372", Volume = 0.5 }, -- chick mode: the chick swallows an item. Placeholder: the Grab pop
 	Cheep = { Id = "rbxassetid://9118066964", Volume = 0.25 }, -- chick mode: a hungry chick. Placeholder: the squawk, quieter
+	Burp = { Id = "rbxassetid://9118066964", Volume = 0.6, Speed = 0.35 }, -- snack power BURP. Placeholder: the squawk, slowed right down
+	Pop = { Id = "rbxassetid://140323850218372", Volume = 0.6, Speed = 0.7 }, -- a BUBBLE pops. Placeholder: the Grab pop, lower
 	Whistle = { Id = "", Volume = 0.5 }, -- Wanted: a guard's whistle. shortcut: no asset yet (plays silent); main session picks a free Creator Store whistle
 }
 
@@ -697,7 +699,10 @@ Config.Icons = {
 		["Watermelon"] = "glyph:\u{1F349}", -- placeholder
 		["Picnic basket"] = "glyph:\u{1F9FA}", -- placeholder
 		["Donut"] = "glyph:\u{1F369}", -- placeholder
+		["Chilli"] = "glyph:\u{1F336}", -- placeholder
+		["Bubblegum"] = "glyph:\u{1F36C}", -- placeholder
 	},
+	Eat = "glyph:\u{1F444}", -- placeholder "bite" icon: the Eat button (snack powers)
 }
 
 -- World labels: at most one text tag on screen, on the nearest thing you can interact with (FlightClient's
@@ -780,6 +785,8 @@ Config.Collection = {
 		{ Food = "Watermelon", Name = "Melon Pigeon", Color = Color3.fromRGB(60, 150, 70) },
 		{ Food = "PicnicBasket", Name = "Picnic Pigeon", Color = Color3.fromRGB(190, 140, 80) },
 		{ Food = "Donut", Name = "Donut Pigeon", Color = Color3.fromRGB(255, 127, 174) },
+		{ Food = "Chilli", Name = "Chilli Pigeon", Color = Color3.fromRGB(220, 40, 30) },
+		{ Food = "Bubblegum", Name = "Bubblegum Pigeon", Color = Color3.fromRGB(255, 150, 200) },
 	},
 }
 
@@ -1522,6 +1529,28 @@ Config.Loot = {
 		Model = "donut",
 		Color = Color3.fromRGB(255, 127, 174),
 	},
+	-- Snack-power foods (Config.Powers): grey-box placeholders, no model yet.
+	{
+		Id = "Chilli",
+		Name = "Chilli",
+		Weight = 1,
+		Income = 1,
+		Value = 4,
+		SpawnSize = "Small",
+		Size = Vector3.new(0.7, 0.7, 2),
+		Color = Color3.fromRGB(220, 40, 30),
+	},
+	{
+		Id = "Bubblegum",
+		Name = "Bubblegum",
+		Weight = 1,
+		Income = 1,
+		Value = 3,
+		SpawnSize = "Small",
+		Size = Vector3.new(1.2, 1.2, 1.2),
+		Shape = "Ball",
+		Color = Color3.fromRGB(255, 150, 200),
+	},
 }
 
 -- Every spawn rolls a rarity (not Config.Rare's announced rare spawns, not trophies). The multiplier is on the
@@ -1574,13 +1603,14 @@ Config.Spawns = {
 	RespawnMin = 5, -- seconds before a taken item is replaced at a random free point (never the one just used)
 	RespawnMax = 10,
 	SizeRank = { Small = 1, Medium = 2, Large = 3 }, -- a point fits items of its size or smaller
-	-- Item weights by quarter; only items whose SpawnSize fits the chosen point are drawn.
+	-- Item weights by quarter; only items whose SpawnSize fits the chosen point are drawn. Chilli and Bubblegum are
+	-- each about a tenth of the Small draws in their quarter (the quarter's other Small weights / 8).
 	Weights = {
-		NE = { Pizza = 4, Soda = 4, Fry = 2, Donut = 2, HotDog = 1, Pretzel = 1, Watermelon = 1 }, -- cafe market
-		NW = { HotDog = 4, PicnicBasket = 4, Fry = 2, Soda = 1, Pretzel = 1, Pizza = 1 }, -- grove picnic
-		SE = { Watermelon = 5, PicnicBasket = 5, Pizza = 2, Donut = 2, Fry = 1, Soda = 1, HotDog = 1 }, -- bandstand lawn
-		SW = { HotDog = 4, Pretzel = 4, Fry = 2, Soda = 1, Pizza = 1, Watermelon = 1 }, -- pond
-		Centre = { Fry = 3, Soda = 2, HotDog = 2, Donut = 2, Pretzel = 1, Pizza = 1 }, -- inside the path loop
+		NE = { Pizza = 4, Soda = 4, Fry = 2, Donut = 2, HotDog = 1, Pretzel = 1, Watermelon = 1, Chilli = 1.1, Bubblegum = 1.1 }, -- cafe market
+		NW = { HotDog = 4, PicnicBasket = 4, Fry = 2, Soda = 1, Pretzel = 1, Pizza = 1, Chilli = 0.9, Bubblegum = 0.9 }, -- grove picnic
+		SE = { Watermelon = 5, PicnicBasket = 5, Pizza = 2, Donut = 2, Fry = 1, Soda = 1, HotDog = 1, Chilli = 0.6, Bubblegum = 0.6 }, -- bandstand lawn
+		SW = { HotDog = 4, Pretzel = 4, Fry = 2, Soda = 1, Pizza = 1, Watermelon = 1, Chilli = 0.9, Bubblegum = 0.9 }, -- pond
+		Centre = { Fry = 3, Soda = 2, HotDog = 2, Donut = 2, Pretzel = 1, Pizza = 1, Chilli = 1.1, Bubblegum = 1.1 }, -- inside the path loop
 	},
 	-- Guarded posts keep their spot, but each spawn there is this item instead of the usual one at AltChance.
 	PostStock = { Vendor = "Pretzel", Camper = "Pretzel" },
@@ -1594,6 +1624,70 @@ function Config.getLoot(id: string)
 		end
 	end
 	error("Unknown loot id: " .. tostring(id))
+end
+
+-- Snack powers (PowerService; how to add one: docs/02 Build/Add a snack power.md). A bird carrying a ByFood food
+-- alone may eat it (F, or the Eat button) for a short power instead of banking it: no Crumbs, no heat, and it
+-- respawns as usual. One power at a time; eating another replaces it. Powers come only from park food: never sold,
+-- never saved, and bots never eat. Each entry: Power = its module in ServerScriptService.FlockHeist.Powers, Icon
+-- (a Config.Icons-style value), then the power's own numbers. Duration and Radius are scaled by RarityScale.
+Config.Powers = {
+	Enabled = true, -- the admin Powers tab switches it live
+	RarityScale = { Common = 1, Shiny = 1.25, Golden = 1.5, Rainbow = 2 }, -- on Duration and Radius
+	HintTimes = 3, -- the first carries of a power food (per session) show the hint and the dashed ring on Eat
+	HintText = "Eat it for a power!",
+	EatKey = "F",
+	EatSize = 56, -- points: the phone Eat button
+	RingSize = 46, -- points: the active-power ring beside the stamina arc
+	RingOffset = Vector3.new(0, 2.2, 0), -- studs above the stamina arc
+	RingIconShare = 0.55, -- the power icon, as a share of the ring
+	RingIconY = 0.42, -- its centre, as a share of the ring's height (the seconds sit under it)
+	RingDot = 4, -- points: each dot of the time-left ring
+	HintSize = Vector2.new(240, 24), -- points: the hint text box
+	HintLift = 16, -- points: the hint sits this far above the Eat button
+	ByFood = {
+		Soda = {
+			Power = "Burp",
+			Icon = "glyph:\u{1F4A8}",
+			Radius = 28, -- studs: other birds and humans inside it
+			KnockbackScale = 1.5, -- times a peck's knockback (Config.Combat.KnockbackScale); carried loot drops as for a peck
+			StartleSeconds = 1.5, -- humans inside it freeze this long
+			RingSeconds = 0.5, -- the ring effect grows to Radius in this time, then is gone
+			Color = Color3.fromRGB(120, 200, 255),
+		},
+		Chilli = {
+			Power = "Rocket",
+			Icon = "glyph:\u{1F525}",
+			Duration = 5, -- seconds; ends early on any grab (pecking is fine)
+			SpeedScale = 2.2, -- forward speed
+			TurnScale = 0.5, -- turning rate
+			NoBoost = true, -- Boost does nothing meanwhile
+			FovBoost = 18, -- degrees of wider view for the player
+			FlameSize = 4, -- the flame trail everyone sees
+			FlameTip = Color3.fromRGB(255, 220, 80), -- the flame's second colour
+			Color = Color3.fromRGB(255, 120, 30),
+		},
+		Bubblegum = {
+			Power = "Bubble",
+			Icon = "glyph:\u{1F388}",
+			Duration = 10, -- seconds, or until it absorbs one hit (swat, net, hawk, peck, burp)
+			SpeedScale = 0.85, -- flight speed
+			FallScale = 0.6, -- sink speed (gliding and dizzy)
+			Size = 7, -- studs across
+			Transparency = 0.6,
+			Color = Color3.fromRGB(255, 150, 200),
+		},
+	},
+}
+
+-- The ByFood entry for a power name ("Rocket"), or nil.
+function Config.powerDef(name: string?)
+	for _, def in Config.Powers.ByFood do
+		if def.Power == name then
+			return def
+		end
+	end
+	return nil
 end
 
 -- Admin panel (AdminService, AdminClient): for running playtests in live servers. F2 on PC, the gear top
@@ -1617,6 +1711,13 @@ Config.Admin = {
 		{ Key = "EatMaxSeconds", Min = 10, Max = 300, Step = 10 },
 		{ Key = "LeaderEatMultiplier", Min = 0.5, Max = 3, Step = 0.1 },
 		{ Key = "PriceMultiplier", Min = 0.05, Max = 1, Step = 0.05 }, -- live: prices follow at once
+	},
+	-- Powers tab: Config.Powers.ByFood values an admin may change live (they apply to powers eaten from then on).
+	PowerSliders = {
+		{ Food = "Soda", Key = "Radius", Label = "Burp radius", Min = 8, Max = 60, Step = 2 },
+		{ Food = "Chilli", Key = "SpeedScale", Label = "Rocket speed", Min = 1, Max = 4, Step = 0.1 },
+		{ Food = "Chilli", Key = "Duration", Label = "Rocket seconds", Min = 1, Max = 15, Step = 0.5 },
+		{ Food = "Bubblegum", Key = "Duration", Label = "Bubble seconds", Min = 2, Max = 30, Step = 1 },
 	},
 	-- Teleport targets besides the nests (X, Z on the park, see Pigeon Park Map).
 	Quarters = {
@@ -1666,6 +1767,11 @@ do
 	local steepest = math.rad(Config.FlyLook.MaxClimbDegrees)
 	assert(Config.climbSpeedShare(0, steepest) == 1 and Config.climbSpeedShare(-0.5, steepest) == 1, "Config.climbSpeedShare: level and descending are full speed")
 	assert(near(Config.climbSpeedShare(steepest, steepest), B.ClimbSpeedShare), "Config.climbSpeedShare: the steepest climb is ClimbSpeedShare")
+end
+
+-- Self-check: every power food exists and names a power.
+for food, def in Config.Powers.ByFood do
+	assert(Config.getLoot(food) and def.Power and Config.powerDef(def.Power) == def, "Config.Powers.ByFood: bad entry " .. food)
 end
 
 -- Self-check: every food has a collection kind.

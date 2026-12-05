@@ -135,10 +135,19 @@ local function inLeaves(): boolean
 	return player:GetAttribute("InLeaves") == true
 end
 
+-- The snack power running now (its Config.Powers.ByFood entry), or an empty table: the server sets Power/PowerEndsAt.
+local NO_POWER = {}
+local function power()
+	if (player:GetAttribute("PowerEndsAt") or 0) <= Workspace:GetServerTimeNow() then
+		return NO_POWER
+	end
+	return Config.powerDef(player:GetAttribute("Power")) or NO_POWER
+end
+
 local function speedBonus(): number
 	local espresso = if onEspresso() then Config.Growth.EspressoSpeed else 1
 	local leaves = if inLeaves() then Config.skill(player, "Explorer2") or F.LeafSpeed else 1
-	return (1 + (statLevel("Speed") - 1) * Config.Stats.Speed.PerLevel) * espresso * leaves
+	return (1 + (statLevel("Speed") - 1) * Config.Stats.Speed.PerLevel) * espresso * leaves * (power().SpeedScale or 1)
 end
 
 -- Espresso jitter: a small fast wobble on the body while it lasts.
@@ -415,7 +424,8 @@ local function stepLook(dt: number, humanoid: Humanoid, root: BasePart, mover: L
 	-- Boost mode: held, steering, not stunned, dashing or in leaves, and the tank not dry or locked.
 	local boost = boostMode
 	local dashing = os.clock() < (bird.DashUntil or 0)
-	local boosting = boost and bird.BoostHeld and steering and not dashing and not inLeaves() and not bird.BoostLocked and bird.Stamina > 0
+	local boosting = boost and bird.BoostHeld and steering and not dashing and not inLeaves() and not bird.BoostLocked and bird.Stamina > 0 and not power().NoBoost
+	local fall = power().FallScale or 1 -- the bubble sinks slower
 
 	if steering then
 		-- MoveDirection is flat and camera-relative: split it into forward and sideways, then tilt forward to the camera's pitch.
@@ -441,7 +451,7 @@ local function stepLook(dt: number, humanoid: Humanoid, root: BasePart, mover: L
 		local flat = Vector3.new(aim.X, 0, aim.Z)
 		flat = if flat.Magnitude > 1e-3 then flat.Unit else bird.Facing
 		aim = flat * math.cos(pitch) + Vector3.yAxis * math.sin(pitch)
-		heading = heading:Lerp(aim, 1 - math.exp(-LK.TurnRate * dt))
+		heading = heading:Lerp(aim, 1 - math.exp(-LK.TurnRate * (power().TurnScale or 1) * dt))
 		heading = if heading.Magnitude > 1e-3 then heading.Unit else aim
 		-- Near the ground the path itself pulls up to the skim limit, faster than an ordinary turn.
 		if heading.Y < math.sin(minPitch) then
@@ -477,11 +487,11 @@ local function stepLook(dt: number, humanoid: Humanoid, root: BasePart, mover: L
 	elseif dizzy then
 		-- Swatted or stunned: fall like Classic (gravity, capped sink) while sideways speed dies away.
 		local ease = math.exp(-LK.GlideEase * dt)
-		vel = Vector3.new(vel.X * ease, math.max(vel.Y - F.Gravity * dt, -F.DizzySinkSpeed), vel.Z * ease)
+		vel = Vector3.new(vel.X * ease, math.max(vel.Y - F.Gravity * dt, -F.DizzySinkSpeed * fall), vel.Z * ease)
 	else
 		local flat = Vector3.new(heading.X, 0, heading.Z)
 		flat = if flat.Magnitude > 1e-3 then flat.Unit else bird.Facing
-		vel = vel:Lerp(flat * LK.GlideSpeed * carry - Vector3.yAxis * LK.GlideSinkSpeed, 1 - math.exp(-LK.GlideEase * dt))
+		vel = vel:Lerp(flat * LK.GlideSpeed * carry - Vector3.yAxis * LK.GlideSinkSpeed * fall, 1 - math.exp(-LK.GlideEase * dt))
 	end
 	if boost then
 		stepTank(dt, boosting, BO.RegenAir)
@@ -626,7 +636,7 @@ local function step(dt: number)
 		horizontal = bird.DashDir * Config.Combat.DashSpeed -- the peck dash
 	end
 
-	local sink = if dizzy then F.DizzySinkSpeed elseif diving then F.DiveSinkSpeed else F.GlideSinkSpeed
+	local sink = (if dizzy then F.DizzySinkSpeed elseif diving then F.DiveSinkSpeed else F.GlideSinkSpeed) * (if diving then 1 else power().FallScale or 1)
 	local vertical = math.max(bird.Velocity.Y - F.Gravity * dt, -sink)
 	if root.Position.Y > F.MaxAltitude then
 		vertical = math.min(vertical, 0)
@@ -1699,7 +1709,7 @@ local function updateFeel(dt: number)
 		local speed = velocity.Magnitude
 		local diving = bird.Flying and not isDizzy() and speed > LK.DiveFxSpeed and velocity.Y < -speed * math.sin(math.rad(LK.DivePitchDegrees))
 		local fast = if bird.Flying then math.clamp((speed - LK.CruiseSpeed) / (LK.MaxSpeed - LK.CruiseSpeed), 0, 1) else 0
-		local goal = baseFov + LK.FovSpeedBoost * fast + (if diving then LK.DiveFovBoost else 0)
+		local goal = baseFov + LK.FovSpeedBoost * fast + (if diving then LK.DiveFovBoost else 0) + (if bird.Flying then power().FovBoost or 0 else 0)
 		camera.FieldOfView += (goal - camera.FieldOfView) * (1 - math.exp(-LK.FovEase * dt))
 		bird.FovBoosted = true -- so a swap back to Classic tweens the view home
 		if bird.Wind then

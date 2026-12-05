@@ -78,6 +78,8 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 | `ServerScriptService/FlockHeist/BirdService.luau` | `ServerScriptService.FlockHeist.BirdService` | ModuleScript (experiment/match branch) |
 | `ServerScriptService/FlockHeist/AdminService.luau` | `ServerScriptService.FlockHeist.AdminService` | ModuleScript (experiment/match branch) |
 | `ServerScriptService/FlockHeist/ProgressService.luau` | `ServerScriptService.FlockHeist.ProgressService` | ModuleScript (experiment/match branch) |
+| `ServerScriptService/FlockHeist/PowerService.luau` | `ServerScriptService.FlockHeist.PowerService` | ModuleScript (experiment/match branch; snack powers, `Config.Powers`) |
+| `ServerScriptService/FlockHeist/Powers/Burp.luau`, `Rocket.luau`, `Bubble.luau` | `ServerScriptService.FlockHeist.Powers.*` (Folder) | ModuleScript, one per snack power (experiment/match branch) |
 | `ServerScriptService/FlockHeist/LootSpawner.luau` | `ServerScriptService.FlockHeist.LootSpawner` | ModuleScript (experiment/match branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/MatchClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.MatchClient` | LocalScript (experiment/match branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/PigeonClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.PigeonClient` | LocalScript (experiment/match branch) |
@@ -89,6 +91,7 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/AdminClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.AdminClient` | LocalScript (experiment/match branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/MenuClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.MenuClient` | LocalScript (experiment/match branch) |
 | `StarterPlayer/StarterPlayerScripts/FlockHeist/MusicClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.MusicClient` | LocalScript (experiment/match branch) |
+| `StarterPlayer/StarterPlayerScripts/FlockHeist/PowerClient.client.luau` | `StarterPlayer.StarterPlayerScripts.FlockHeist.PowerClient` | LocalScript (experiment/match branch; Eat button, power ring) |
 
 `FlockHeist` in each service is a Folder.
 
@@ -173,6 +176,8 @@ mean the change is fun. I approve after a playtest.
 - **Admin panel** (`experiment/match`): F2 on PC, hammer button on phone, for `Config.Admin.UserIds` (anyone in Studio). Its GUI template is `ServerStorage.FlockHeistAdminGui`, saved in the place (the Admin Panel v3 look), not in `src/`. `/event` and `/growth` now work for admins in live servers. See Architecture "How the admin panel works".
 
 - **Purchases** (`experiment/match`): three Robux products in `Config.Products` (Ids 0 until Pavel creates them: "Coming soon"); cosmetic slots Collar, Trail, Squawk; Feast for All tokens in the profile. Live store is `FlockHeist_Live_v1`. Skill tree off (`Config.Skills.Enabled`). See Architecture "How cosmetics and purchases work".
+
+- **Snack powers** (`experiment/match`): `Config.Powers.Enabled` (on). Eat a carried Soda, Chilli or Bubblegum (F or the Eat button) for BURP, ROCKET or BUBBLE instead of banking it. PowerService owns them; one module per power in `Powers/`. See Architecture "How snack powers work" and [[Add a snack power]].
 
 - **First minute and analytics** (`experiment/match`): first-timers (saved guide flag not set) skip the menu and start mid-heist (FirstMinute, `Config.Guide.AirStart`); Analytics is the only AnalyticsService caller (`Config.Analytics.Enabled`, prints in Studio). See Architecture "How the first minute works" and [[Analytics events]].
 

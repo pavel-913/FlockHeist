@@ -28,6 +28,7 @@ Each step once per player ever, always in order (a step reached early waits for 
 
 | Event | Value | Fields | Fires when |
 | --- | --- | --- | --- |
+| power_used | 1 | 1: power name (Burp, Rocket, Bubble) | A player eats a power food (PowerService) |
 | first_upgrade | 1 | none | First stat upgrade bought (once ever) |
 | first_raid_done | 1 | none | First raid completed (once ever) |
 | first_time_raided | 1 | none | Their nest raided for the first time (once ever) |

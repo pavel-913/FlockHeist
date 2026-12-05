@@ -578,6 +578,43 @@ function UIStyle.hudText(props): TextLabel
 	return label
 end
 
+-- The guide's dashed ring, in `gui` (a ScreenGui above the HUD, in its coordinates). Returns ring(target): call it
+-- every frame; it rings `target` with dashes on an ellipse just outside it, slowly turning. nil hides it.
+function UIStyle.dashedRing(gui: ScreenGui): (GuiObject?) -> ()
+	local DASHES = 18
+	local dashes = {}
+	for index = 1, DASHES do
+		local dash = Instance.new("Frame")
+		dash.Name = "Dash" .. index
+		dash.Size = UDim2.fromOffset(10, 4)
+		dash.AnchorPoint = Vector2.new(0.5, 0.5)
+		dash.BackgroundColor3 = UIStyle.Colors.Yellow
+		dash.BorderSizePixel = 0
+		dash.Interactable = false -- taps go through to the button it circles
+		dash.Visible = false
+		local outline = Instance.new("UIStroke")
+		outline.Color = UIStyle.Colors.Charcoal
+		outline.Thickness = 1.5
+		outline.Parent = dash
+		dash.Parent = gui
+		dashes[index] = dash
+	end
+	return function(target: GuiObject?)
+		local shown = target ~= nil and target.Visible and target.AbsoluteSize.X > 0
+		local centre = if shown then target.AbsolutePosition + target.AbsoluteSize / 2 else Vector2.zero
+		local radius = if shown then target.AbsoluteSize / 2 + Vector2.new(8, 8) else Vector2.zero
+		local turn = os.clock() * 0.6
+		for index, dash in dashes do
+			dash.Visible = shown
+			if shown then
+				local angle = turn + (index - 1) / DASHES * 2 * math.pi
+				dash.Position = UDim2.fromOffset(centre.X + math.cos(angle) * radius.X, centre.Y + math.sin(angle) * radius.Y)
+				dash.Rotation = math.deg(angle) + 90 -- along the ring
+			end
+		end
+	end
+end
+
 -- A ring of dots around a parent's centre; returns set(fraction, color): the first `fraction` of the dots
 -- (clockwise from the top) take `color`, the rest are hidden.
 function UIStyle.dotRing(parent: GuiObject, count: number, radius: number, dot: number)

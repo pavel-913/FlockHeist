@@ -21,6 +21,7 @@ Nothing here has been hand-played by real people yet unless it says so.
 | Upgrade shop (in-match stat levels) | `Growth.Mode = "Shop"` | on | Upgrades panel (U) |
 | Wild pigeons and espresso | `Growth.Mode = "WildPigeons"` | off | `/growth wild` or the admin Growth tab, from the next match |
 | Stamina as a boost tank | `Flight.StaminaMode = "Boost"` | on | `"Climb"` is the old stamina |
+| **Snack powers** | `Powers.Enabled` | on | Eat a Soda (BURP), Chilli (ROCKET) or Bubblegum (BUBBLE) instead of banking it. Chilli and Bubblegum are grey-box foods, about a tenth of Small spawns each. Admin Powers tab. Not hand-played yet. [[Add a snack power]] |
 | Saving | `Data.LiveStoreName` "FlockHeist_Live_v1" (live, new and empty), `StudioStoreName` "FlockHeist_Studio_v1" (Studio) | on | ProfileStore, schema version 2. Saves XP, Level, Feathers, Shinies (0), skills, species, looks (collar, trail, squawk), feast tokens, quests, lifetime Stats, Birds, Settings. A failed load plays unsaved with one toast |
 | Bird Level, XP, Feathers, menu | `Progress` | on | Menu: Shop, Bird (collar, trail, squawk pickers), Album, Records, Invite |
 | Skill tree | `Skills.Enabled` | **off** | Button hidden, no perks; nodes and points kept |

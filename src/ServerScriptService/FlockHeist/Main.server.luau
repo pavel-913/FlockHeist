@@ -41,6 +41,7 @@ local BotService = require(script.Parent:WaitForChild("BotService"))
 local ChickService = require(script.Parent:WaitForChild("ChickService"))
 local Analytics = require(script.Parent:WaitForChild("Analytics"))
 local FirstMinute = require(script.Parent:WaitForChild("FirstMinute"))
+local PowerService = require(script.Parent:WaitForChild("PowerService"))
 
 BirdService.init() -- first: players spawn as pigeons
 
@@ -201,7 +202,10 @@ CargoService.init({
 	Nests = NestService,
 	Chick = ChickService,
 	OnLooseTaken = LootSpawner.onTaken,
-	OnGrabbed = Analytics.onGrabbed,
+	OnGrabbed = function(player: Player, parkFood: boolean)
+		Analytics.onGrabbed(player, parkFood)
+		PowerService.onGrab(player) -- a grab ends the rocket
+	end,
 	OnBanked = function(def, carriers: { Player }, value: number, position: Vector3, rarity: string?, roll: string?)
 		FirstMinute.onBanked(carriers) -- before Analytics: it counts SessionBanks
 		Analytics.onBanked(carriers)
@@ -309,6 +313,27 @@ CombatService.init({
 	MovePigeon = StatService.movePigeon, -- Thief "Pickpocket"
 })
 
+PowerService.init({
+	Eat = CargoService.eat,
+	Give = function(bird, food: string): boolean
+		CargoService.forceDrop(bird)
+		return CargoService.giveCarried(bird, food)
+	end,
+	Knock = function(bird, from: Vector3, scale: number) -- a burp: as a peck, harder
+		if CargoService.isCarrying(bird) then
+			CargoService.hit(bird)
+			CargoService.forceDrop(bird, Config.Combat.DizzySeconds)
+		end
+		knockback(bird, from, scale * Config.Combat.KnockbackScale)
+	end,
+	Startle = HumanService.startle,
+	Protected = function(bird): boolean
+		local nest = NestService.nestOf(bird)
+		return bird:GetAttribute("FirstTimer") == true or (nest ~= nil and nest.ProtectedUntil > os.clock())
+	end,
+	Notify = notify,
+})
+
 peckRemote.OnServerEvent:Connect(function(player)
 	CombatService.peck(player)
 end)
@@ -376,6 +401,9 @@ WorldEvents.init({
 	Announce = announce,
 	IsCarrying = CargoService.isCarrying,
 	Catch = function(player: Player, from: Vector3) -- the hawk caught a bird: loot drops (no Grip), part of the flock scatters, it tumbles
+		if PowerService.absorb(player) then
+			return -- a bubble took the strike
+		end
 		MatchService.onMishap(player, "Hawked")
 		CargoService.hit(player)
 		local dropped = CargoService.forceDrop(player, Config.Timeline.Hawk.StunSeconds)
@@ -448,6 +476,7 @@ MatchService.init({
 		NestService.resetForMatch()
 		RaidFairness.resetForMatch()
 		CombatService.resetForMatch()
+		PowerService.resetForMatch() -- powers never outlast a match
 		HeatService.resetForMatch() -- every bird starts the match Calm
 		ChickService.startMatch() -- chick mode on or off (Config.Chick.Enabled) from this match
 	end,

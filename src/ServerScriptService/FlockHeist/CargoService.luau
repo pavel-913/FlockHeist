@@ -421,6 +421,8 @@ local function moveTrophy(cargo, nest)
 	end
 end
 
+local retire -- defined below bank: banked or eaten food leaves the park and respawns
+
 -- Fresh loot banked in a nest: pay every carrier, then leave a trophy on the nest.
 local function bank(cargo, nest)
 	cargo.State = "Banked"
@@ -467,6 +469,12 @@ local function bank(cargo, nest)
 		Chick.plate(copy, payouts, value, true)
 	end
 
+	retire(cargo)
+end
+
+-- Banked or eaten (snack powers): the food leaves the park and comes back the usual way.
+function retire(cargo)
+	cargo.State = "Banked"
 	if cargo.OneOff or cargo.Loose then
 		removeCargo(cargo) -- a rare spawn does not come back; loose loot was replaced when it was taken
 		return
@@ -1207,6 +1215,22 @@ function CargoService.giveCarried(player: Player, lootId: string, guardId: strin
 	cargo.LeftSpot = true
 	tryGrab(cargo, player)
 	return carrying[player] == cargo
+end
+
+-- Snack powers: `player` eats the power food (Config.Powers.ByFood) they carry alone, unless dizzy or caged. It pays
+-- nothing, adds no heat and comes back like banked food. Returns its id and rarity, or nil if it cannot be eaten.
+function CargoService.eat(player: Player): (string?, string?)
+	local cargo = carrying[player]
+	-- Never a trophy: eating a raided one would skip the owner's alert and recovery, and it never respawns.
+	if not cargo or cargo.Trophy or #cargo.Carriers ~= 1 or not Config.Powers.ByFood[cargo.Def.Id] then
+		return nil, nil
+	end
+	if (player:GetAttribute("DizzyUntil") or 0) > Workspace:GetServerTimeNow() or player:GetAttribute("Caged") then
+		return nil, nil
+	end
+	removeCarrier(cargo, player)
+	retire(cargo)
+	return cargo.Def.Id, cargo.Rarity or cargo.Roll
 end
 
 function CargoService.addHeldCargo(entry)

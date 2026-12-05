@@ -270,6 +270,49 @@ do
 	end
 end
 
+-- Snack powers: on/off (live), Config.Admin.PowerSliders as -/+ steppers, and a power food in your claws.
+do
+	local page = newPage("Powers")
+	header(page, "Snack powers")
+	local now = row(page, "Now")
+	local modes = grid(page, 2)
+	for _, enabled in { true, false } do
+		button(modes, if enabled then "On" else "Off", function()
+			send("PowersOn", enabled)
+			now.Text = if enabled then "On" else "Off"
+		end)
+	end
+	local values = {}
+	for index, slider in Admin.PowerSliders do
+		header(page, slider.Label)
+		local value = row(page, "Now")
+		values[index] = value
+		local steps = grid(page, 2)
+		for _, sign in { -1, 1 } do
+			button(steps, if sign < 0 then "-" .. slider.Step else "+" .. slider.Step, function()
+				local current = tonumber(value.Text) or 0
+				local answer = send("PowerSet", { Index = index, Value = current + sign * slider.Step })
+				local set = type(answer) == "string" and tonumber(string.match(answer, "= (%S+)$"))
+				if set then
+					value.Text = string.format("%g", set)
+				end
+			end)
+		end
+	end
+	header(page, "Give me")
+	local gives = grid(page, 3)
+	for _, food in { "Soda", "Chilli", "Bubblegum" } do
+		sendButton(gives, food, "GivePower", food)
+	end
+	onOpen.Powers = function()
+		refreshState()
+		now.Text = if sharedFolder:GetAttribute("PowersOn") then "On" else "Off"
+		for index, value in values do
+			value.Text = string.format("%g", state.Powers and state.Powers[index] or 0)
+		end
+	end
+end
+
 -- World
 do
 	local page = newPage("World")

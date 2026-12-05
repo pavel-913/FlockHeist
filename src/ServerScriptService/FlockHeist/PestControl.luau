@@ -22,6 +22,7 @@ local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
 local Birds = require(script.Parent:WaitForChild("Birds"))
+local PowerService = require(script.Parent:WaitForChild("PowerService"))
 
 local PestControl = {}
 
@@ -113,6 +114,9 @@ end
 -- The netted bird: cargo gone, a pigeon gone (Main), and held in a cage for CageSeconds.
 local function cage(player: Player, root: BasePart)
 	local tuning = Config.Timeline.PestControl
+	if PowerService.absorb(player) then
+		return -- a bubble took the net (the net is still used up)
+	end
 	player:SetAttribute("Caged", true)
 	api.Netted(player)
 	root.Anchored = true

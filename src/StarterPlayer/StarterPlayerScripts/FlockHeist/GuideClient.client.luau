@@ -48,40 +48,7 @@ gui.IgnoreGuiInset = false
 gui.DisplayOrder = 4 -- above the HUD (2) and the Upgrades panel (3)
 gui.Parent = player:WaitForChild("PlayerGui")
 
-local DASHES = 18
-local dashes = {}
-for index = 1, DASHES do
-	local dash = Instance.new("Frame")
-	dash.Name = "Dash" .. index
-	dash.Size = UDim2.fromOffset(10, 4)
-	dash.AnchorPoint = Vector2.new(0.5, 0.5)
-	dash.BackgroundColor3 = UIStyle.Colors.Yellow
-	dash.BorderSizePixel = 0
-	dash.Interactable = false -- taps go through to the button it circles
-	dash.Visible = false
-	local outline = Instance.new("UIStroke")
-	outline.Color = UIStyle.Colors.Charcoal
-	outline.Thickness = 1.5
-	outline.Parent = dash
-	dash.Parent = gui
-	dashes[index] = dash
-end
-
--- Rings `target` with dashes on an ellipse just outside it, slowly turning. nil hides the ring.
-local function ring(target: GuiObject?)
-	local shown = target ~= nil and target.Visible and target.AbsoluteSize.X > 0
-	local centre = if shown then target.AbsolutePosition + target.AbsoluteSize / 2 else Vector2.zero
-	local radius = if shown then target.AbsoluteSize / 2 + Vector2.new(8, 8) else Vector2.zero
-	local turn = os.clock() * 0.6
-	for index, dash in dashes do
-		dash.Visible = shown
-		if shown then
-			local angle = turn + (index - 1) / DASHES * 2 * math.pi
-			dash.Position = UDim2.fromOffset(centre.X + math.cos(angle) * radius.X, centre.Y + math.sin(angle) * radius.Y)
-			dash.Rotation = math.deg(angle) + 90 -- along the ring
-		end
-	end
-end
+local ring = UIStyle.dashedRing(gui)
 
 -- Food in reach: a prompt on loot that is not a trophy.
 local foodInReach = 0

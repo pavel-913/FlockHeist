@@ -42,6 +42,8 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | MatchService | ServerScriptService.FlockHeist.MatchService | ModuleScript | Match experiment: match loop and intermission, score, the leader (MatchLeader; LabelClient draws the crown), results (rewards come from ProgressService.reward), the Ready shortcut in the intermission, catch-up Crumbs for late joiners |
 | ChickService | ServerScriptService.FlockHeist.ChickService | ModuleScript | Match experiment, chick mode (`Config.Chick.Enabled`, read at match start): eat timers on food resting on nests, the shrink, the gulp payout, the chick beside each nest, the hungry cheep, the whistle gulp. See "How chick mode works" |
 | CombatService | ServerScriptService.FlockHeist.CombatService | ModuleScript | Match experiment: the peck (wind-up, hit, snatch, whiff, cooldown, join-shield and defender reach), streaks and shutdowns, leader bounties |
+| PowerService | ServerScriptService.FlockHeist.PowerService | ModuleScript | Match experiment: snack powers. The Eat remote, the checks (via CargoService.eat), one timed power per bird, rarity scaling, absorb (every hit path asks first), the end on a grab, admin give/toggle. See "How snack powers work" |
+| Powers/Burp, Powers/Rocket, Powers/Bubble | ServerScriptService.FlockHeist.Powers.* | ModuleScript | Match experiment: one module per snack power, `start(power)` and `stop(power)`, registered by name |
 | MatchTimeline | ServerScriptService.FlockHeist.MatchTimeline | ModuleScript | Match experiment: the match arc. Fires the events in `Config.Timeline.Schedule` (calm over, rare, world event, Pest Control, Golden Hour, countdown) plus mid-match rares; runs Golden Hour; the debug jumps (`Jumps`, used by `/event` and the admin panel); pause (setPaused); stops everything at match end |
 | WorldEvents | ServerScriptService.FlockHeist.WorldEvents | ModuleScript | Match experiment: the 4:00 world event from `WorldEventPool`: Hawk (Hawk module) or Bread Lady (bread at the bench); Rainstorm only when added to the pool or forced |
 | Hawk | ServerScriptService.FlockHeist.Hawk | ModuleScript | Match experiment: the hawk world event. Circle, stalk, shadow and screech warning, slow-turning dive that pulls up at gaps it cannot fit, catch (drop, tumble, stun), leave |
@@ -62,7 +64,8 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | MenuClient | StarterPlayer.StarterPlayerScripts.FlockHeist.MenuClient | LocalScript | Match experiment: the between-matches menu (FlockHeistLobby): the UI Kit hub (UIStyle.Kit and UIStyle.Lobby: profile, buttons, quests, match panel, PLAY) over a pigeon idling on a perch on the plaza, and the Bird, Skills, Shop and Quests screens (UIStyle.Screens header) drawn from Config and the Progress state |
 | MusicClient | StarterPlayer.StarterPlayerScripts.FlockHeist.MusicClient | LocalScript | Match experiment: background music from Config.Music: the Menu track while the InMenu attribute is set, the Match track otherwise, crossfaded; two looping Sounds in SoundService |
 | BirdClient | StarterPlayer.StarterPlayerScripts.FlockHeist.BirdClient | LocalScript | Match experiment: animates every player's pigeon by code, colours its collar by nest, sets the camera distance to the bird's size |
-| AdminClient | StarterPlayer.StarterPlayerScripts.FlockHeist.AdminClient | LocalScript | Match experiment: the admin panel (F2, or the gear button under the minimap on phone). Only admins get its GUI; for everyone else it waits. Rebuilds the Admin Panel v3 pages into Match, Growth, World, Players, Bird size, Info |
+| AdminClient | StarterPlayer.StarterPlayerScripts.FlockHeist.AdminClient | LocalScript | Match experiment: the admin panel (F2, or the gear button under the minimap on phone). Only admins get its GUI; for everyone else it waits. Rebuilds the Admin Panel v3 pages into Match, Growth, Chick, Powers, World, Players, Bird size, Info |
+| PowerClient | StarterPlayer.StarterPlayerScripts.FlockHeist.PowerClient | LocalScript | Match experiment: snack powers on screen. The phone Eat button beside Grab/Drop, the F keycap on PC, the active-power ring above the stamina arc, the first-carries hint with the dashed ring |
 
 Source files live in `src/` with the same folder layout. Rojo syncs `src/` into Studio through `default.project.json`.
 
@@ -513,6 +516,16 @@ All numbers in `Config.Leaves`, plus `Config.Flight.LeafSpeed` and `Config.Sound
 - Feast for All: ProcessReceipt adds a token (os.time) to `Feasts.Tokens` and the PurchaseId to `Feasts.Receipts` (newest 50), then saves and waits for the save to hold it before PurchaseGranted. At match start the earliest token among present players is used (one per match); at the whistle ProgressService.reward adds `Config.Feast.Bonus` of XP and Feathers for every real player scoring above 0, after all other bonuses. Results show the bonus and thank the host.
 - Skills: `Config.Skills.Enabled` false hides the Skills button and leaves the `Skills` attribute empty, so no node applies; nodes stay saved.
 - Analytics custom events: shop_open (client "Shop"), buy_prompt, buy_done (field 1 = product key).
+
+## How snack powers work (experiment/match branch)
+
+- **Eat it or bank it:** a bird carrying a `Config.Powers.ByFood` food alone, not dizzy or caged, eats it (F, or the Eat button; the `Eat` remote). `CargoService.eat` removes it through the same respawn path as banking (`retire`): no Crumbs, no heat. A raided trophy is swallowed (its slot frees).
+- **Powers:** one module per power in `ServerScriptService.FlockHeist.Powers` with `start(power)` and `stop(power)`, plus optional flags `Absorbs` and `EndsOnGrab`. PowerService registers them by name, runs at most one timed power per bird (eating another stops it), scales Duration and Radius by rarity (`RarityScale`) and stops powers on respawn, at each match reset and when switched off.
+- **Hits:** every hit path asks `PowerService.absorb(bird)` first: the peck (`CombatService.hit`), the human swat (`HumanService.finishSwat`, before heat), the net (`PestControl.cage`), the hawk (Main's `Catch`) and the burp. True means the bubble took it; the attacker's cooldown is already spent.
+- **Burp:** Main's `Knock` drops carried loot with the peck's dizziness and knocks back at `KnockbackScale` x the peck's; `HumanService.startle` freezes humans (`BurpedUntil`). First-timers (`FirstTimer`) and join-shielded birds are skipped.
+- **Movement:** FlightClient reads the `Power`, `PowerEndsAt` attributes and the power's Config entry: `SpeedScale` in `speedBonus`, `TurnScale`, `NoBoost`, `FovBoost`, `FallScale`. Bots never eat, so this is players only.
+- **Wire:** `Power`, `PowerEndsAt`, `PowerSeconds` on the bird; `PowersOn` on ReplicatedStorage.FlockHeist. Analytics `power_used` (field: the power's name); lifetime `Stats.PowersUsed`.
+- **Add one:** [[Add a snack power]].
 
 ## Known shortcuts
 

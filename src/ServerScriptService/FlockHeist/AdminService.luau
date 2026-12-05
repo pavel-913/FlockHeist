@@ -28,6 +28,7 @@ local Analytics = require(here:WaitForChild("Analytics"))
 local RareService = require(here:WaitForChild("RareService"))
 local ShopService = require(here:WaitForChild("ShopService"))
 local StatService = require(here:WaitForChild("StatService"))
+local PowerService = require(here:WaitForChild("PowerService"))
 local WildPigeons = require(here:WaitForChild("WildPigeons"))
 local WorldEvents = require(here:WaitForChild("WorldEvents"))
 
@@ -136,6 +137,28 @@ local ACTIONS = {
 			end
 		end
 		return "Bad request"
+	end,
+
+	-- Snack powers (live)
+	PowersOn = function(_, enabled)
+		if type(enabled) ~= "boolean" then
+			return "Bad request"
+		end
+		PowerService.setEnabled(enabled)
+		return if enabled then "Snack powers on" else "Snack powers off"
+	end,
+	PowerSet = function(_, arg)
+		local slider = type(arg) == "table" and Admin.PowerSliders[arg.Index]
+		local value = type(arg) == "table" and arg.Value
+		if not slider or type(value) ~= "number" or value ~= value then
+			return "Bad request"
+		end
+		value = math.clamp(math.round(value / slider.Step) * slider.Step, slider.Min, slider.Max)
+		Config.Powers.ByFood[slider.Food][slider.Key] = value -- powers eaten from now on
+		return string.format("%s = %g", slider.Label, value)
+	end,
+	GivePower = function(player, food)
+		return PowerService.give(player, food)
 	end,
 
 	-- World
@@ -280,6 +303,13 @@ local function state()
 		Report = MatchService.lastReport(),
 		ChickNext = Config.Chick.Enabled,
 		Chick = Config.Chick, -- the slider values (a copy goes over the wire)
+		Powers = (function()
+			local values = {}
+			for index, slider in Admin.PowerSliders do
+				values[index] = Config.Powers.ByFood[slider.Food][slider.Key]
+			end
+			return values
+		end)(),
 		Analytics = Analytics.recent(), -- the last events fired in this server, newest first
 	}
 end

@@ -33,6 +33,7 @@ local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
 local Config = require(sharedFolder:WaitForChild("Config"))
 local Sfx = require(sharedFolder:WaitForChild("Sfx"))
 local HeatService = require(script.Parent:WaitForChild("HeatService"))
+local PowerService = require(script.Parent:WaitForChild("PowerService"))
 
 local HumanService = {}
 
@@ -104,14 +105,17 @@ local function shout(human, kind: string)
 	end)
 end
 
-local function setState(human, state: string, target: Player?)
+local function cancelWindup(human)
 	if human.WindupUntil then
-		-- Any state change cancels a swat in progress.
 		human.WindupUntil = nil
 		human.WindupTarget = nil
 		human.Body.CFrame = human.Upright
 		human.Body:SetAttribute("WindupEndsAt", nil)
 	end
+end
+
+local function setState(human, state: string, target: Player?)
+	cancelWindup(human) -- any state change cancels a swat in progress
 	if human.State == "Shocked" then
 		human.Body.CFrame = human.FlailBase -- stop flailing upright, whatever comes next
 	end
@@ -212,7 +216,10 @@ local function finishSwat(human, now: number)
 	human.Body.CFrame = human.Upright
 	human.LastSwat = now -- a miss still costs the full cooldown
 	local root = target and getRoot(target)
-	if root and inReach(human, root) then
+	if root and inReach(human, root) and PowerService.absorb(target) then
+		Sfx.play("SwatMiss", human.Body) -- a bubble took it: no heat, no swat
+		setMark(human, "huh?", Config.Human.MissMarkSeconds)
+	elseif root and inReach(human, root) then
 		Sfx.play("SwatHit", human.Body)
 		shout(human, "Swat")
 		HeatService.add(target, Config.Heat.Gain.Swatted)
@@ -256,6 +263,11 @@ local function stepHuman(human, dt: number, now: number)
 	if human.State == "Shelter" then
 		moveToward(human, human.ShelterSpot, tuning.ChaseSpeed, dt) -- run for cover, then stand there
 		return
+	end
+
+	if now < human.BurpedUntil then
+		setMark(human, "!?")
+		return -- a snack-power burp: frozen whatever they were doing
 	end
 
 	if human.State == "Idle" or human.State == "Return" then
@@ -450,6 +462,7 @@ local function createHuman(post, folder: Instance, groundY: number)
 		LastSwat = 0,
 		CalmUntil = 0,
 		StartleUntil = 0,
+		BurpedUntil = 0, -- os.clock(): HumanService.startle (a burp) froze them
 		MarkHoldUntil = 0,
 		WindupUntil = nil,
 		WindupTarget = nil,
@@ -474,6 +487,17 @@ end
 -- Public API ---------------------------------------------------------------
 
 -- A squawk pulls every nearby human toward the squawker for a few seconds.
+-- A snack-power burp at `point`: every human inside `radius` (not in shelter) freezes for `seconds`; a swat
+-- winding up is called off.
+function HumanService.startle(point: Vector3, radius: number, seconds: number)
+	for _, human in humans do
+		if human.State ~= "Shelter" and (human.Body.Position - point).Magnitude <= radius then
+			human.BurpedUntil = os.clock() + seconds
+			cancelWindup(human) -- the chase itself (target, timer, Wanted link) carries on
+		end
+	end
+end
+
 function HumanService.onSquawk(player: Player)
 	if raining then
 		return -- nobody leaves the shelter for a bird

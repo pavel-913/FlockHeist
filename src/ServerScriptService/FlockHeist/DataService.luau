@@ -43,6 +43,7 @@ local TEMPLATE = {
 		HawkCaught = 0,
 		SeagullLost = 0,
 		HeaviestBank = 0,
+		PowersUsed = 0, -- snack powers eaten (PowerService, at once)
 	},
 	Birds = {}, -- the bird collection: ["Food_Rarity"] = { Count, First, Best } (AlbumService)
 	Settings = {}, -- nothing yet

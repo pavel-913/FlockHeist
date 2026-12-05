@@ -199,3 +199,13 @@ Not tuned by playtest yet. All in `Config.Guide` unless marked.
 | Products.SaveWaitSeconds = 15 | ProcessReceipt waits this long for the save | 5 to 30 | Many NotProcessedYet in logs: raise |
 | TrailLook Lifetime 0.5, Transparency 0.35, Offset 0.6 | Trail look | - | Trails look too long or wide |
 | Squawk Pack placeholder speeds 1.6, 0.7, 2.2, 0.5 | Placeholder squawks | - | Real sounds arrive |
+
+## Snack power values (2026-12-05, from Pavel's spec, not yet playtested)
+
+| Setting | What it does | Range | Change when |
+| --- | --- | --- | --- |
+| Powers.RarityScale Shiny 1.25, Golden 1.5, Rainbow 2 | Duration and Radius of a rarer power food | - | - |
+| Powers.ByFood.Soda Radius 28, KnockbackScale 1.5 (x the peck's), StartleSeconds 1.5 | BURP | 16 to 40 | Burps clear the whole plaza: lower Radius |
+| Powers.ByFood.Chilli Duration 5, SpeedScale 2.2, TurnScale 0.5, FovBoost 18 | ROCKET | 3 to 8 s, 1.6 to 3 | Too hard to steer: raise TurnScale |
+| Powers.ByFood.Bubblegum Duration 10, SpeedScale 0.85, FallScale 0.6, Size 7 | BUBBLE | 6 to 15 s | Bubbles feel mandatory: shorten |
+| Spawns.Weights Chilli, Bubblegum (0.6 to 1.1 per quarter) | Each about a tenth of Small spawns | - | Powers too rare or too common in hand-play |
