@@ -50,7 +50,8 @@ local TEMPLATE = {
 	Trophies = {}, -- open-world trophies; kept but unused in match mode
 	Initialized = false,
 	XP = 0, -- from matches (Config.Progress)
-	GuideDone = false, -- the first-minute guide shows until the end of the first match
+	GuideDone = false, -- the first-minute guide: set after the second bank or at the end of the first match
+	Analytics = { Funnel = -1, Reached = {}, Once = {} }, -- Analytics: highest onboarding step logged (-1: not set up), steps reached ("3" = true), one-time events sent
 	Level = 1, -- Bird Level, from XP (Config.levelFor)
 	Feathers = 0,
 	Skills = {}, -- owned skill node ids
@@ -61,7 +62,7 @@ local TEMPLATE = {
 }
 -- What "reset my profile" (admin panel) puts back to the template.
 -- Weekly (ProgressService, only while Config.WeeklyQuests is on) has no template entry, so a reset removes it.
-local PROGRESS_KEYS = { "XP", "GuideDone", "Level", "Feathers", "Skills", "Species", "Cosmetics", "Records", "Quests", "Weekly", "Shinies", "Stats", "Birds", "Settings" }
+local PROGRESS_KEYS = { "XP", "GuideDone", "Analytics", "Level", "Feathers", "Skills", "Species", "Cosmetics", "Records", "Quests", "Weekly", "Shinies", "Stats", "Birds", "Settings" }
 
 local function deepCopy(value)
 	if type(value) ~= "table" then
@@ -176,13 +177,26 @@ function DataService.resetProgress(player: Player): boolean
 	return true
 end
 
--- The player saw a whole match end: the first-minute guide is done for good.
-function DataService.finishGuide(player: Player)
+-- The first-minute guide is done for good (the profile saves it). `keepShowing`: the guide keeps running for the rest of this
+-- match (FirstMinute, after the second bank); otherwise it stops now (the end of the first match).
+function DataService.finishGuide(player: Player, keepShowing: boolean?)
 	local profile = profiles[player]
 	if profile then
 		profile.Data.GuideDone = true
 	end
-	player:SetAttribute("Guide", nil)
+	if not keepShowing then
+		player:SetAttribute("Guide", nil)
+	end
+end
+
+-- Admin "Replay my first minute": the guide flag is cleared, so the next spawn is a first-timer's again.
+function DataService.replayGuide(player: Player): boolean
+	local data = DataService.data(player)
+	if not data then
+		return false
+	end
+	data.GuideDone = false
+	return true
 end
 
 -- Called by Main when a player leaves: let the nest go, then end the session (which saves).

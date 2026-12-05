@@ -44,6 +44,7 @@ local canTakeTrophy = function(_raider: Player, _owner: Player): (boolean, strin
 	return true, nil
 end
 local onLooseTaken = function(_point) end -- LootSpawner: a loose item left its spawn point
+local onGrabbed = function(_player: Player, _parkFood: boolean) end
 
 -- x1 for normal loot; Golden and Rainbow multiply the payout and the trophy income.
 local function rarityMultiplier(cargo): number
@@ -323,6 +324,10 @@ end
 local spawnAt -- defined below; a food spot's respawn, and a snacker's new snack
 
 local function resetHome(cargo)
+	if cargo.Given then
+		removeCargo(cargo) -- a first-timer's fry has no home to go back to (its "home" is in mid-air)
+		return
+	end
 	local trophy = cargo.Trophy
 	if trophy and trophy.Nest.Owner ~= trophy.Owner then
 		removeCargo(cargo) -- its owner left; the nest is empty or someone else's now
@@ -543,6 +548,7 @@ local function tryGrab(cargo, player: Player)
 	player:SetAttribute("Carrying", cargo.Def.Name)
 	updateLabel(cargo)
 	Sfx.play("Grab", cargo.Part)
+	onGrabbed(player, not trophy and not cargo.Given) -- analytics: first grab of food from the park
 
 	-- Heat: taking a snack from a hand. Guarded food heats its carriers when it leaves its spot (stepCargo).
 	if cargo.InHand then
@@ -783,7 +789,7 @@ local function stepCargo(cargo, dt: number, now: number)
 			resetHome(cargo) -- nobody is carrying the stolen snack any more: the snacker gets a new one
 			return
 		end
-		if cargo.DroppedAt and now - cargo.DroppedAt > tuning.AbandonSeconds then
+		if cargo.DroppedAt and now - cargo.DroppedAt > tuning.AbandonSeconds and not cargo.Given then -- a first-timer's fry stays where it fell
 			resetHome(cargo)
 		elseif part.Position.Y < groundY - 60 then
 			resetHome(cargo)
@@ -1187,6 +1193,22 @@ function CargoService.removeRares()
 end
 
 -- Loot that a human carries around (a snacker's lunch). Called by HumanService.
+-- A first-timer's mid-heist start (FirstMinute): `lootId` made at their bird and put in their beak. One-off (gone once
+-- banked or at the match end), outside LootSpawner's counts, and no heat: LeftSpot is already paid. `guardId`: the
+-- snacker it was "stolen" from, who chases as for any guarded food. Dropped, it stays where it falls (Given).
+function CargoService.giveCarried(player: Player, lootId: string, guardId: string?): boolean
+	local root = getRoot(player)
+	if not root or carrying[player] then
+		return false
+	end
+	local def = Config.getLoot(lootId)
+	local cargo = createCargo({ Id = lootId, Surface = root.Position - Vector3.new(0, def.Size.Y / 2, 0), Guard = guardId, OneOff = true }, lootFolder)
+	cargo.Given = true
+	cargo.LeftSpot = true
+	tryGrab(cargo, player)
+	return carrying[player] == cargo
+end
+
 function CargoService.addHeldCargo(entry)
 	spawnAt(entry)
 end
@@ -1205,6 +1227,7 @@ function CargoService.init(options)
 	gripHolds = options.GripHolds or gripHolds
 	canTakeTrophy = options.CanTakeTrophy or canTakeTrophy
 	onLooseTaken = options.OnLooseTaken or onLooseTaken
+	onGrabbed = options.OnGrabbed or onGrabbed
 	CargoQuirks.init({ Jolt = options.Jolt })
 
 	for _, entry in layout.LootSpawns do

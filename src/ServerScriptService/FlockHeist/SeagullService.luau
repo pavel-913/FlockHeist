@@ -115,6 +115,9 @@ end
 -- Fries are safe, newcomers get a grace period, and each carry is rolled once.
 local function eligible(player: Player, now: number): boolean
 	local tuning = Config.Seagull
+	if player:GetAttribute("FirstTimer") then
+		return false -- a first-timer before their first bank (FirstMinute)
+	end
 	if now - (joinedAt[player] or now) < tuning.GraceSeconds then
 		return false
 	end

@@ -49,6 +49,10 @@ local api = {
 	Reward = function(_player: Player, _rank: number, _score: number, _done, _place: number) -- ProgressService.reward
 		return { Xp = 0, Feathers = 0, Saved = false }
 	end,
+	SpawnFirstTimer = function(_player: Player, _character: Model, _nest): boolean -- FirstMinute.spawn
+		return false
+	end,
+	OnEntered = function(_player: Player) end, -- a bird spawned into the running match (analytics)
 	EnterMatch = function(_player: Player): boolean -- false: still in the menu, do not spawn it yet
 		return true
 	end,
@@ -147,6 +151,10 @@ end
 
 local function spawnAtNest(player: Player, character: Model)
 	local nest = api.NestOf(player)
+	api.OnEntered(player)
+	if api.SpawnFirstTimer(player, character, nest) then
+		return -- a first-timer starts mid-heist instead (FirstMinute)
+	end
 	if nest and character:WaitForChild("HumanoidRootPart", 5) then
 		character:PivotTo(CFrame.new(nest.Top + Vector3.new(0, 4, 0)))
 	end
@@ -387,6 +395,7 @@ local function onPlayerAdded(player: Player)
 	-- Catch-up only on the first join in a match: leaving and rejoining the same match gives none.
 	if running and not joinedThisMatch[player.UserId] then
 		joinedThisMatch[player.UserId] = true
+		actionsOf(player).LateJoin = true -- analytics: joined after the start
 		local catchUp = math.floor(medianScore(player) * Config.Match.CatchUpShare)
 		if catchUp > 0 then
 			crumbs.Value += catchUp -- counts toward their score, like any Crumbs earned in the match

@@ -400,6 +400,7 @@ Config.Shouts = {
 	Miss = { "Huh?", "Where'd it go?", "Slippery bird!", "Whoa, fast!", "Missed!" },
 	GiveUp = { "Fine, keep it...", "Ugh, birds!", "Next time, bird!", "I need a nap.", "Too fast for me!" },
 	Robbed = { "MY LUNCH!", "HEY!", "NOT AGAIN!", "That was mine!", "Rude!" },
+	FirstFry = { "Hey! My fries!" }, -- a first-timer's mid-heist start above this snacker (FirstMinute)
 	Rain = { "It's pouring!", "Run for cover!", "My hair!", "Rain, rain, go away!", "Not my shoes!" },
 	Whistle = { "Everyone, after that bird!", "It's that bird again!", "Help me catch it!", "Stop that pigeon!" },
 }
@@ -799,6 +800,33 @@ Config.Guide = {
 	IncomeStepSeconds = 6, -- "Your food earns Crumbs!" stays this long once income starts
 	HintSeconds = 6, -- every first-minute hint (toast and dashed ring) fades after this long
 	HintReturnSeconds = 20, -- and comes back after this long without the expected action
+	-- Mid-heist start (FirstMinute): a first-timer spawns gliding toward their own nest with a fry in their beak.
+	AirStart = true, -- false: first-timers spawn on their nest like everyone else
+	AirStartHeight = 30, -- studs above the nest top
+	AirStartMinDistance = 70, -- studs from the nest, flat
+	AirStartMaxDistance = 90,
+	AirStartTries = 16, -- directions tried around the nest for a clear line of flight
+	AirStartLoot = "Fry", -- the item they carry (made for this moment: not a spawn, adds no heat)
+	AirStartClearSeconds = 3, -- the AirStart player attribute is cleared after this long (a later respawn lands on the nest)
+	AirStartAimAbove = 4, -- the clear-line check aims this far above the nest top...
+	AirStartPathShare = 0.95, -- ...and checks this share of the way (the nest itself is not an obstacle)
+	AirStartGroundDepth = 200, -- a start point needs ground within this many studs below it
+	SnackerRadius = 25, -- a Snacker within this many studs (flat) of a start point: start above him, and he chases
+	FlapHintDrop = 10, -- chick guide: this much height lost without flapping...
+	FlapHintSeconds = 3, -- ...within this long of the start shows "Hold to flap"
+	NestNearDistance = 40, -- "Land on the ring" inside this many studs of your nest
+	RivalNestDistance = 40, -- "Steal from their plate!" inside this many studs of a rival nest with a takeable item
+	-- Exceptions for first-time players (docs/02 Build/Architecture.md "How the first minute works")
+	ShieldSeconds = 90, -- their nest's shield (or the late-join shield, if longer)
+	BotRaidFreeSeconds = 180, -- bots do not pick their nest as a raid target this long after their first spawn
+}
+
+-- Analytics (Analytics module; docs/02 Build/Analytics events.md). Server only; in Studio it prints instead of sending.
+Config.Analytics = {
+	Enabled = true, -- false: nothing is printed or sent
+	RecentCount = 20, -- events kept for the admin panel's Analytics tab
+	RaidedRecentSeconds = 30, -- LeftEarly: raided this recently before leaving
+	TabletMinSide = 600, -- a touch screen without a keyboard is a Tablet if its short side is at least this many pixels, else a Phone
 }
 
 -- Lock button (raid experiment): the owner seals their nest for a short time.
@@ -865,7 +893,7 @@ Config.Chick = {
 	LeaderEatMultiplier = 1.0, -- eat time x this for the current leader only; 1.0 means off
 	MinSize = 2, -- chick diameter in studs at score 0
 	MaxSize = 8, -- and at FullSizeScore or more (square-root curve between)
-	FullSizeScore = 200, -- a 5-min chick-mode bot soak winner scored 94, so a 10-min winner ends near full size (Tuning Log)
+	FullSizeScore = 450, -- a 5-min chick-mode bot soak winner scored 219, so a 10-min winner ends near full size (Tuning Log)
 	HungryAfterSeconds = 20, -- an empty plate this long: the chick cheeps
 	CheepRepeatSeconds = 10, -- and again this often while the plate stays empty
 	TickSeconds = 0.25, -- how often eat timers, shrinking, plate counts and chick sizes update

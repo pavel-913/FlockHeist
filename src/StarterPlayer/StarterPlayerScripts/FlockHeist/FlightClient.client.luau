@@ -250,6 +250,36 @@ local function stopFlying()
 	end
 end
 
+-- Flight input in the air (flap, dive, boost): ControlAt for the guide's flap hint, and once per session the analytics
+-- funnel's "took control in the air".
+local controlSent = false
+local function tookControl()
+	if not bird.Flying then
+		return
+	end
+	player:SetAttribute("ControlAt", os.clock()) -- local: GuideClient reads it
+	if not controlSent then
+		controlSent = true
+		remotes:WaitForChild("Analytics"):FireServer("Control")
+	end
+end
+
+-- A first-timer's mid-heist start (FirstMinute sets AirStart): put the bird there, gliding toward its nest.
+local function applyAirStart()
+	local cframe = player:GetAttribute("AirStart")
+	local character = bird.Character
+	if typeof(cframe) ~= "CFrame" or not character or bird.AirStarted == character or not bird.Mover then
+		return
+	end
+	bird.AirStarted = character
+	character:PivotTo(cframe)
+	player:SetAttribute("AirStartAt", os.clock()) -- local: GuideClient's flap hint
+	startFlying()
+	bird.Velocity = cframe.LookVector * LK.GlideSpeed
+	bird.Mover.VectorVelocity = bird.Velocity
+end
+player:GetAttributeChangedSignal("AirStart"):Connect(applyAirStart)
+
 local function flap()
 	local root, humanoid = bird.Root, bird.Humanoid
 	if not root or not humanoid or humanoid.Health <= 0 then
@@ -259,6 +289,7 @@ local function flap()
 	local cooldown = if lookMode then LK.FlapCooldown else F.FlapCooldown
 	local free = boostMode and lookMode -- Boost mode: flaps and climbs cost nothing; the tank is for speed
 	local cost = if free then 0 elseif lookMode then LK.FlapCost else F.FlapCost
+	tookControl()
 	if now - bird.LastFlap < cooldown then
 		return
 	end
@@ -713,6 +744,7 @@ local function onCharacter(character: Model)
 	stars.Parent = starPoint
 	bird.Stars = stars
 
+	task.defer(applyAirStart) -- the server may have set AirStart before this character reached the client
 	refreshRayFilter()
 
 	humanoid.Died:Connect(function()
@@ -727,6 +759,18 @@ if player.Character then
 	onCharacter(player.Character)
 end
 
+-- Analytics: this device's type, once (the server keeps it for the match-end event). No other data is sent.
+do
+	local device = "PC"
+	if game:GetService("GuiService"):IsTenFootInterface() then
+		device = "Console"
+	elseif UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		local size = Workspace.CurrentCamera.ViewportSize
+		device = if math.min(size.X, size.Y) >= Config.Analytics.TabletMinSide then "Tablet" else "Phone"
+	end
+	remotes:WaitForChild("Analytics"):FireServer("Device", device)
+end
+
 -- Input --------------------------------------------------------------------
 
 -- JumpRequest covers Space and gamepad A; the Flap button sets FlapHeld while pressed.
@@ -739,6 +783,9 @@ end)
 
 local function setDiving(on: boolean)
 	bird.Diving = on and not lookMode -- Look has no dive key: diving is looking down
+	if bird.Diving then
+		tookControl()
+	end
 end
 
 ContextActionService:BindAction("FlockDive", function(_name, inputState)
@@ -750,6 +797,9 @@ end, false, Enum.KeyCode.LeftControl, Enum.KeyCode.C, Enum.KeyCode.ButtonB)
 if boostMode then
 	ContextActionService:BindAction("FlockBoost", function(_name, inputState)
 		bird.BoostHeld = inputState == Enum.UserInputState.Begin
+		if bird.BoostHeld then
+			tookControl()
+		end
 		return Enum.ContextActionResult.Pass
 	end, false, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL2)
 end
@@ -1549,7 +1599,7 @@ local function updateFoodPointer()
 	local root = bird.Root
 	local world = Workspace:FindFirstChild("FlockHeist")
 	local loot = world and world:FindFirstChild("Loot")
-	if player:GetAttribute("GuideStep") ~= 1 or not root or not loot or player:GetAttribute("Carrying") then
+	if not player:GetAttribute("GuidePin") or not root or not loot or player:GetAttribute("Carrying") then -- GuideClient: pin food now
 		player:SetAttribute("HintTarget", nil)
 		return
 	end
@@ -1557,7 +1607,8 @@ local function updateFoodPointer()
 	local best, bestDistance = nil, math.huge
 	for _, part in loot:GetChildren() do
 		local weight = part:GetAttribute("Weight")
-		if part:IsA("BasePart") and weight and weight <= lift and part.Transparency < 1 and not part:GetAttribute("TrophyOwner") then
+		local prompt = part:FindFirstChildOfClass("ProximityPrompt") -- disabled while banked and hidden (a modelled item's box is always invisible)
+		if part:IsA("BasePart") and weight and weight <= lift and prompt and prompt.Enabled and not part:GetAttribute("TrophyOwner") then
 			local distance = (part.Position - root.Position).Magnitude
 			if distance < bestDistance then
 				best, bestDistance = part, distance

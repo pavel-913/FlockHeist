@@ -463,6 +463,23 @@ do
 	sendButton(gives, "Unlock all nodes", "UnlockNodes")
 	sendButton(gives, "Grant test bird", "GrantBird", nil, false, true)
 	sendButton(gives, "Wipe my profile", "ResetProfile", nil, true, true)
+	sendButton(gives, "Replay my first minute", "ReplayGuide", nil, false, true)
+end
+
+-- Analytics: the last events this server fired (Analytics module), newest first. Refreshed when the tab opens.
+do
+	local page = newPage("Analytics")
+	header(page, "Last events (Studio prints, live sends)")
+	local lines = {}
+	for index = 1, Config.Analytics.RecentCount do
+		lines[index] = row(page, tostring(index))
+	end
+	onOpen.Analytics = function()
+		refreshState()
+		for index, line in lines do
+			line.Text = (state.Analytics or {})[index] or "-"
+		end
+	end
 end
 
 -- Bird size

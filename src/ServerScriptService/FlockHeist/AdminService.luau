@@ -23,6 +23,8 @@ local MatchService = require(here:WaitForChild("MatchService"))
 local MatchTimeline = require(here:WaitForChild("MatchTimeline"))
 local PestControl = require(here:WaitForChild("PestControl"))
 local ProgressService = require(here:WaitForChild("ProgressService"))
+local FirstMinute = require(here:WaitForChild("FirstMinute"))
+local Analytics = require(here:WaitForChild("Analytics"))
 local RareService = require(here:WaitForChild("RareService"))
 local StatService = require(here:WaitForChild("StatService"))
 local WildPigeons = require(here:WaitForChild("WildPigeons"))
@@ -234,6 +236,9 @@ local ACTIONS = {
 	UnlockNodes = function(admin)
 		return ProgressService.adminUnlockAll(admin)
 	end,
+	ReplayGuide = function(admin)
+		return FirstMinute.replay(admin)
+	end,
 
 	-- Bird size
 	BirdScale = function(_, scale)
@@ -264,6 +269,7 @@ local function state()
 		Report = MatchService.lastReport(),
 		ChickNext = Config.Chick.Enabled,
 		Chick = Config.Chick, -- the slider values (a copy goes over the wire)
+		Analytics = Analytics.recent(), -- the last events fired in this server, newest first
 	}
 end
 

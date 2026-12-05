@@ -17,6 +17,8 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | UIStyle | ReplicatedStorage.FlockHeist.UIStyle | ModuleScript | The UI kit from [[UI Design Spec]]: colour tokens, Fredoka One, text sizes, layout sizes, and builders for a lipped button, info chip, panel and toast (menus); the quiet HUD kit (hudText, roundButton, dotRing, the HUD scale rule from Config.Hud) and world labels (worldLabel, worldFit from Config.Labels); phone detection. All UI uses it |
 | Main | ServerScriptService.FlockHeist.Main | Script | Players, remotes, squawk, wiring the services together |
 | Greybox | ServerScriptService.FlockHeist.Greybox | ModuleScript | Reads the park saved in `Workspace.Map` at server start: nest spots, loot spawns, human posts, shelters and the Bread Lady points from Attachments in the map parts; makes the runtime `Workspace.FlockHeist` folder (Loot, Humans) |
+| FirstMinute | ServerScriptService.FlockHeist.FirstMinute | ModuleScript | Match experiment: a first-timer's mid-heist start, their shelter (shield, no bot raids, no seagull) and the guide flag after the second bank. See "How the first minute works" |
+| Analytics | ServerScriptService.FlockHeist.Analytics | ModuleScript | Match experiment: every AnalyticsService call (onboarding funnel, one-time and match events), the Analytics remote. See "How analytics works" and [[Analytics events]] |
 | CargoService | ServerScriptService.FlockHeist.CargoService | ModuleScript | Grab, combined Lift, carrying, land-to-bank, respawn (fresh rarity roll and post stock), the rarity roll and its look (Config.Rarity), snacks held by Snackers |
 | LootSpawner | ServerScriptService.FlockHeist.LootSpawner | ModuleScript | Match experiment: random loose loot (Config.Spawns). Keeps 20 items on the map's random Loot points, replaces a taken one after 5 to 10 s at another free point in the quarter with the fewest, item drawn by quarter weights and point size. See "How the map works" |
 | Celebration | ServerScriptService.FlockHeist.Celebration | ModuleScript | Bank burst, sound, floating "+value", server-wide message for big loot |
@@ -288,6 +290,21 @@ Design: [[Chick Mode Design]]. Off by default; every hook below does nothing whi
 - **Rewards and stats:** MatchService counts per player and match (banks by food, raids, raided, swats, hawk, seagull, heaviest bank, and in chick mode swallowed value by food and rarity and value raided per victim). At the whistle ProgressService.reward adds XP, Feathers and the lifetime Stats, and in chick mode asks AlbumService for a bird.
 - **Album:** `Birds["Food_Rarity"] = { Count, First, Best = { Size, Champion, Story } }`. The Progress remote sends it; MatchClient draws the reveal on the results and the ALBUM panel (FlockHeistAlbum ScreenGui, DisplayOrder 7, over the menu).
 - **Admin:** Progress tab "Grant test bird" (random kind and rarity) and "Wipe my profile" (both press twice to confirm).
+
+## How the first minute works (experiment/match branch)
+
+- **Who:** a player whose saved `GuideDone` is false. They skip the menu into a running match (ProgressService.onLoaded) and are never kept in the menu at a match start.
+- **Start:** MatchService.spawnAtNest asks FirstMinute.spawn first. It picks a point `Guide.AirStartMin/MaxDistance` from the nest with a clear line to it (a spot over a Snacker first), `AirStartHeight` up, facing the nest, and sets the `AirStart` CFrame attribute; FlightClient puts the bird there and starts gliding. `CargoService.giveCarried` makes the fry in its beak (one-off, `Given`: not counted by LootSpawner, no heat, stays where it falls). A Snacker under the start shouts "Hey! My fries!" and chases (`HumanService.onRobbed` with the FirstFry lines).
+- **Exceptions for first-time players:** their nest's join shield lasts at least `Guide.ShieldSeconds`; bots skip their nest as a raid target until `RaidFreeUntil` (`BotRaidFreeSeconds`); the seagull ignores them while `FirstTimer` is set (until their first bank). All other rules are the same.
+- **Guide:** chick mode runs GuideClient's chick steps (GuideStep 11 to 17); off, the old steps 1 to 5. `SessionBanks` (server) counts banks. The second bank saves `GuideDone` and the guide keeps showing for the match; the whistle saves it too. `GuidePin` (local) makes FlightClient pin the nearest liftable food.
+- **Admin:** Progress tab "Replay my first minute" clears `GuideDone`; the next spawn (the next match start) is a first-timer's again. The whistle does not undo it.
+
+## How analytics works (experiment/match branch)
+
+- Analytics is the only script that calls AnalyticsService; every call is in a pcall and `Config.Analytics.Enabled` turns all off. In Studio it prints instead of sending. It keeps the last 20 events for the admin Analytics tab.
+- The profile holds `Analytics = { Funnel, Reached, Once }`: the highest funnel step logged, steps reached early, one-time events sent. Wipe my profile clears it.
+- Clients send three facts on the `Analytics` remote (validated): "Control" (first flight input), "Album" (opened), "Device" (Phone, Tablet, PC, Console). Everything else is seen by the server.
+- Events and where they show: [[Analytics events]].
 
 ## Match report (experiment/match branch)
 

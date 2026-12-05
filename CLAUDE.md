@@ -58,6 +58,8 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 | `ServerScriptService/FlockHeist/RareService.luau` | `ServerScriptService.FlockHeist.RareService` | ModuleScript (experiment/raid branch) |
 | `ServerScriptService/FlockHeist/DataService.luau` | `ServerScriptService.FlockHeist.DataService` | ModuleScript (experiment/raid branch) |
 | `ServerScriptService/FlockHeist/AlbumService.luau` | `ServerScriptService.FlockHeist.AlbumService` | ModuleScript (experiment/match branch; chick mode's bird collection) |
+| `ServerScriptService/FlockHeist/FirstMinute.luau` | `ServerScriptService.FlockHeist.FirstMinute` | ModuleScript (experiment/match branch; first-timer mid-heist start) |
+| `ServerScriptService/FlockHeist/Analytics.luau` | `ServerScriptService.FlockHeist.Analytics` | ModuleScript (experiment/match branch; `Config.Analytics.Enabled`) |
 | `ServerScriptService/FlockHeist/StatService.luau` | `ServerScriptService.FlockHeist.StatService` | ModuleScript (experiment/raid branch) |
 | `ServerScriptService/FlockHeist/RaidFairness.luau` | `ServerScriptService.FlockHeist.RaidFairness` | ModuleScript (experiment/raid branch) |
 | `ServerStorage/ProfileStore.luau` | `ServerStorage.ProfileStore` | ModuleScript, third-party, do not edit (experiment/raid branch) |
@@ -168,6 +170,8 @@ mean the change is fun. I approve after a playtest.
 - **Players are pigeons** (`experiment/match`): BirdService makes `PigeonModel` the `StarterPlayer.StarterCharacter` at server start (avatar loading off); its root box is the collision and hitbox. The look is the imported low-poly model: its meshes are `ReplicatedStorage.PigeonMesh`, saved in the place, not in `src/` (cloud version 220 on; sources in `art/models/pigeon/`). BirdClient animates it; PigeonClient uses it at 0.45 for the flock. See Architecture "How the bird works".
 - **Loot models** (`experiment/match`): Fries, Hot dog, Soda six-pack, Bread piece, Pizza, Wedding cake, Pretzel, Watermelon, Picnic basket and Donut show imported models welded inside their invisible grey-box part (LootLook). The templates are `ServerStorage.LootModels`, kept in `src/ServerStorage/LootModels.rbxm` (Rojo syncs it to Studio, not back). See Architecture "How loot models work".
 - **Admin panel** (`experiment/match`): F2 on PC, hammer button on phone, for `Config.Admin.UserIds` (anyone in Studio). Its GUI template is `ServerStorage.FlockHeistAdminGui`, saved in the place (the Admin Panel v3 look), not in `src/`. `/event` and `/growth` now work for admins in live servers. See Architecture "How the admin panel works".
+
+- **First minute and analytics** (`experiment/match`): first-timers (saved guide flag not set) skip the menu and start mid-heist (FirstMinute, `Config.Guide.AirStart`); Analytics is the only AnalyticsService caller (`Config.Analytics.Enabled`, prints in Studio). See Architecture "How the first minute works" and [[Analytics events]].
 
 - **Chick mode** (`experiment/match`): `Config.Chick.Enabled` (off) makes banked food wait on the nest until the nest's chick eats it; the fattest chick wins. Admin panel Chick tab toggles it from the next match and steps the eat-time values live. Both modes print a `[FlockHeist] Log` block at each match end for comparing. See [[Chick Mode Design]] and Architecture "How chick mode works".
 

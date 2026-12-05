@@ -327,6 +327,15 @@ function NestService.setLockOff(player: Player?, reason: string?)
 	end
 end
 
+-- A first-timer (FirstMinute): their nest keeps its join shield at least `seconds` from now.
+function NestService.extendJoinShield(player: Player, seconds: number)
+	local nest = byPlayer[player]
+	if nest then
+		nest.ProtectedUntil = math.max(nest.ProtectedUntil, os.clock() + seconds)
+		updateNest(nest, os.clock())
+	end
+end
+
 -- The player attacked (pecked): their join shield ends now. Returns true if one was up.
 -- Lock and the post-raid shield protect the nest's trophies, not the bird, so they stay.
 function NestService.dropJoinShield(player: Player): boolean

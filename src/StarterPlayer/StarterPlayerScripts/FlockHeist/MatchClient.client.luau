@@ -184,6 +184,7 @@ local function openAlbum()
 	end
 	albumCount.Text = string.format("%d / %d", found, total)
 	albumGui.Enabled = true
+	sharedFolder:WaitForChild("Remotes"):WaitForChild("Analytics"):FireServer("Album") -- analytics: first_album_open (the server keeps it once)
 end
 
 local function ordinal(n: number): string

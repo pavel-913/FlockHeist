@@ -212,16 +212,21 @@ function ProgressService.onLoaded(player: Player)
 	data.Level = Config.levelFor(data.XP) -- profiles from before levels, or a retuned LevelXp table
 	apply(player, data, MatchService.isRunning())
 	push(player, data)
-	openMenu(player, true) -- every player joins into the menu
+	if not data.GuideDone and Config.Guide.AirStart and MatchService.isRunning() then
+		ACTIONS.Play(player, data) -- a first-timer skips the menu: straight into the running match, mid-heist (FirstMinute)
+	else
+		openMenu(player, true) -- every other player joins into the menu
+	end
 end
 
 -- Match start, for each player. Returns true if the bird spawns now; false if it stays in the menu (not Ready).
 function ProgressService.onMatchStart(player: Player): boolean
-	if player:GetAttribute("InMenu") and not player:GetAttribute("Ready") then
+	local data = DataService.data(player)
+	local firstTimer = data and not data.GuideDone and Config.Guide.AirStart -- never kept waiting in the menu
+	if player:GetAttribute("InMenu") and not player:GetAttribute("Ready") and not firstTimer then
 		return false
 	end
 	setMenu(player, false)
-	local data = DataService.data(player)
 	if data then
 		apply(player, data, true)
 	end

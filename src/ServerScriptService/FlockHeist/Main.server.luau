@@ -38,6 +38,8 @@ local HeatService = require(script.Parent:WaitForChild("HeatService"))
 local Birds = require(script.Parent:WaitForChild("Birds"))
 local BotService = require(script.Parent:WaitForChild("BotService"))
 local ChickService = require(script.Parent:WaitForChild("ChickService"))
+local Analytics = require(script.Parent:WaitForChild("Analytics"))
+local FirstMinute = require(script.Parent:WaitForChild("FirstMinute"))
 
 BirdService.init() -- first: players spawn as pigeons
 
@@ -110,6 +112,7 @@ countdownRemote.Name = "Countdown" -- server -> every client: the final countdow
 countdownRemote.Parent = remotes
 
 remotes.Parent = sharedFolder
+Analytics.init() -- its remote joins the others
 
 local function notify(player: Player, text: string, kind: string?, icon: string?)
 	if player.Parent and not Birds.isBot(player) then -- a bot has no screen
@@ -197,7 +200,10 @@ CargoService.init({
 	Nests = NestService,
 	Chick = ChickService,
 	OnLooseTaken = LootSpawner.onTaken,
+	OnGrabbed = Analytics.onGrabbed,
 	OnBanked = function(def, carriers: { Player }, value: number, position: Vector3, rarity: string?, roll: string?)
+		FirstMinute.onBanked(carriers) -- before Analytics: it counts SessionBanks
+		Analytics.onBanked(carriers)
 		Celebration.celebrate(def, carriers, value, position)
 		if rarity and carriers[1] then
 			feed(string.format("%s banked a %s %s!", carriers[1].DisplayName, Config.Rare.Kinds[rarity].Label, def.Name))
@@ -259,6 +265,7 @@ NestService.init({
 	end,
 	OnRaided = function(victim: Player, thieves: { Player }, value: number): number
 		MatchService.onRaided(victim, thieves, value)
+		Analytics.onRaided(victim, thieves)
 		if MatchService.isRunning() then
 			for _, thief in thieves do
 				if not Birds.isBot(thief) then
@@ -321,7 +328,10 @@ ProgressService.init({
 
 DataService.init({
 	ReleaseNest = NestService.release,
-	OnLoaded = ProgressService.onLoaded,
+	OnLoaded = function(player: Player)
+		Analytics.onLoaded(player)
+		ProgressService.onLoaded(player)
+	end,
 	Notify = notify, -- the "won't be saved" toast
 })
 
@@ -331,6 +341,9 @@ RaidFairness.init({
 
 StatService.init({
 	Notify = notify,
+	OnBought = function(player: Player)
+		Analytics.once(player, "first_upgrade")
+	end,
 })
 
 WildPigeons.init({
@@ -423,6 +436,7 @@ BotService.init({
 
 MatchService.init({
 	ResetWorld = function()
+		FirstMinute.onMatchStart()
 		BotService.fill() -- first: bots join or leave (Config.Bots.FillTo), so the resets below include them
 		CargoService.resetForMatch() -- before the nests, so no trophy is left on a cleared slot
 		LootSpawner.resetForMatch()
@@ -447,7 +461,10 @@ MatchService.init({
 		CargoService.removeRares()
 		LootSpawner.printReport()
 		for _, player in Players:GetPlayers() do
-			DataService.finishGuide(player) -- the first-minute guide shows in a player's first match only
+			FirstMinute.onMatchEnd(player)
+			if player:GetAttribute("Guide") then -- an admin Replay (guide off until the next start) survives the whistle
+				DataService.finishGuide(player) -- the first-minute guide shows in a player's first match only
+			end
 		end
 		ProgressService.onMatchEnd() -- the menu opens after the results
 	end,
@@ -459,8 +476,11 @@ MatchService.init({
 		if Birds.isBot(player) then
 			return { Xp = 0, Feathers = 0, Saved = false } -- bots earn no XP or Feathers, and have no profile
 		end
+		Analytics.onMatchEnd(player, place, score, done, ChickService.isOn())
 		return ProgressService.reward(player, rank, score, done, place, ChickService.isOn())
 	end,
+	SpawnFirstTimer = FirstMinute.spawn,
+	OnEntered = Analytics.onEnteredMatch,
 	EnterMatch = function(player: Player): boolean
 		return Birds.isBot(player) or ProgressService.onMatchStart(player) -- bots have no menu
 	end,
@@ -569,6 +589,7 @@ end)
 
 Players.PlayerRemoving:Connect(function(player)
 	lastSquawk[player] = nil
+	Analytics.onLeaving(player, MatchService.isRunning(), ChickService.isOn())
 	DataService.onLeave(player) -- saves, then releases their nest and trophies, then ends the session
 end)
 

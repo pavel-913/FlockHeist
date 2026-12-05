@@ -9,6 +9,8 @@ Every Config change that came from playing goes here, newest first. Change one v
 
 | Date | Setting | From | To | Why |
 | --- | --- | --- | --- | --- |
+| 2026-12-05 | Chick.FullSizeScore | 200 | 450 | The 5-min chick soak winner now scores 219, so 200 was reached by minute 5 of a 10-min match |
+| 2026-12-05 | Guide.AirStart* , SnackerRadius, FlapHint*, NestNearDistance, RivalNestDistance, ShieldSeconds, BotRaidFreeSeconds; Analytics (whole table) | (new) | see Config | First minute and analytics. Starting values from the brief; not tuned by playtest. See "First minute and analytics values" below |
 | 2026-12-05 | Chick.EatBaseSeconds, EatMaxSeconds | 8, 120 | 45, 150 | Pavel's hand-play of chick mode: plates were nearly always empty, nothing to raid. 5-min chick soak after: plates averaged 1.5 items, 2 raids |
 | 2026-12-05 | Chick.PriceMultiplier | (new) | 0.2 | Chick-mode scores are about a fifth of the old mode's (soak winners 94 vs 638), so Upgrades prices were 5x too dear. Lift level 2: 32 → 6 |
 | 2026-12-05 | Collection (whole table), Data.StudioStoreName, SchemaVersion, NoSaveMessage, NoSaveToastDelay, DebugFailSeconds | (new) | see Config | Saving and the bird collection. Starting values from the brief; not tuned by playtest. See "Collection and saving values" below |
@@ -161,3 +163,26 @@ Related: [[Prototype 0 Plan]], [[Playtest Checklist]]
 | TickSeconds | How often timers, shrink and sizes update | 0.1 to 0.5 | The shrink looks steppy: lower. Server time is high: raise |
 | SizeTweenSeconds, PopScale, PopSeconds | Growth tween, gulp puff size and time | 0.3 to 1.5, 1.1 to 1.4, 0.08 to 0.3 | Look only |
 | ChickGap | Studs between the nest edge and the chick | 0 to 3 | The chick overlaps the pad or another prop |
+
+## First minute and analytics values
+
+Not tuned by playtest yet. All in `Config.Guide` unless marked.
+
+| Setting | What it does | Safe range | Change it when |
+| --- | --- | --- | --- |
+| AirStart | First-timers start mid-heist (false: on their nest) | true / false | The start confuses testers more than it helps |
+| AirStartHeight | Studs above the nest top at the start | 15 to 50 | They hit the ground before reaching the nest: raise. They never see the ground: lower |
+| AirStartMinDistance, AirStartMaxDistance | Flat distance from the nest at the start | 40 to 120 | Reaching the nest takes over 10 s: lower. It is reached without steering: raise |
+| AirStartTries | Directions tried for a clear line to the nest | 8 to 32 | Starts behind trees or buildings: raise |
+| AirStartLoot | The item carried at the start | any Weight-1 loot id | Never (must stay liftable at base Lift) |
+| AirStartClearSeconds | The AirStart attribute is cleared after this | 1 to 5 | A slow client misses the start: raise |
+| SnackerRadius | A Snacker this close to a start point gives the chase start | 10 to 40 | The "Hey! My fries!" start almost never happens: raise |
+| FlapHintDrop, FlapHintSeconds | "Hold to flap" if this much height is lost this fast without flapping | 5 to 20, 2 to 5 | The hint shows to players who are fine: raise the drop |
+| NestNearDistance | "Land on the ring" inside this distance | 20 to 60 | The hint comes too late to steer: raise |
+| RivalNestDistance | "Steal from their plate!" inside this distance of a rival nest | 20 to 60 | It never shows: raise |
+| ShieldSeconds | A first-timer's nest shield | 60 to 180 | New players lose food before they understand raids: raise |
+| BotRaidFreeSeconds | Bots skip a first-timer's nest this long after their start | 60 to 300 | Bots raid new players in their first match: raise |
+| Analytics.Enabled | Every analytics call on or off | true / false | Analytics misbehave in a live server: false |
+| Analytics.RecentCount | Events kept for the admin Analytics tab | 10 to 50 | Never needed |
+| Analytics.RaidedRecentSeconds | LeftEarly: "raided just before" window | 15 to 60 | Rage-quits after raids look rare: try 60 |
+| Analytics.TabletMinSide | A touch screen without a keyboard with this short side or more (pixels) is a Tablet | 500 to 800 | Tablets show as Phones in MatchEnd: lower |

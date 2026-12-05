@@ -632,6 +632,7 @@ local function raidable(b): { any }
 			and (nest:GetAttribute("JoinShieldUntil") or 0) <= now
 			and (nest:GetAttribute("RaidShieldUntil") or 0) <= now
 			and (bot:GetAttribute(Config.raidCooldownAttribute(ownerId)) or 0) <= now
+			and (owner:GetAttribute("RaidFreeUntil") or 0) <= now -- a first-timer's first minutes (FirstMinute)
 		local ownerRoot = rootOf(owner)
 		local far = not ownerRoot or (ownerRoot.Position - nestTop(nest)).Magnitude >= B.OwnerFarStuds
 		if open and (far or b.Personality ~= "Opportunist") then

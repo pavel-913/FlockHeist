@@ -12,15 +12,18 @@
 --                                                                                   (Lift is affordable)
 --                                      WildPigeons growth: the hint only, no ring, right away
 -- Done once Lift goes up. Dropping the food in step 3 goes back to step 1.
+-- Chick mode runs its own steps instead (GuideStep 11 to 17, chickGuide below), made for the mid-heist start.
 -- Each hint (toast and ring) shows Config.Guide.HintSeconds, then returns after HintReturnSeconds without the action.
 --
 -- Talks to the other scripts through local attributes on the player: GuideStep (the number) and
 -- GuideText (HudClient shows it as a hint toast whenever no other toast needs the slot).
 
 local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
 local sharedFolder = ReplicatedStorage:WaitForChild("FlockHeist")
@@ -126,7 +129,7 @@ end
 -- before showing again. Doing the expected action moves to a later step, whose hint starts fresh; falling back
 -- to an earlier step (food out of reach, dropped) keeps the timer, so the hint does not nag.
 local CHICK_STEP4 = "Your chick is eating!"
-local function hint(number: number): boolean
+local function hint(number: number, override: string?): boolean
 	local now = os.clock()
 	if hintStep == nil or number > hintStep then
 		hintShownAt, hintHiddenAt = now, nil
@@ -137,9 +140,175 @@ local function hint(number: number): boolean
 	elseif not hintHiddenAt and now - hintShownAt >= Config.Guide.HintSeconds then
 		hintHiddenAt = now
 	end
-	local text = if number == 4 and sharedFolder:GetAttribute("ChickMode") then CHICK_STEP4 else TEXT[number]
+	local text = override or (if number == 4 and sharedFolder:GetAttribute("ChickMode") then CHICK_STEP4 else TEXT[number])
 	show(number, if hintHiddenAt then nil else text)
 	return hintHiddenAt == nil
+end
+
+-- The upgrade hint (old step 5, chick step 17): a dashed ring around Upgrades, then around Lift's price. Returns the
+-- ring's target, and true once Lift went up.
+local function upgradeHint(number: number): (GuiObject?, boolean)
+	local hud = player.PlayerGui:FindFirstChild("FlockHeistHud")
+	local level = liftLevel()
+	liftAtStart = liftAtStart or level
+	if level > liftAtStart then
+		return nil, true
+	elseif sharedFolder:GetAttribute("GrowthMode") == "WildPigeons" then
+		hint(number, TEXT[5]) -- no shop: just the hint, no ring (wild pigeons are recruited by flying to them)
+	elseif level < Config.Stats.Lift.MaxLevel and stat("Crumbs") >= Config.statCost("Lift", level) then
+		local menu = player.PlayerGui:FindFirstChild("FlockHeistMenu")
+		local panel = menu and menu:FindFirstChild("UpgradePanel")
+		if not hint(number, TEXT[5]) then
+			return nil, false
+		elseif panel and panel.Visible then
+			local tiles = panel:FindFirstChild("Tiles")
+			return if tiles and tiles.Visible then tiles:FindFirstChild("BuyLift") else panel:FindFirstChild("Rows") and panel.Rows:FindFirstChild("BuyLift", true), false -- phone tiles or PC rows
+		else
+			return hud and hud:FindFirstChild("Upgrades", true), false -- inside the HUD's left column
+		end
+	else
+		show(nil, nil) -- saving up for the first pigeon
+	end
+	return nil, false
+end
+
+-- Chick mode's guide (GuideStep 11 to 17), for the mid-heist start (FirstMinute). Each step starts with the action
+-- before it; one toast at a time. SessionBanks (server) counts banks; AirStartAt and ControlAt are FlightClient's.
+--   11 "Fly to your nest!" (nest pointer; "Hold to flap" and a ring on Flap if they sink without flapping)
+--   12 "Land on the ring" (near the nest)   13 "Fattest chick wins!" (first bank)
+--   14 "Steal more food" (food pin, Grab ring)   15 "Rivals can steal this!" (second bank)
+--   16 "Steal from their plate!" (first time near a rival nest with a takeable item)   17 the upgrade hint
+-- Not carrying in 11/12 (the fry dropped): the pin points at food and "Grab the fries!" shows.
+local CHICK_TEXT = {
+	[11] = "Fly to your nest!",
+	[12] = "Land on the ring",
+	[13] = "Fattest chick wins!",
+	[14] = "Steal more food",
+	[15] = "Rivals can steal this!",
+	[16] = "Steal from their plate!",
+}
+local FLAP_TEXT = if touch then "Hold to flap" else "Hold Space"
+local DROPPED_TEXT = "Grab the fries!"
+local chickStep, chickSince = 11, os.clock()
+local airStartSeen, airStartY, flapHint = nil, nil, false
+local rivalShownAt, rivalDone, upgradeDone = nil, false, false
+
+local function setChickStep(number: number)
+	chickStep, chickSince = number, os.clock()
+end
+
+local function ownNestTop(): Vector3?
+	for _, nest in CollectionService:GetTagged("FlockHeistNest") do
+		if nest:GetAttribute("OwnerId") == player.UserId then
+			return nest.Position + Vector3.new(0, nest.Size.Y / 2, 0)
+		end
+	end
+	return nil
+end
+
+-- Near a rival's nest that holds an item this bird could take now (no shield or lock, light enough).
+local function rivalPlateNear(root: BasePart): boolean
+	local world = Workspace:FindFirstChild("FlockHeist")
+	local loot = world and world:FindFirstChild("Loot")
+	local now = Workspace:GetServerTimeNow()
+	local lift = player:GetAttribute("Lift") or Config.Lift.Base
+	for _, nest in CollectionService:GetTagged("FlockHeistNest") do
+		local owner = nest:GetAttribute("OwnerId")
+		local top = nest.Position + Vector3.new(0, nest.Size.Y / 2, 0)
+		local open = (nest:GetAttribute("JoinShieldUntil") or 0) <= now and (nest:GetAttribute("RaidShieldUntil") or 0) <= now and (nest:GetAttribute("LockedUntil") or 0) <= now
+		if loot and owner and owner ~= player.UserId and open and (root.Position - top).Magnitude <= Config.Guide.RivalNestDistance then
+			for _, part in loot:GetChildren() do
+				if part:GetAttribute("TrophyOwner") == owner and (part:GetAttribute("Weight") or math.huge) <= lift and (part.Position - top).Magnitude <= Config.Raid.NestRadius then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+-- One frame of the chick guide. Returns the dashed ring's target and whether the food pin shows.
+local function chickGuide(): (GuiObject?, boolean)
+	local G = Config.Guide
+	local now = os.clock()
+	local hud = player.PlayerGui:FindFirstChild("FlockHeistHud")
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local carrying = player:GetAttribute("Carrying") ~= nil
+	local banks = player:GetAttribute("SessionBanks") or 0
+	if not root then
+		show(nil, nil)
+		return nil, false
+	end
+
+	if chickStep <= 12 then
+		if banks >= 1 then
+			setChickStep(13)
+		elseif not carrying then
+			if foodInReach > 0 and hint(11, TEXT[2]) then
+				return hud and hud:FindFirstChild("Grab", true), true
+			end
+			hint(11, DROPPED_TEXT)
+			return nil, true
+		else
+			local startAt = player:GetAttribute("AirStartAt")
+			if startAt ~= airStartSeen then
+				airStartSeen, airStartY, flapHint = startAt, root.Position.Y, false
+			end
+			local flapped = (player:GetAttribute("ControlAt") or 0) > (startAt or math.huge)
+			if startAt and not flapped and now - startAt <= G.FlapHintSeconds and airStartY - root.Position.Y >= G.FlapHintDrop then
+				flapHint = true
+			end
+			if flapHint and not flapped then
+				show(11, FLAP_TEXT)
+				return hud and hud:FindFirstChild("Flap", true), false
+			end
+			local top = ownNestTop()
+			if top and (root.Position - top).Magnitude <= G.NestNearDistance then
+				chickStep = 12 -- stays once reached: no flicker at the edge
+			end
+			hint(chickStep, CHICK_TEXT[chickStep])
+			return nil, false
+		end
+	end
+	if chickStep == 13 then
+		hint(13, CHICK_TEXT[13])
+		if now - chickSince >= G.HintSeconds then
+			setChickStep(14)
+		end
+	elseif chickStep == 14 then
+		if banks >= 2 then
+			setChickStep(15)
+		else
+			local ring = hint(14, CHICK_TEXT[14]) and not carrying and foodInReach > 0
+			return if ring and hud then hud:FindFirstChild("Grab", true) else nil, not carrying
+		end
+	elseif chickStep == 15 then
+		hint(15, CHICK_TEXT[15])
+		if now - chickSince >= G.HintSeconds then
+			setChickStep(16)
+		end
+	else
+		-- 16 and 17 wait for their first time, in either order; the rival hint shows its full time first.
+		if not rivalDone and not rivalShownAt and rivalPlateNear(root) then
+			rivalShownAt = now
+		end
+		if rivalShownAt and not rivalDone then
+			show(16, CHICK_TEXT[16])
+			rivalDone = now - rivalShownAt >= G.HintSeconds
+			return nil, false
+		end
+		if not upgradeDone then
+			local target, done = upgradeHint(17)
+			upgradeDone = done
+			return target, false
+		end
+		show(nil, nil)
+		if rivalDone then
+			finished = true
+		end
+	end
+	return nil, false
 end
 
 RunService.RenderStepped:Connect(function()
@@ -147,17 +316,27 @@ RunService.RenderStepped:Connect(function()
 	if not active then
 		show(nil, nil)
 		ring(nil)
+		player:SetAttribute("GuidePin", nil)
 		hintStep = nil
 		if player:GetAttribute("Guide") ~= true then
 			step, finished = 1, false -- a later first match (Studio tests) starts again from the top
+			setChickStep(11)
+			rivalShownAt, rivalDone, upgradeDone, liftAtStart = nil, false, false, nil
 		end
 		return
 	end
 
 	local controls = player.PlayerGui:FindFirstChild("FlockHeistHud") -- the touch buttons live in the HUD root
-	local hud = player.PlayerGui:FindFirstChild("FlockHeistHud")
 	local carrying = player:GetAttribute("Carrying") ~= nil
 	local target = nil
+
+	if sharedFolder:GetAttribute("ChickMode") then
+		local pin
+		target, pin = chickGuide()
+		player:SetAttribute("GuidePin", pin or nil) -- FlightClient pins the nearest food it can lift
+		ring(target)
+		return
+	end
 
 	if step == 1 then
 		hint(1)
@@ -199,26 +378,10 @@ RunService.RenderStepped:Connect(function()
 			show(nil, nil) -- waiting for the trophy's first income tick
 		end
 	elseif step == 5 then
-		local level = liftLevel()
-		liftAtStart = liftAtStart or level
-		if level > liftAtStart then
-			finished = true
-		elseif sharedFolder:GetAttribute("GrowthMode") == "WildPigeons" then
-			hint(5) -- no shop: just the hint, no ring (wild pigeons are recruited by flying to them)
-		elseif level < Config.Stats.Lift.MaxLevel and stat("Crumbs") >= Config.statCost("Lift", level) then
-			local menu = player.PlayerGui:FindFirstChild("FlockHeistMenu")
-			local panel = menu and menu:FindFirstChild("UpgradePanel")
-			if not hint(5) then
-				target = nil
-			elseif panel and panel.Visible then
-				local tiles = panel:FindFirstChild("Tiles")
-				target = if tiles and tiles.Visible then tiles:FindFirstChild("BuyLift") else panel:FindFirstChild("Rows") and panel.Rows:FindFirstChild("BuyLift", true) -- phone tiles or PC rows
-			else
-				target = hud and hud:FindFirstChild("Upgrades", true) -- inside the HUD's left column
-			end
-		else
-			show(nil, nil) -- saving up for the first pigeon
-		end
+		local done
+		target, done = upgradeHint(5)
+		finished = done
 	end
+	player:SetAttribute("GuidePin", step == 1 or nil)
 	ring(target)
 end)

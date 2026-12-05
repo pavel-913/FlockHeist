@@ -7,6 +7,12 @@ updated: 2026-12-05
 
 Choices that would be costly to reverse, newest first. Copy the [[Decision]] template for a new entry.
 
+## 2026-12-05: First-timers skip the menu and start mid-heist; analytics funnel lives in the profile
+
+**Decision:** A player whose saved guide flag is not set goes straight into a running match (no menu), gliding toward their nest with a fry. Their exceptions: a longer nest shield, no bot raids for 3 minutes, no seagull before their first bank. The onboarding funnel stores its highest step in the profile and logs steps strictly in order; players who finished the guide before this are left out of it.
+**Why:** The goal is flying with food within 5 seconds; the menu would cost that. Roblox counts each onboarding step once anyway, but storing it saves rate limit and keeps the order exact.
+**Trade-off:** A first-timer never sees the menu before their first match. Profiles carry a new `Analytics` table; the funnel cannot be restarted for a player without wiping it.
+
 ## 2026-12-05: Saves split by Studio and live; a failed load plays unsaved
 
 **Decision:** Studio uses the store "FlockHeist_Studio_v1", live servers keep "FlockHeist_Test_v1". A failed load no longer kicks: the player plays on a copy that is never written, with one toast. Profiles carry a schema Version and a migrate() step; version 2 turns Stats into lifetime counters and drops the old stat levels.

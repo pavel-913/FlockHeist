@@ -491,8 +491,8 @@ function HumanService.onSquawk(player: Player)
 	end
 end
 
--- A bird snatched the snack out of this human's hand.
-function HumanService.onRobbed(guardId: string, player: Player)
+-- A bird snatched the snack out of this human's hand. `kind`: the Config.Shouts line set (default "Robbed").
+function HumanService.onRobbed(guardId: string, player: Player, kind: string?)
 	if raining then
 		return -- a sheltering snacker stays put
 	end
@@ -501,9 +501,22 @@ function HumanService.onRobbed(guardId: string, player: Player)
 			setState(human, "Shocked", player)
 			human.FlailBase = human.Body.CFrame
 			setMark(human, "!?")
-			shout(human, "Robbed")
+			shout(human, kind or "Robbed")
 		end
 	end
+end
+
+-- The nearest snacker (a human with a walking loop) within `radius` studs of `point`, flat: (id, body position), or nil.
+function HumanService.snackerNear(point: Vector3, radius: number): (string?, Vector3?)
+	local bestId, bestPosition, bestDistance = nil, nil, radius
+	for _, human in humans do
+		local position = human.Body.Position
+		local distance = Vector2.new(position.X - point.X, position.Z - point.Z).Magnitude
+		if human.Loop and human.State ~= "Shelter" and distance <= bestDistance then
+			bestId, bestPosition, bestDistance = human.Id, position, distance
+		end
+	end
+	return bestId, bestPosition
 end
 
 -- Rainstorm: every human runs to the nearest shelter (on) or walks back to their post (off).

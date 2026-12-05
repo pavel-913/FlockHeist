@@ -18,6 +18,7 @@ local Stats = Config.Stats
 local StatService = {}
 
 local notify = function(_player: Player, _text: string) end
+local onBought = function(_player: Player) end -- analytics: first_upgrade
 
 local function levelOf(player: Player, stat: string): number
 	return player:GetAttribute(stat .. "Level") or 1
@@ -129,10 +130,12 @@ function StatService.buy(player: Player, stat: any)
 	local character = player.Character
 	Sfx.play("Upgrade", character and character:FindFirstChild("HumanoidRootPart"))
 	notify(player, string.format("%s level %d!", def.Label, level + 1))
+	onBought(player)
 end
 
 function StatService.init(options)
 	notify = options.Notify or notify
+	onBought = options.OnBought or onBought
 end
 
 return StatService

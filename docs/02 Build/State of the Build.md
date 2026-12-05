@@ -27,7 +27,8 @@ Nothing here has been hand-played by real people yet unless it says so.
 | Bots fill the server | `Bots.Enabled`, `Bots.FillTo` | on (6) | Same rules as players |
 | Match arc: Bread Lady, Hawk, Pest Control, Golden Hour, Order Up, rares | `Timeline` | on | Rainstorm is out of the random pool |
 | Admin panel | `Admin.UserIds` | on | F2 or the hammer button; anyone in Studio |
-| Analytics events | none | **not built** | No AnalyticsService calls anywhere |
+| Analytics events | `Analytics.Enabled` | on | Onboarding funnel (8 steps), 4 one-time events, MatchEnd, LeftEarly. Prints in Studio; sends only from the published game. [[Analytics events]] |
+| First minute (mid-heist start) | `Guide.AirStart` | on | First-timers skip the menu and start gliding toward their nest with a fry; chick-mode guide steps; shield, no bot raids and no seagull at first. Admin "Replay my first minute". [[Architecture]] "How the first minute works" |
 
 ## Unfinished
 
@@ -35,12 +36,14 @@ Nothing here has been hand-played by real people yet unless it says so.
 - Saving: no stats screen shows the lifetime Stats yet (they are saved and sent to the client).
 - Chick mode: hand-played once by Pavel (2026-12-05) before the fixes; plate icon is a placeholder (nest icon); Gulp and Cheep sounds are placeholders; the chick is a grey ball.
 - Chick mode: the "On a roll" streak cannot start (its bonus would pay at banking).
-- Analytics events: not built.
+- First minute: not hand-played yet. Analytics: never sent from a live server yet (Studio prints only).
 - "Longer lock" upgrade: not built.
 - The two-player and phone tests from the Prototype 0 plan.
 
 ## Known bugs and risks
 
+- In Studio the MatchEnd event always says "Late": the first match starts before the Studio player loads. Live, the first player of a fresh server is also "Late".
+- The guide's food pin skipped every modelled item before 2026-12-05 (their box is invisible); it now uses the grab prompt.
 - Bot stuck events: fixed (a bot landing on its own nest or perch flapped straight back up in Boost mode). Soaks after the fix: 0 with chick mode off, 1 with it on.
 - The server output shows "ContentId rbxassetid://203785492 failed: Asset type does not match" during some world events. The id is not in `src/`: something saved in the place.
 - The match log's "leader at 5:00" is only meaningful in matches longer than 5 minutes.
