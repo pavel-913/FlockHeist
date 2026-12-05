@@ -280,7 +280,8 @@ local function watchChick(body: BasePart)
 	round.BackgroundColor3 = C.White
 	Instance.new("UICorner", round).CornerRadius = UDim.new(0.5, 0)
 	round.Parent = bubble
-	local icon = UIStyle.icon({ Size = UDim2.fromScale(0.75, 0.75), Position = UDim2.fromScale(0.125, 0.125), Parent = round })
+	local share = UIStyle.Layout.CravingIconShare
+	local icon = UIStyle.icon({ Size = UDim2.fromScale(share, share), Position = UDim2.fromScale((1 - share) / 2, (1 - share) / 2), Parent = round })
 	bubble.Parent = playerGui
 	local function refresh()
 		local name = body:GetAttribute("Craving")

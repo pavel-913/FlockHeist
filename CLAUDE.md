@@ -59,6 +59,7 @@ File suffix decides the script type: `.server.luau` is a Script, `.client.luau` 
 | `ServerScriptService/FlockHeist/RareService.luau` | `ServerScriptService.FlockHeist.RareService` | ModuleScript (experiment/raid branch) |
 | `ServerScriptService/FlockHeist/DataService.luau` | `ServerScriptService.FlockHeist.DataService` | ModuleScript (experiment/raid branch) |
 | `ServerScriptService/FlockHeist/CravingService.luau` | `ServerScriptService.FlockHeist.CravingService` | ModuleScript (experiment/match branch; chick cravings, `Config.Cravings`) |
+| `ServerScriptService/FlockHeist/FeedService.luau` | `ServerScriptService.FlockHeist.FeedService` | ModuleScript (experiment/match branch; the funny feed, `Config.Feed`) |
 | `ServerScriptService/FlockHeist/AlbumService.luau` | `ServerScriptService.FlockHeist.AlbumService` | ModuleScript (experiment/match branch; chick mode's bird collection) |
 | `ServerScriptService/FlockHeist/FirstMinute.luau` | `ServerScriptService.FlockHeist.FirstMinute` | ModuleScript (experiment/match branch; first-timer mid-heist start) |
 | `ServerScriptService/FlockHeist/Analytics.luau` | `ServerScriptService.FlockHeist.Analytics` | ModuleScript (experiment/match branch; `Config.Analytics.Enabled`) |

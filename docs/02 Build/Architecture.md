@@ -41,6 +41,8 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | ShopService | ServerScriptService.FlockHeist.ShopService | ModuleScript | Match experiment: Robux products (`Config.Products`): pass ownership (checked at join and after a prompt, retried on failure), prompts, ProcessReceipt for Feast for All tokens, the match feast, admin pretend ownership. Studio only: `ServerStorage.ShopServiceTest` hook for scripted tests |
 | MatchService | ServerScriptService.FlockHeist.MatchService | ModuleScript | Match experiment: match loop and intermission, score, the leader (MatchLeader; LabelClient draws the crown), results (rewards come from ProgressService.reward), the Ready shortcut in the intermission, catch-up Crumbs for late joiners |
 | ChickService | ServerScriptService.FlockHeist.ChickService | ModuleScript | Match experiment, chick mode (`Config.Chick.Enabled`, read at match start): eat timers on food resting on nests, the shrink, the gulp payout, the chick beside each nest, the hungry cheep, the whistle gulp. See "How chick mode works" |
+| CravingService | ServerScriptService.FlockHeist.CravingService | ModuleScript | Match experiment, chick mode: each nest chick's craving cycle, the x3 claim at the bank, the HUD and bubble attributes. See "How cravings work" |
+| FeedService | ServerScriptService.FlockHeist.FeedService | ModuleScript | Match experiment: the event feed's lines, variants from `Config.Feed.Lines` and the send rate. See "How the funny feed works" |
 | CombatService | ServerScriptService.FlockHeist.CombatService | ModuleScript | Match experiment: the peck (wind-up, hit, snatch, whiff, cooldown, join-shield and defender reach), streaks and shutdowns, leader bounties |
 | PowerService | ServerScriptService.FlockHeist.PowerService | ModuleScript | Match experiment: snack powers. The Eat remote, the checks (via CargoService.eat), one timed power per bird, rarity scaling, absorb (every hit path asks first), the end on a grab, admin give/toggle. See "How snack powers work" |
 | Powers/Burp, Powers/Rocket, Powers/Bubble | ServerScriptService.FlockHeist.Powers.* | ModuleScript | Match experiment: one module per snack power, `start(power)` and `stop(power)`, registered by name |
@@ -526,6 +528,28 @@ All numbers in `Config.Leaves`, plus `Config.Flight.LeafSpeed` and `Config.Sound
 - **Movement:** FlightClient reads the `Power`, `PowerEndsAt` attributes and the power's Config entry: `SpeedScale` in `speedBonus`, `TurnScale`, `NoBoost`, `FovBoost`, `FallScale`. Bots never eat, so this is players only.
 - **Wire:** `Power`, `PowerEndsAt`, `PowerSeconds` on the bird; `PowersOn` on ReplicatedStorage.FlockHeist. Analytics `power_used` (field: the power's name); lifetime `Stats.PowersUsed`.
 - **Add one:** [[Add a snack power]].
+
+## How cravings work (experiment/match branch)
+
+- **Switch:** `Config.Cravings.Enabled` (on), live; only while chick mode runs. OrderService's loop treats "cravings on and `ChickMode`" as not running, so there is no Order Up then.
+- **Cycle:** CravingService ticks every `TickSeconds`. Each owned nest has its own state: a new owner starts at a random point of a rest, then a craving (`CravingSeconds`) and a rest (`RestSeconds`). The pick: loot ids from CargoService.looseFood (Active, not a trophy, not carried, held or in the seagull's beak), Weight <= the owner's `Lift`, not the last craving. Nothing fits: the whole cycle is skipped.
+- **Payout:** CargoService's payout multiplier now receives the nest (bank: the nest banked on; raid: the trophy's new nest). Main multiplies by CravingService.claim(nest, lootId), which returns `Multiplier` once and starts the rest. The plate's payouts are fixed at that bank, as Order Up was.
+- **Wire:** `CravingLoot` (food name) and `CravingEndsAt` (server time) on the owner: HudClient shows them in the Order Up slot. `Craving` on the chick's body (tagged `FlockHeistChick`): LabelClient's icon bubble, `MaxDistance` `BubbleDistance`. The owner's toast has kind `Craving` (green outline).
+- **Bots:** BotService.food scores the craved food at `Config.Bots.CravingBias` x its value.
+- **Logs:** match log "cravings fed X/Y" (MatchService.onCraving); lifetime `Stats.CravingsFed`; feed line `CravingFed`. Admin Chick tab: on/off and the three steppers (`Config.Admin.CravingSliders`).
+
+## How named pigeons work (experiment/match branch)
+
+- **Switch:** `Config.PigeonNames.Enabled` (on).
+- StatService keeps a name list per bird (weak table, server only). Every Lift level change goes through setLevel: new pigeons get StatService.pickName (unused in that flock), lost ones leave at random. setLevels (load, reset, admin reset) is quiet. movePigeon (Pickpocket) moves the name across when the new flock has no pigeon of that name.
+- Toast kind `Flock` (HudClient priority 0): shown only on a free slot, at most one per `ToastGapSeconds`, otherwise dropped. No name ever appears in the world. Add one: [[Add a pigeon name]].
+
+## How the funny feed works (experiment/match branch)
+
+- **Switch:** `Config.Feed.Enabled` (on), live (admin Feed tab).
+- FeedService owns the `Feed` remote's sending. `line(text)` for plain server lines (world events, pecks, the crown; raids and rare banks when off); `post(event, fields)` picks a `Config.Feed.Lines[event]` variant and fills `{A}`, `{B}`, `{food}`, `{rarity}` (display or bot names, lower-case food). On: one line per `GapSeconds`, oldest dropped past `QueueMax`. Off: line() sends at once and post() returns false (callers send their old line).
+- Callers: Main (raid, rare bank, hawk, net, craving fed), SeagullService (theft), Powers/Burp (first bird hit).
+- HudClient: the feed sits in the top-right column under the timer and standings, outlined text at `Hud.SmallText`, no plate, `LinesPC` or `LinesTouch` lines, each fading after `Seconds`; it hides while a toast shows. Add one: [[Add a feed line]].
 
 ## Known shortcuts
 

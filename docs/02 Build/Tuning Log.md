@@ -209,3 +209,15 @@ Not tuned by playtest yet. All in `Config.Guide` unless marked.
 | Powers.ByFood.Chilli Duration 5, SpeedScale 2.2, TurnScale 0.5, FovBoost 18 | ROCKET | 3 to 8 s, 1.6 to 3 | Too hard to steer: raise TurnScale |
 | Powers.ByFood.Bubblegum Duration 10, SpeedScale 0.85, FallScale 0.6, Size 7 | BUBBLE | 6 to 15 s | Bubbles feel mandatory: shorten |
 | Spawns.Weights Chilli, Bubblegum (0.6 to 1.1 per quarter) | Each about a tenth of Small spawns | - | Powers too rare or too common in hand-play |
+
+## Cravings, named pigeons, funny feed (2026-12-05, from Pavel's spec, not yet playtested)
+
+| Setting | What it does | Range | Change when |
+| --- | --- | --- | --- |
+| Cravings.CravingSeconds 45, RestSeconds 15 | One nest chick's craving and rest | 30 to 90, 5 to 30 | Bot soak: 10 of 35 cravings fed in 5 minutes. Too hard to feed in hand-play: raise CravingSeconds |
+| Cravings.Multiplier 3 | The craved food's payout | 2 to 5 | Cravings decide every match: lower |
+| Cravings.BubbleDistance 60 | Thought bubble range | 40 to 100 | - |
+| Bots.CravingBias 3 | Bots weigh craved food at 3x its value | 1 to 5 | Bots feed far more cravings than players: lower |
+| PigeonNames.ToastGapSeconds 4 | At most one name toast this often | 3 to 10 | Name toasts feel noisy: raise |
+| Feed.GapSeconds 1.5, QueueMax 5 | Feed send rate and backlog | - | - |
+| Feed.Seconds 6 -> 4 (was Combat.FeedSeconds), LinesPC 4, LinesTouch 2 | Line life and count | 3 to 6 | Lines vanish before they are read: raise |

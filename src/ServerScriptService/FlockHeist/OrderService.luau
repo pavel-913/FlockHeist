@@ -26,7 +26,8 @@ end
 
 -- Called by CargoService on every bank. Returns the payout multiplier and fills the order if it matches.
 function OrderService.claim(lootId: string, carriers: { Player }): number
-	if sharedFolder:GetAttribute("OrderLootId") ~= lootId then
+	local cravings = Config.Cravings.Enabled and sharedFolder:GetAttribute("ChickMode") -- turned on mid-order: no x3 on top of x3
+	if sharedFolder:GetAttribute("OrderLootId") ~= lootId or cravings then
 		return 1
 	end
 	setOrder(nil)

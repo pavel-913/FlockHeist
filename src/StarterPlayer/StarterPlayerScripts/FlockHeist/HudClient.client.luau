@@ -698,7 +698,7 @@ end)
 -- The funny feed (Config.Feed): top right under the timer and standings, outlined white text at the small HUD size,
 -- no plate, right-aligned, truncated at H.FeedWidth. Each line is a CanvasGroup so text and outline fade as one.
 local FEED_LINES = if touch then Config.Feed.LinesTouch else Config.Feed.LinesPC
-local FEED_ROW = H.SmallText + 4 -- room for the text outline
+local FEED_ROW = H.SmallText + 2 * L.FeedTextInset -- room for the text outline
 local feed = Instance.new("Frame")
 feed.Name = "Feed"
 feed.BackgroundTransparency = 1
@@ -719,7 +719,7 @@ remotes:WaitForChild("Feed").OnClientEvent:Connect(function(line: string)
 	row.LayoutOrder = feedCount
 	row.Size = UDim2.new(1, 0, 0, FEED_ROW)
 	row.BackgroundTransparency = 1
-	local label = UIStyle.chipText({ Name = "Text", Text = line, TextSize = H.SmallText, Size = UDim2.new(1, -4, 1, 0), Position = UDim2.fromOffset(2, 0), Parent = row })
+	local label = UIStyle.chipText({ Name = "Text", Text = line, TextSize = H.SmallText, Size = UDim2.new(1, -2 * L.FeedTextInset, 1, 0), Position = UDim2.fromOffset(L.FeedTextInset, 0), Parent = row })
 	label.TextXAlignment = Enum.TextXAlignment.Right
 	label.TextTruncate = Enum.TextTruncate.AtEnd
 	row.Parent = feed
