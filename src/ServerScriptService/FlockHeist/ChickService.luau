@@ -14,6 +14,7 @@
 --             score (Config.chickSize). An empty plate for HungryAfterSeconds makes it cheep every CheepRepeatSeconds.
 --   HUD       PlateCount on the owner (items resting on their nest); EatEndsAt and EatSeconds on each plate item.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -129,6 +130,7 @@ end
 local function buildChick(nest)
 	local C = Config.Chick
 	local body = ghostPart("Chick", C.Color, nest.Part)
+	CollectionService:AddTag(body, "FlockHeistChick") -- LabelClient draws its craving bubble
 	local chick = { Body = body, Eyes = { ghostPart("Eye", C.EyeColor, body), ghostPart("Eye", C.EyeColor, body) }, Size = C.MinSize, Owner = nil, EmptySince = os.clock(), LastCheep = -math.huge }
 	place(chick, nest, C.MinSize, 0)
 	setVisible(chick, false) -- shown once the nest has an owner (tick)
@@ -160,6 +162,14 @@ local function gulp(cargo)
 		end)
 	end
 	api.Swallow(cargo)
+end
+
+-- Cravings: the food name this nest's chick craves (its thought bubble), or nil.
+function ChickService.setCraving(nest, name: string?)
+	local chick = chicks[nest]
+	if chick then
+		chick.Body:SetAttribute("Craving", name)
+	end
 end
 
 -- Chick mode is on for the match running now.

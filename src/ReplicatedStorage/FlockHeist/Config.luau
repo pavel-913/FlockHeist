@@ -322,6 +322,7 @@ Config.Bots = {
 	-- Keeping them beatable
 	ReactMin = 0.5, -- seconds before a bot acts on a new job or a danger (random between these)
 	ReactMax = 1.2,
+	CravingBias = 3, -- cravings: food its chick craves scores this many times its value when it picks what to gather
 	WrongFoodChance = 0.15, -- picks a random food instead of the best one (it may be too heavy: it lets go)
 	DefendGiveUpMin = 4, -- chasing a raider: gives up after this many seconds (random between these)
 	DefendGiveUpMax = 12,
@@ -1248,12 +1249,6 @@ Config.Combat = {
 	KnockbackScale = 0.4, -- a peck's knockback, as a share of Config.Knockback (a human swat)
 	WhiffSeconds = 0.6, -- how long "whiff" shows after a miss
 
-	-- Event feed under the leaderboard: raids, peck snatches, rare banks, crown changes, shutdowns.
-	FeedLines = 4, -- on PC; the oldest line goes when a new one arrives
-	FeedLinesTouch = 2, -- on a phone (UI spec: the phone budget)
-	FeedSeconds = 6, -- each line fades out after this long
-	FeedFadeSeconds = 0.5,
-
 	-- Streaks: bank StreakBanks times within StreakWindowSeconds without being pecked or swatted.
 	StreakBanks = 3,
 	StreakWindowSeconds = 60,
@@ -1626,6 +1621,65 @@ function Config.getLoot(id: string)
 	error("Unknown loot id: " .. tostring(id))
 end
 
+-- Cravings (CravingService; chick mode only): every nest's chick craves one food for CravingSeconds, then rests for
+-- RestSeconds, each nest starting at a random point of the cycle. The craved food is loose in the park, liftable by the
+-- owner alone and never the chick's last craving (nothing fits: that cycle is skipped). The first one banked on that
+-- nest while it lasts pays Multiplier times when swallowed (fixed at the bank) and ends the craving. While cravings
+-- are on (and chick mode), the server-wide Order Up is off.
+Config.Cravings = {
+	Enabled = true,
+	CravingSeconds = 45,
+	RestSeconds = 15,
+	Multiplier = 3,
+	TickSeconds = 0.5,
+	BubbleDistance = 60, -- studs: the thought bubble over the chick shows within this
+	BubbleSize = 46, -- pixels
+	BubbleUp = 1.5, -- studs above the chick's top
+	Toast = "Chick wants %s!", -- the owner's green toast (five words or fewer), %s = the food's name in lower case
+}
+
+-- Named pigeons (StatService; how to add one: docs/02 Build/How to/Add a pigeon name.md): every pigeon that joins a
+-- flock gets a name from List, not already used in that flock. The owner gets a low-priority toast (never over a
+-- danger or reward toast, at most one every ToastGapSeconds). Fixed names only: players never type them. No name tags.
+Config.PigeonNames = {
+	Enabled = true,
+	ToastGapSeconds = 4,
+	Joined = "%s joined your flock",
+	Left = "%s has left the flock",
+	Moved = "%s joined %s", -- a pigeon moved to another bird (Pickpocket): the name, then that bird's display name
+	List = {
+		"Kevin", "Linda", "Gary", "Brenda", "Steve", "Karen", "Dave", "Sandra", "Barry", "Debbie",
+		"Nigel", "Pam", "Trevor", "Sharon", "Keith", "Julie", "Derek", "Wendy", "Colin", "Tina",
+		"Graham", "Carol", "Roger", "Denise", "Malcolm", "Janet", "Clive", "Lorraine", "Terry", "Maureen",
+		"Doug", "Gail", "Phil", "Bev", "Stan", "Joyce", "Ron", "Sheila", "Frank", "Doreen",
+		"Alan", "Barbara", "Neil", "Gloria", "Martin", "Rita", "Brian", "Elaine", "Howard", "Shirley",
+		"Lionel", "Hazel", "Vernon", "Marjorie", "Dennis", "Valerie", "Ian", "Glenda", "Bernard", "Kath",
+	},
+}
+
+-- The funny feed (FeedService; how to add a line: docs/02 Build/How to/Add a feed line.md). The server sends at most
+-- one line every GapSeconds and drops the oldest when more than QueueMax wait. Each event has 3 to 5 variants, one
+-- picked at random. Fields: {A} and {B} are display or bot names, {food} a food name, {rarity} a rarity label.
+-- Off: the old plain lines (raids, rare banks, world events, pecks, crown) go out at once and the new events are silent.
+Config.Feed = {
+	Enabled = true,
+	GapSeconds = 1.5,
+	QueueMax = 5,
+	LinesPC = 4, -- lines on screen at once
+	LinesTouch = 2, -- on a phone (UI spec: the phone budget)
+	Seconds = 4, -- each line fades after this long
+	FadeSeconds = 0.5,
+	Lines = {
+		Raid = { "{A} yoinked {B}'s {food}", "{A} borrowed {B}'s {food} forever", "{B}'s {food} now lives with {A}", "{A} snuck off with {B}'s {food}" },
+		Seagull = { "{A} got seagulled", "A seagull mugged {A}", "{A} lost lunch to a seagull", "Seagull 1, {A} 0" },
+		Hawk = { "{A} met the hawk", "{A} had a word with the hawk", "The hawk says hi to {A}", "{A} got hawked" },
+		Netted = { "{A} got bagged", "{A} is in the net", "{A} got scooped", "Pest Control caught {A}" },
+		Burp = { "{A} burped on {B}", "{B} caught {A}'s burp", "{A} out-burped {B}", "{B} smelled {A}'s soda" },
+		RareBanked = { "{A} served a {rarity} {food}", "{A} brought home a {rarity} {food}", "A {rarity} {food} for {A}'s nest", "{A} found a {rarity} {food}" },
+		CravingFed = { "{A}'s chick got its {food}", "{A}'s chick is happy: {food}", "{A} fed the {food} craving", "{food} delivered to {A}'s chick" },
+	},
+}
+
 -- Snack powers (PowerService; how to add one: docs/02 Build/Add a snack power.md). A bird carrying a ByFood food
 -- alone may eat it (F, or the Eat button) for a short power instead of banking it: no Crumbs, no heat, and it
 -- respawns as usual. One power at a time; eating another replaces it. Powers come only from park food: never sold,
@@ -1698,6 +1752,12 @@ Config.Admin = {
 	MatchLengths = { 2, 5, 10, 15 }, -- minutes, the Match tab's length buttons (applies to the current match too)
 	BirdScales = { 0.75, 1, 1.5 }, -- every bird's character scale (the bird test)
 	PigeonStep = 1, -- pigeons per Give or Remove press
+	-- Chick tab: Config.Cravings values an admin may change live (cravings started or banked from then on).
+	CravingSliders = {
+		{ Key = "CravingSeconds", Min = 10, Max = 120, Step = 5 },
+		{ Key = "RestSeconds", Min = 0, Max = 60, Step = 5 },
+		{ Key = "Multiplier", Min = 1, Max = 10, Step = 1 },
+	},
 	XpStep = 250, -- XP per Give XP press
 	FeatherStep = 100, -- Feathers per Give Feathers press
 	TeleportHeight = 25, -- studs above the nest top or the quarter's ground
@@ -1775,6 +1835,9 @@ for food, def in Config.Powers.ByFood do
 end
 
 -- Self-check: every food has a collection kind.
+for event, lines in Config.Feed.Lines do
+	assert(#lines >= 3 and #lines <= 5, "Config.Feed.Lines." .. event .. " needs 3 to 5 variants")
+end
 for _, loot in Config.Loot do
 	assert(Config.birdKind(loot.Id), "Config.Collection.Kinds needs a kind for " .. loot.Id)
 end

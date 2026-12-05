@@ -649,9 +649,14 @@ end
 local function food(b): { any }
 	local list = {}
 	local now = os.clock()
+	local craving = b.Bot:GetAttribute("CravingLoot") -- its chick's craving (CravingService), a food name
 	for _, part in layout.LootFolder:GetChildren() do
 		if not part:GetAttribute("TrophyOwner") and freeLoot(part) and (b.Bad[part] or 0) < now then
-			table.insert(list, { Part = part, Position = part.Position, Weight = part:GetAttribute("Weight") or 0, Value = part:GetAttribute("Value") or 0 })
+			local value = part:GetAttribute("Value") or 0
+			if craving and Config.getLoot(part.Name).Name == craving then
+				value *= B.CravingBias
+			end
+			table.insert(list, { Part = part, Position = part.Position, Weight = part:GetAttribute("Weight") or 0, Value = value })
 		end
 	end
 	return list

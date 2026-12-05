@@ -34,7 +34,7 @@ local notify = function(_player: Player, _text: string) end
 local onRobbed = function(_guardId: string, _player: Player) end
 local onBanked = function(_def, _carriers: { Player }, _value: number, _position: Vector3, _rarity: string?, _roll: string?) end
 local onRecovered = function(_cargo) end
-local payoutMultiplier = function(_lootId: string, _carriers: { Player }): number
+local payoutMultiplier = function(_lootId: string, _carriers: { Player }, _nest: any?): number -- _nest: where it banks
 	return 1
 end
 local gripHolds = function(_player: Player): boolean
@@ -386,7 +386,7 @@ end
 -- Chick mode: what each carrier will be paid when the chick swallows this cargo, at today's multipliers.
 -- Returns the payouts and the bank value (no "Big wings") that sets the eat time.
 local function platePayouts(cargo, carriers: { Player }): ({ [Player]: number }, number)
-	local multiplier = payoutMultiplier(cargo.Def.Id, carriers)
+	local multiplier = payoutMultiplier(cargo.Def.Id, carriers, cargo.Trophy and cargo.Trophy.Nest)
 	local payouts = {}
 	for _, player in carriers do
 		payouts[player] = bankValue(cargo, multiplier, Config.skill(player, "Hauler5")) -- full value to every carrier
@@ -417,7 +417,7 @@ local function moveTrophy(cargo, nest)
 			notify(player, string.format("Raided a %s!", string.lower(cargo.Def.Name)))
 		end
 		-- After the "Raided" toasts, so a revenge bonus toast is the one the raider sees last.
-		Nests.onRaided(oldNest, carriers, cargo.Def.Value * rarityMultiplier(cargo))
+		Nests.onRaided(oldNest, carriers, cargo.Def.Value * rarityMultiplier(cargo), cargo.Def.Name)
 	end
 end
 
@@ -429,7 +429,7 @@ local function bank(cargo, nest)
 	local def = cargo.Def
 	local carriers = table.clone(cargo.Carriers)
 	-- Quirks can lower the payout (fallen slices, a squashed cake); an order can multiply it.
-	local multiplier = payoutMultiplier(def.Id, carriers)
+	local multiplier = payoutMultiplier(def.Id, carriers, nest)
 	local value = bankValue(cargo, multiplier, nil) -- for the celebration and the match report; a "Big wings" carrier may get more
 	local bonus = if multiplier > 1 then string.format(" (x%d)", multiplier) else ""
 	local chick = Chick.isOn()
@@ -1046,6 +1046,17 @@ function CargoService.release(cargo)
 	if cargo.Thief then
 		resetHome(cargo)
 	end
+end
+
+-- Cravings: the loot ids lying free in the park now (not on a nest, carried, held by a human or in the seagull's beak).
+function CargoService.looseFood(): { [string]: boolean }
+	local ids = {}
+	for _, cargo in cargos do
+		if cargo.State == "Active" and not cargo.Trophy and not cargo.Holder and not cargo.Thief and #cargo.Carriers == 0 then
+			ids[cargo.Def.Id] = true
+		end
+	end
+	return ids
 end
 
 local function restingOn(cargo, nest): boolean

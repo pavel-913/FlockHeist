@@ -39,6 +39,7 @@ local HeatService = require(script.Parent:WaitForChild("HeatService"))
 local Birds = require(script.Parent:WaitForChild("Birds"))
 local BotService = require(script.Parent:WaitForChild("BotService"))
 local ChickService = require(script.Parent:WaitForChild("ChickService"))
+local CravingService = require(script.Parent:WaitForChild("CravingService"))
 local Analytics = require(script.Parent:WaitForChild("Analytics"))
 local FirstMinute = require(script.Parent:WaitForChild("FirstMinute"))
 local PowerService = require(script.Parent:WaitForChild("PowerService"))
@@ -233,8 +234,9 @@ CargoService.init({
 	OnRecovered = function(cargo)
 		SeagullService.onRecovered(cargo)
 	end,
-	PayoutMultiplier = function(lootId: string, carriers: { Player }): number
-		return OrderService.claim(lootId, carriers) * MatchService.bankMultiplier() -- Order Up x3, Golden Hour x2
+	PayoutMultiplier = function(lootId: string, carriers: { Player }, nest): number
+		-- Order Up x3 (or the nest chick's craving x3), Golden Hour x2
+		return OrderService.claim(lootId, carriers) * CravingService.claim(nest, lootId) * MatchService.bankMultiplier()
 	end,
 	GripHolds = StatService.gripHolds,
 	CanTakeTrophy = RaidFairness.check,
@@ -460,6 +462,18 @@ ChickService.init({
 	OnSwallowed = MatchService.onSwallowed, -- match log
 	Notify = notify,
 	Running = MatchService.clockRunning, -- eat timers freeze while paused and between matches
+})
+
+CravingService.init({
+	Nests = NestService.all,
+	ChickOn = ChickService.isOn,
+	Running = MatchService.clockRunning,
+	LooseFood = CargoService.looseFood,
+	SetChickCraving = ChickService.setCraving,
+	Notify = notify,
+	OnCraving = function(player: Player, fed: boolean, _food: string?)
+		MatchService.onCraving(player, fed)
+	end,
 })
 
 -- Before MatchService.init: the first match starts inside it and fills the server with bots.

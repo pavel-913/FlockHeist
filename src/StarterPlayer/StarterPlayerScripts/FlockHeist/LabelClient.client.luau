@@ -262,3 +262,41 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 end)
+
+-- Chick cravings (Config.Cravings): a thought bubble with the craved food's icon over the chick, within
+-- BubbleDistance, for everyone. No text. The server sets the chick's Craving attribute (a food name).
+local function watchChick(body: BasePart)
+	local CR = Config.Cravings
+	local bubble = Instance.new("BillboardGui")
+	bubble.Name = "CravingBubble"
+	bubble.Size = UDim2.fromOffset(CR.BubbleSize, CR.BubbleSize)
+	bubble.ExtentsOffsetWorldSpace = Vector3.new(0, 1, 0) -- the chick's top, whatever its size
+	bubble.StudsOffsetWorldSpace = Vector3.new(0, CR.BubbleUp, 0)
+	bubble.MaxDistance = CR.BubbleDistance
+	bubble.Adornee = body
+	bubble.Enabled = false
+	local round = Instance.new("Frame")
+	round.Size = UDim2.fromScale(1, 1)
+	round.BackgroundColor3 = C.White
+	Instance.new("UICorner", round).CornerRadius = UDim.new(0.5, 0)
+	round.Parent = bubble
+	local icon = UIStyle.icon({ Size = UDim2.fromScale(0.75, 0.75), Position = UDim2.fromScale(0.125, 0.125), Parent = round })
+	bubble.Parent = playerGui
+	local function refresh()
+		local name = body:GetAttribute("Craving")
+		local image = name and UIStyle.foodIcon(name)
+		icon.Image = image or ""
+		bubble.Enabled = image ~= nil
+	end
+	body:GetAttributeChangedSignal("Craving"):Connect(refresh)
+	body.AncestryChanged:Connect(function()
+		if not body:IsDescendantOf(Workspace) then
+			bubble:Destroy()
+		end
+	end)
+	refresh()
+end
+CollectionService:GetInstanceAddedSignal("FlockHeistChick"):Connect(watchChick)
+for _, body in CollectionService:GetTagged("FlockHeistChick") do
+	watchChick(body)
+end

@@ -100,6 +100,8 @@ local function actionsOf(player: Player)
 			RaidTries = 0, -- trophies they lifted off someone else's nest
 			PlateSum = 0, -- trophies resting on their nest, summed over the samples
 			PlateSamples = 0,
+			CravingsOffered = 0, -- chick mode cravings started for their chick
+			CravingsFed = 0, -- and fed (the craved food banked in time)
 			-- Lifetime stats and the bird collection (ProgressService.reward, AlbumService):
 			Banked = {}, -- fresh loot banked, count by food id
 			Swatted = 0, -- swats by a human
@@ -284,10 +286,11 @@ local function printLog(ranked: { Player })
 	for rank, player in ranked do
 		local done = actionsOf(player)
 		print(string.format(
-			"[FlockHeist] Log #%d %s: score %d, banked %d, %s %d, lost %d, gained %d, raids %d/%d, nest avg %.1f",
+			"[FlockHeist] Log #%d %s: score %d, banked %d, %s %d, lost %d, gained %d, raids %d/%d, nest avg %.1f, cravings fed %d/%d",
 			rank, player.Name, scoreOf(player), done.Active, if chick then "eaten" else "earned",
 			if chick then done.Swallowed else scoreOf(player), done.Lost, done.Gained, done.Raids, done.RaidTries,
-			if done.PlateSamples > 0 then done.PlateSum / done.PlateSamples else 0
+			if done.PlateSamples > 0 then done.PlateSum / done.PlateSamples else 0,
+			done.CravingsFed, done.CravingsOffered
 		))
 	end
 end
@@ -469,6 +472,18 @@ end
 function MatchService.onMishap(player: Player, kind: string)
 	if running then
 		actionsOf(player)[kind] += 1
+	end
+end
+
+-- Cravings (match log): one started for this bird's chick, or fed.
+function MatchService.onCraving(player: Player, fed: boolean)
+	if running then
+		local done = actionsOf(player)
+		if fed then
+			done.CravingsFed += 1
+		else
+			done.CravingsOffered += 1
+		end
 	end
 end
 

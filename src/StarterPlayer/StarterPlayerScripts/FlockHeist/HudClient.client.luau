@@ -697,7 +697,7 @@ end)
 
 -- One dark pill per line (spec 3), as wide as its text up to H.FeedWidth (then it truncates). Each line is a
 -- CanvasGroup so it fades as one; the pill sits inside it with room for its outline, which the group would clip.
-local FEED_LINES = if touch then Config.Combat.FeedLinesTouch else Config.Combat.FeedLines
+local FEED_LINES = if touch then Config.Feed.LinesTouch else Config.Feed.LinesPC
 local FEED_RIM = math.ceil(H.PillOutline)
 local FEED_ROW = L.FeedPill + L.FeedPillGap
 local feed = Instance.new("Frame")
@@ -713,7 +713,7 @@ feedLayout.Parent = feed
 
 local feedCount = 0
 remotes:WaitForChild("Feed").OnClientEvent:Connect(function(line: string)
-	local combat = Config.Combat
+	local combat = Config.Feed
 	feedCount += 1
 	local row = Instance.new("CanvasGroup") -- fades as one
 	row.Name = "Line" .. feedCount
@@ -743,10 +743,10 @@ remotes:WaitForChild("Feed").OnClientEvent:Connect(function(line: string)
 	for index = 1, #lines - FEED_LINES do
 		lines[index]:Destroy()
 	end
-	task.delay(combat.FeedSeconds, function()
+	task.delay(combat.Seconds, function()
 		if row.Parent then
-			TweenService:Create(row, TweenInfo.new(combat.FeedFadeSeconds), { GroupTransparency = 1 }):Play()
-			task.wait(combat.FeedFadeSeconds)
+			TweenService:Create(row, TweenInfo.new(combat.FadeSeconds), { GroupTransparency = 1 }):Play()
+			task.wait(combat.FadeSeconds)
 			row:Destroy()
 		end
 	end)
@@ -770,7 +770,7 @@ orderTime.Size = UDim2.fromOffset(0, H.OrderHeight)
 
 -- Toasts --------------------------------------------------------------------
 
-local PRIORITY = { Danger = 3, Reward = 2, Hint = 1 }
+local PRIORITY = { Danger = 3, Reward = 2, Craving = 2, Hint = 1 } -- Craving: a new chick craving, a green outline
 local TOAST_ICON = { Danger = UIStyle.Icons.Warning, Reward = UIStyle.Kit.Images.Crumb }
 
 -- shortcut: the server sends plain text, so the kind is guessed from words in it. Give Notify a kind
@@ -872,7 +872,7 @@ local function display(item)
 	toastFrame.Size = UDim2.fromOffset(0, height)
 	toastText.Size = UDim2.fromOffset(0, height)
 	-- Version D: always the dark pill; the outline says the kind (red danger, yellow reward, the light one for hints).
-	local color = if item.Kind == "Danger" then C.Red elseif item.Kind == "Reward" then C.Yellow else nil
+	local color = if item.Kind == "Danger" then C.Red elseif item.Kind == "Reward" then C.Yellow elseif item.Kind == "Craving" then C.Green else nil
 	toastOutline.Color = color or C.White
 	toastOutline.Transparency = if color then 0 else H.PillOutlineTransparency
 	toastOutline.Thickness = if color then H.ToastOutline else H.PillOutline
@@ -1369,13 +1369,18 @@ local function update(dt: number)
 	end
 
 	-- Order Up: the food's icon, "x3" and the seconds left (the name only for food without an icon).
+	-- Chick mode cravings take the same slot (Order Up is off then): your chick's craved food and the seconds left.
 	local orderName = sharedFolder:GetAttribute("OrderLoot")
 	local endsAt = sharedFolder:GetAttribute("OrderEndsAt")
+	local craving = not orderName and player:GetAttribute("CravingLoot")
+	if craving then
+		orderName, endsAt = craving, player:GetAttribute("CravingEndsAt")
+	end
 	if orderName and endsAt and now < endsAt and not panel.Visible then -- the Upgrades panel opens over it
 		local foodIcon, glyph = UIStyle.foodIcon(orderName)
 		orderIcon.Image = foodIcon or ""
 		orderIcon.Visible = foodIcon ~= nil
-		orderLabel.Text = string.format("%sx%d", glyph or "", Config.Order.Multiplier)
+		orderLabel.Text = if craving then glyph or "" else string.format("%sx%d", glyph or "", Config.Order.Multiplier)
 		orderTime.Text = string.format("%ds", math.ceil(endsAt - now))
 		orderRow.Visible = true
 	else

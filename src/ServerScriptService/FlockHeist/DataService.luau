@@ -44,6 +44,7 @@ local TEMPLATE = {
 		SeagullLost = 0,
 		HeaviestBank = 0,
 		PowersUsed = 0, -- snack powers eaten (PowerService, at once)
+		CravingsFed = 0, -- chick mode cravings fed (from the match log, at the final whistle)
 	},
 	Birds = {}, -- the bird collection: ["Food_Rarity"] = { Count, First, Best } (AlbumService)
 	Settings = {}, -- nothing yet

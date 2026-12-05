@@ -136,7 +136,21 @@ local ACTIONS = {
 				return string.format("%s = %g", key, value)
 			end
 		end
+		for _, slider in Admin.CravingSliders do
+			if slider.Key == key and type(value) == "number" and value == value then
+				value = math.clamp(math.round(value / slider.Step) * slider.Step, slider.Min, slider.Max)
+				Config.Cravings[key] = value -- cravings started or banked from now on
+				return string.format("%s = %g", key, value)
+			end
+		end
 		return "Bad request"
+	end,
+	CravingsOn = function(_, enabled)
+		if type(enabled) ~= "boolean" then
+			return "Bad request"
+		end
+		Config.Cravings.Enabled = enabled -- live; Order Up comes back while off
+		return if enabled then "Cravings on" else "Cravings off"
 	end,
 
 	-- Snack powers (live)
@@ -303,6 +317,7 @@ local function state()
 		Report = MatchService.lastReport(),
 		ChickNext = Config.Chick.Enabled,
 		Chick = Config.Chick, -- the slider values (a copy goes over the wire)
+		Cravings = Config.Cravings,
 		Powers = (function()
 			local values = {}
 			for index, slider in Admin.PowerSliders do

@@ -51,7 +51,7 @@ local api = {
 	RaidAlert = function(_player: Player, _nestPosition: Vector3, _thief: Player?, _part: BasePart?, _itemName: string?) end, -- thief, part, item: the lifted trophy (all nil for the Alarm)
 	MoveTrophies = function(_from, _to) end,
 	RevengeMark = function(_victim: Player, _raider: Player, _seconds: number) end,
-	OnRaided = function(_victim: Player, _thieves: { Player }, _value: number): number
+	OnRaided = function(_victim: Player, _thieves: { Player }, _value: number, _food: string?): number
 		return 0 -- RaidFairness: repeat-raid timers and insurance; returns the insurance paid
 	end,
 	BankMultiplier = function(): number
@@ -463,7 +463,7 @@ end
 -- A trophy from this nest was banked in someone else's nest: shield it for a while.
 -- `value` is the stolen trophy's Value (rarity included).
 -- Pays the revenge bonus, then marks the thieves for the victim.
-function NestService.onRaided(nest, thieves: { Player }, value: number)
+function NestService.onRaided(nest, thieves: { Player }, value: number, food: string?)
 	local now = os.clock()
 	local victim = nest.Owner
 	nest.RaidShieldUntil = now + Config.Raid.RaidProtectSeconds
@@ -478,7 +478,7 @@ function NestService.onRaided(nest, thieves: { Player }, value: number)
 		end
 	end
 	if victim and thieves[1] then
-		local insurance = api.OnRaided(victim, thieves, value)
+		local insurance = api.OnRaided(victim, thieves, value, food)
 		api.Notify(
 			victim,
 			string.format("%s raided you! +%d", thieves[1].DisplayName, insurance)

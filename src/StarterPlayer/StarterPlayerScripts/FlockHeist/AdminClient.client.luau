@@ -244,7 +244,18 @@ do
 		end)
 	end
 	local values = {}
-	for _, slider in Admin.ChickSliders do
+	header(page, "Cravings (live)")
+	local cravingsNow = row(page, "Now")
+	local cravingModes = grid(page, 2)
+	for _, enabled in { true, false } do
+		button(cravingModes, if enabled then "On" else "Off", function()
+			send("CravingsOn", enabled)
+			cravingsNow.Text = if enabled then "On" else "Off"
+		end)
+	end
+	local sliders = table.clone(Admin.ChickSliders)
+	table.move(Admin.CravingSliders, 1, #Admin.CravingSliders, #sliders + 1, sliders) -- ChickSet sets both
+	for _, slider in sliders do
 		header(page, slider.Key)
 		local value = row(page, "Now")
 		values[slider.Key] = value
@@ -264,8 +275,10 @@ do
 		refreshState()
 		now.Text = if sharedFolder:GetAttribute("ChickMode") then "On" else "Off"
 		nextMatch.Text = if state.ChickNext then "On" else "Off"
+		cravingsNow.Text = if state.Cravings and state.Cravings.Enabled then "On" else "Off"
 		for key, value in values do
-			value.Text = string.format("%g", state.Chick and state.Chick[key] or 0)
+			local source = if state.Chick and state.Chick[key] ~= nil then state.Chick else state.Cravings
+			value.Text = string.format("%g", source and source[key] or 0)
 		end
 	end
 end
