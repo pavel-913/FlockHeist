@@ -1734,6 +1734,35 @@ Config.Powers = {
 	},
 }
 
+-- Decrees (DecreeService; how to add one: docs/02 Build/How to/Add a decree.md): one silly rule for a whole match.
+-- After the podium the winner (a real player) picks one of Cards random decrees within ChoiceSeconds; with no pick, a
+-- random decree at RandomChance, else none. A server's first match has none. Every decree applies to every bird the
+-- same way; nothing here is sold. List[Id] = { Name (toast and card), Text (card line), Icon (a Config.Icons-style
+-- value: by the timer and on the card), then the decree's own numbers }. Order lists the Ids in the draw.
+Config.Decrees = {
+	Enabled = true, -- the admin Decrees tab switches it from the next match
+	Cards = 3,
+	ChoiceSeconds = 8,
+	ChoiceGraceSeconds = 1, -- a tap this late still counts (the trip to the server)
+	RandomChance = 0.5,
+	Toast = "Decree: %s!", -- green toast for everyone at the match start, %s = the decree's Name
+	ToastBy = "Decree: %s! (picked by %s)", -- the winner's pick, with their display name
+	PickedToast = "Next match: %s!", -- the winner's own toast after tapping a card
+	CardTitle = "Pick the next match's decree!",
+	ForceNext = "Next match: %s", -- admin replies (Decrees tab)
+	ForceNone = "Next match: no forced decree",
+	ForceUnknown = "Unknown decree",
+	Order = { "LowGravity", "BigHeads", "TinyHumans", "GoldenPark", "RaidNight", "PowerHour" },
+	List = {
+		LowGravity = { Name = "Low gravity", Text = "Birds and dropped food fall slowly", Icon = "glyph:\u{1F4A8}", FallScale = 0.4 },
+		BigHeads = { Name = "Big heads", Text = "Every head is twice the size", Icon = "glyph:\u{1F5FF}", HeadScale = 2, CheckSeconds = 1 },
+		TinyHumans = { Name = "Tiny humans", Text = "Humans are small, with short arms", Icon = "glyph:\u{1F90F}", Scale = 0.6 },
+		GoldenPark = { Name = "Golden park", Text = "Shiny, Golden and Rainbow food x5", Icon = "glyph:\u{2728}", ChanceScale = 5 },
+		RaidNight = { Name = "Raid night", Text = "Nest locks don't work", Icon = "glyph:\u{1F319}", LockOffText = "Raid night: no locks!" },
+		PowerHour = { Name = "Power hour", Text = "Power foods everywhere, powers last x2", Icon = "glyph:\u{26A1}", SpawnScale = 3, DurationScale = 2 },
+	},
+}
+
 -- The ByFood entry for a power name ("Rocket"), or nil.
 function Config.powerDef(name: string?)
 	for _, def in Config.Powers.ByFood do

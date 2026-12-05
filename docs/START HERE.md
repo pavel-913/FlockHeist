@@ -11,7 +11,7 @@ updated: 2026-12-05
 2. Food moves only when the combined Lift of the birds holding it meets its Weight; more pigeons in your flock lift heavier food.
 3. A match is 10 minutes. Score = Crumbs banked this match. Crown, podium, awards; XP and Feathers are saved between matches.
 4. Humans chase and swat, a seagull and a hawk steal, other birds peck you and raid your nest. Bots fill empty slots.
-5. Optional modes sit behind Config switches (below): chick mode, cravings, snack powers, the funny feed, named pigeons.
+5. Optional modes sit behind Config switches (below): chick mode, cravings, snack powers, the funny feed, named pigeons, decrees.
 
 ## Which note to read for what
 
@@ -40,6 +40,7 @@ updated: 2026-12-05
 | [[Add a feed line]] | Funny feed lines |
 | [[Add a pigeon name]] | Named pigeon names |
 | [[Add a cosmetic]] | Collars, trails, squawks |
+| [[Add a decree]] | A one-match silly rule |
 | [[Set up the products]] | Robux products and passes |
 | [[Run the tests]] | Self-checks, the bot soak, what a pass looks like |
 | [[Read the match log and analytics]] | The `[FlockHeist] Log` block and the analytics events |
@@ -59,6 +60,7 @@ File: `src/ReplicatedStorage/FlockHeist/Config.luau`. Line numbers are as of 202
 | `Powers.Enabled` | 1689 | Snack powers: eat a Soda, Chilli or Bubblegum for BURP, ROCKET or BUBBLE | true | true |
 | `Feed.Enabled` | 1665 | The funny feed under the timer | true | true |
 | `PigeonNames.Enabled` | 1645 | Each flock pigeon gets a name and toasts | true | true |
+| `Decrees.Enabled` | search `Config.Decrees` | One silly rule per match, picked by the last winner | true | true |
 | `Bots.Enabled` | 305 | Bots fill the server up to `Bots.FillTo` | true | true |
 | `Bots.FillTo` | 306 | Birds per server (bots + players) | 6 | 6 |
 | `Guide.AirStart` | 817 | First-timers start mid-heist in the air with a fry | true | true |
@@ -85,4 +87,4 @@ File: `src/ReplicatedStorage/FlockHeist/Config.luau`. Line numbers are as of 202
 4. Save the place (Ctrl+S), then publish ([[Publish and roll back]]). New servers use the new default; running servers keep the old one until they close.
 5. Add a line to [[Tuning Log]] and commit: `git commit -am "Config: <what> <from> to <to>"`.
 
-**Admin panel toggles are different.** The admin panel (F2, or the hammer button on phone) changes the Config table in memory **on that one server only**. It is gone when the server shuts down, other servers never see it, and nothing is saved to `Config.luau`. Use the panel to try a setting; change `Config.luau` and publish to keep it. Some toggles apply at once (Feed, Cravings, Powers), others from the next match (Chick mode, Growth).
+**Admin panel toggles are different.** The admin panel (F2, or the hammer button on phone) changes the Config table in memory **on that one server only**. It is gone when the server shuts down, other servers never see it, and nothing is saved to `Config.luau`. Use the panel to try a setting; change `Config.luau` and publish to keep it. Some toggles apply at once (Feed, Cravings, Powers), others from the next match (Chick mode, Decrees, Growth).

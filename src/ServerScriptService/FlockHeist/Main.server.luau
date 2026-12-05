@@ -44,6 +44,7 @@ local FeedService = require(script.Parent:WaitForChild("FeedService"))
 local Analytics = require(script.Parent:WaitForChild("Analytics"))
 local FirstMinute = require(script.Parent:WaitForChild("FirstMinute"))
 local PowerService = require(script.Parent:WaitForChild("PowerService"))
+local DecreeService = require(script.Parent:WaitForChild("DecreeService"))
 
 BirdService.init() -- first: players spawn as pigeons
 
@@ -491,6 +492,13 @@ CravingService.init({
 	end,
 })
 
+DecreeService.init({ -- before MatchService.init, whose first match calls it
+	SetHumanLook = HumanService.setLook,
+	SetLocksOff = NestService.setDecreeLocksOff,
+	Notify = notify,
+	NotifyAll = notifyAll,
+})
+
 -- Before MatchService.init: the first match starts inside it and fills the server with bots.
 BotService.init({
 	Layout = layout,
@@ -513,6 +521,7 @@ MatchService.init({
 		ShopService.startMatch() -- Feast for All: uses the earliest waiting token, if any
 		WildPigeons.onMatchStart() -- the growth mode switches here (/growth)
 		MatchTimeline.start()
+		DecreeService.startMatch() -- after the resets, so nothing undoes it
 	end,
 	BeforeEnd = function()
 		if ChickService.gulpAll() then -- chick mode: the whistle swallows every plate first
@@ -521,6 +530,7 @@ MatchService.init({
 	end,
 	RestingCount = CargoService.restingCount, -- match log
 	OnMatchEnd = function()
+		DecreeService.stopMatch() -- the final whistle undoes the decree
 		MatchTimeline.stop() -- ends running events, cancels waiting ones
 		CargoService.removeRares()
 		LootSpawner.printReport()
@@ -544,7 +554,10 @@ MatchService.init({
 		return ProgressService.reward(player, rank, score, done, place, ChickService.isOn())
 	end,
 	SpawnFirstTimer = FirstMinute.spawn,
-	OnEntered = Analytics.onEnteredMatch,
+	OnEntered = function(player: Player)
+		Analytics.onEnteredMatch(player)
+		DecreeService.onEntered(player) -- the decree toast for a player who was in the menu at the start
+	end,
 	EnterMatch = function(player: Player): boolean
 		return Birds.isBot(player) or ProgressService.onMatchStart(player) -- bots have no menu
 	end,
@@ -554,6 +567,7 @@ MatchService.init({
 	Feed = feed,
 	SendResults = function(results)
 		matchResultsRemote:FireAllClients(results)
+		DecreeService.offer(results) -- the winner picks the next decree after the podium
 	end,
 })
 

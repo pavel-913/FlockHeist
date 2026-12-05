@@ -1017,6 +1017,16 @@ UIStyle.Layout = {
 	ScoreFadePadRight = 24, -- and for the score pill's pulse, which grows to the right
 	ScoreFadeSeconds = 0.2,
 	ChatCheckSeconds = 0.25, -- how often the HUD asks Roblox whether chat is open
+	-- Decrees: the icon beside the timer, and the winner's cards (MatchClient).
+	DecreeIcon = 22,
+	DecreeCard = Vector2.new(150, 170),
+	DecreeCardGap = 12,
+	DecreeCardIcon = 56,
+	DecreeTitle = 22, -- text sizes: the title over the cards, a card's name, its line
+	DecreeName = 20,
+	DecreeText = 14,
+	DecreeBar = 8, -- the time-left bar under the cards
+	DecreeCardPad = 8, -- inside a card, around its icon and lines
 }
 
 -- PC: one centred row of round keycaps on the bottom margin, labels under them. Each script places its own

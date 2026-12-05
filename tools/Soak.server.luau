@@ -15,8 +15,8 @@ local SWITCHES = { -- Config paths set before the soak match; add or remove line
 	{ "Powers", "Enabled", true },
 	{ "Feed", "Enabled", true },
 	{ "PigeonNames", "Enabled", true },
-	-- { "Decrees", "Force", "LowGravity" }, -- a decree for the soak match (Part C)
 }
+local DECREE = nil -- a decree Id for the soak match ("LowGravity", ...; Config.Decrees.Order), or nil for none
 
 local LogService = game:GetService("LogService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,6 +24,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.FlockHeist.Config)
 local MatchService = require(ServerScriptService.FlockHeist.MatchService)
+local DecreeService = require(ServerScriptService.FlockHeist.DecreeService)
 
 for _, line in SWITCHES do
 	Config[line[1]][line[2]] = line[3]
@@ -47,6 +48,9 @@ end
 
 print("[Soak] restarting the match with the soak switches")
 waitFor(true)
+if DECREE then
+	print("[Soak] " .. DecreeService.force(DECREE))
+end
 MatchService.endNow()
 waitFor(false)
 waitFor(true)

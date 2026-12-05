@@ -29,6 +29,7 @@ local RareService = require(here:WaitForChild("RareService"))
 local ShopService = require(here:WaitForChild("ShopService"))
 local StatService = require(here:WaitForChild("StatService"))
 local PowerService = require(here:WaitForChild("PowerService"))
+local DecreeService = require(here:WaitForChild("DecreeService"))
 local WildPigeons = require(here:WaitForChild("WildPigeons"))
 local WorldEvents = require(here:WaitForChild("WorldEvents"))
 
@@ -158,6 +159,18 @@ local ACTIONS = {
 		end
 		Config.Cravings.Enabled = enabled -- live; Order Up comes back while off
 		return if enabled then "Cravings on" else "Cravings off"
+	end,
+
+	-- Decrees (from the next match)
+	DecreesOn = function(_, enabled)
+		if type(enabled) ~= "boolean" then
+			return "Bad request"
+		end
+		Config.Decrees.Enabled = enabled -- read at the next match start (DecreeService.startMatch)
+		return if enabled then "Decrees on from the next match" else "Decrees off from the next match"
+	end,
+	ForceDecree = function(_, id)
+		return DecreeService.force(if type(id) == "string" then id else nil)
 	end,
 
 	-- Snack powers (live)
@@ -333,6 +346,7 @@ local function state()
 			end
 			return values
 		end)(),
+		Decrees = { Enabled = Config.Decrees.Enabled, Current = DecreeService.state().Current, Forced = DecreeService.state().Forced },
 		Analytics = Analytics.recent(), -- the last events fired in this server, newest first
 	}
 end

@@ -159,6 +159,11 @@ local function homeOf(bot): Vector3?
 	return nest and nest.Top
 end
 
+-- The Low gravity decree: flight sinks slower for bots exactly as for players (FlightClient).
+local function decreeFall(): number
+	return sharedFolder:GetAttribute("DecreeFallScale") or 1
+end
+
 local function grounded(b): boolean
 	return not b.Flying and b.Root ~= nil
 end
@@ -322,7 +327,7 @@ local function stepFlight(b, dt: number, now: number)
 	local boosting = false -- only in powered flight below, as a player only boosts while steering
 	if dizzy then
 		local ease = math.exp(-LK.GlideEase * dt)
-		vel = Vector3.new(vel.X * ease, math.max(vel.Y - F.Gravity * dt, -F.DizzySinkSpeed), vel.Z * ease)
+		vel = Vector3.new(vel.X * ease, math.max(vel.Y - F.Gravity * dt, -F.DizzySinkSpeed * decreeFall()), vel.Z * ease)
 	elseif arriving then
 		-- Hover in at ArriveSpeed, holding the approach height; over the spot, centre on it and sink straight down.
 		local horizontal, up
@@ -342,7 +347,7 @@ local function stepFlight(b, dt: number, now: number)
 		if goal and flat(goal - root.Position).Magnitude > 0.5 then
 			heading = Hawk.turnToward(heading, flat(goal - root.Position).Unit, math.rad(B.TurnRateDegrees) * dt)
 		end
-		vel = vel:Lerp(heading * LK.GlideSpeed * carry - Vector3.yAxis * LK.GlideSinkSpeed, 1 - math.exp(-LK.GlideEase * dt))
+		vel = vel:Lerp(heading * LK.GlideSpeed * carry - Vector3.yAxis * LK.GlideSinkSpeed * decreeFall(), 1 - math.exp(-LK.GlideEase * dt))
 		regenAir(b, dt)
 	else
 		local to = goal - root.Position

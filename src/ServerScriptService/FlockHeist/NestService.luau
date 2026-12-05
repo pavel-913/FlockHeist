@@ -41,6 +41,12 @@ local lockReadyAt: { [Player]: number } = {}
 local revenge: { [Player]: { [Player]: number } } = {} -- [victim][raider] = until when the raider is marked
 local lockOff: { [Player]: string } = {} -- [player] = why their lock is off (Pest Control)
 local allLocksOff: string? = nil -- why every lock is off (Golden Hour)
+local decreeLocksOff: string? = nil -- why every lock is off all match (the Raid night decree); raid shields stay
+
+-- Why this player's lock is off, or nil.
+local function lockOffFor(player: Player): string?
+	return allLocksOff or decreeLocksOff or lockOff[player]
+end
 
 local api = {
 	Notify = function(_player: Player, _text: string) end,
@@ -103,7 +109,7 @@ local function updateLockState(player: Player, now: number)
 	local nest = byPlayer[player]
 	local state = nil
 	if nest then
-		state = if allLocksOff or lockOff[player] then "Off"
+		state = if lockOffFor(player) then "Off"
 			elseif nest.LockedUntil > now then "Active"
 			elseif (lockReadyAt[player] or -math.huge) > now then "Recharging"
 			elseif not nearNest(player, nest) then "TooFar"
@@ -130,7 +136,7 @@ local function setOwner(nest, player: Player?)
 	nest.IncomeCarry = 0
 	nest.Part:SetAttribute("OwnerId", if player then player.UserId else nil) -- for the compass and nest markers
 	if player then
-		player:SetAttribute("LockOff", (allLocksOff or lockOff[player]) ~= nil or nil) -- joining during Golden Hour
+		player:SetAttribute("LockOff", lockOffFor(player) ~= nil or nil) -- joining during Golden Hour
 		byPlayer[player] = nest
 	end
 	updateNest(nest, os.clock())
@@ -317,14 +323,21 @@ function NestService.setLockOff(player: Player?, reason: string?)
 	for _, nest in nests do
 		local owner = nest.Owner
 		if owner and (player == nil or owner == player) then
-			if allLocksOff or lockOff[owner] then
+			if lockOffFor(owner) then
 				nest.LockedUntil = 0
 				owner:SetAttribute("LockedUntil", nil)
 			end
-			owner:SetAttribute("LockOff", (allLocksOff or lockOff[owner]) ~= nil or nil)
+			owner:SetAttribute("LockOff", lockOffFor(owner) ~= nil or nil)
 			updateNest(nest, os.clock())
 		end
 	end
+end
+
+-- Decrees (Raid night): every lock off all match (`reason` is the toast on Lock), or back on with nil. Raid
+-- shields are untouched.
+function NestService.setDecreeLocksOff(reason: string?)
+	decreeLocksOff = reason
+	NestService.setLockOff(nil, allLocksOff) -- re-applies to every nest without changing Golden Hour
 end
 
 -- A first-timer (FirstMinute): their nest keeps its join shield at least `seconds` from now.
@@ -421,7 +434,7 @@ function NestService.lock(player: Player)
 	if not nest then
 		return
 	end
-	local off = allLocksOff or lockOff[player]
+	local off = lockOffFor(player)
 	if off then
 		api.Notify(player, off)
 		return

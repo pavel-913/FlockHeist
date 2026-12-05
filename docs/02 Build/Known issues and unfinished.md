@@ -19,6 +19,7 @@ As of 2026-12-05. Feature-by-feature test history: [[Match Mode Feature Status]]
 - Requiring server modules from Studio's command bar makes second copies and has broken bots mid-test. Use a temporary Script ([[Run the tests]]).
 - Rojo has dropped its connection in several sessions without a clear sign ([[Fix Rojo sync]]).
 - Chick mode: the "On a roll" streak cannot start (its bonus would pay at banking).
+- Decrees: Big heads and Tiny humans do not touch the Bread Lady or the exterminator (they are not HumanService humans). A Tiny snacker's snack stays at full-size height above them. If everyone in the menu is Ready the break can end before the winner's 8 s are up; a late pick then goes to waste (the random roll already ran); cards still open when the next match starts are closed, and none are sent once it has started. An admin who moves a Powers slider during Power hour loses that change at the whistle (the decree puts back the value from before it). Big heads does not grow the small flock pigeons drawn behind each bird.
 - Champion in the album counts bots (first overall). Stories store the victim's display name.
 
 ## Tested only by script or with bots (never hand-played)
@@ -29,6 +30,7 @@ As of 2026-12-05. Feature-by-feature test history: [[Match Mode Feature Status]]
 - Named pigeon toasts.
 - First minute (mid-air start) for a real new player.
 - Saving and the album end to end with a real chick match (a hatched bird after a real bank).
+- Decrees: the winner's tap, toasts, icon and every decree's start and undo were tested by script; never hand-played. The pick was sent by script, not by a real tap.
 - Purchases: no real product exists (Ids 0); ProcessReceipt tested by script only.
 - Awards: Master Thief; insurance and move nest in match mode; seagull's calm-opening hold.
 - Hold bar and Grab hold ring during a real press; swat-warning disc by eye; raid pointer.

@@ -425,7 +425,7 @@ local function stepLook(dt: number, humanoid: Humanoid, root: BasePart, mover: L
 	local boost = boostMode
 	local dashing = os.clock() < (bird.DashUntil or 0)
 	local boosting = boost and bird.BoostHeld and steering and not dashing and not inLeaves() and not bird.BoostLocked and bird.Stamina > 0 and not power().NoBoost
-	local fall = power().FallScale or 1 -- the bubble sinks slower
+	local fall = (power().FallScale or 1) * (sharedFolder:GetAttribute("DecreeFallScale") or 1) -- the bubble and the Low gravity decree sink slower
 
 	if steering then
 		-- MoveDirection is flat and camera-relative: split it into forward and sideways, then tilt forward to the camera's pitch.
@@ -636,7 +636,7 @@ local function step(dt: number)
 		horizontal = bird.DashDir * Config.Combat.DashSpeed -- the peck dash
 	end
 
-	local sink = (if dizzy then F.DizzySinkSpeed elseif diving then F.DiveSinkSpeed else F.GlideSinkSpeed) * (if diving then 1 else power().FallScale or 1)
+	local sink = (if dizzy then F.DizzySinkSpeed elseif diving then F.DiveSinkSpeed else F.GlideSinkSpeed) * (if diving then 1 else (power().FallScale or 1) * (sharedFolder:GetAttribute("DecreeFallScale") or 1)) -- a dive stays a dive
 	local vertical = math.max(bird.Velocity.Y - F.Gravity * dt, -sink)
 	if root.Position.Y > F.MaxAltitude then
 		vertical = math.min(vertical, 0)

@@ -46,6 +46,8 @@ The server owns the cargo and the humans. Each client only flies its own bird.
 | CombatService | ServerScriptService.FlockHeist.CombatService | ModuleScript | Match experiment: the peck (wind-up, hit, snatch, whiff, cooldown, join-shield and defender reach), streaks and shutdowns, leader bounties |
 | PowerService | ServerScriptService.FlockHeist.PowerService | ModuleScript | Match experiment: snack powers. The Eat remote, the checks (via CargoService.eat), one timed power per bird, rarity scaling, absorb (every hit path asks first), the end on a grab, admin give/toggle. See "How snack powers work" |
 | Powers/Burp, Powers/Rocket, Powers/Bubble | ServerScriptService.FlockHeist.Powers.* | ModuleScript | Match experiment: one module per snack power, `start(power)` and `stop(power)`, registered by name |
+| DecreeService | ServerScriptService.FlockHeist.DecreeService | ModuleScript | Decrees: the winner's cards, the pick, the start and undo of one decree per match, the toast, analytics, admin force. See "How decrees work" |
+| Decrees/LowGravity, BigHeads, TinyHumans, GoldenPark, RaidNight, PowerHour | ServerScriptService.FlockHeist.Decrees.* | ModuleScript | One module per decree, `start(decree)` and `stop(decree)`, registered by name |
 | MatchTimeline | ServerScriptService.FlockHeist.MatchTimeline | ModuleScript | Match experiment: the match arc. Fires the events in `Config.Timeline.Schedule` (calm over, rare, world event, Pest Control, Golden Hour, countdown) plus mid-match rares; runs Golden Hour; the debug jumps (`Jumps`, used by `/event` and the admin panel); pause (setPaused); stops everything at match end |
 | WorldEvents | ServerScriptService.FlockHeist.WorldEvents | ModuleScript | Match experiment: the 4:00 world event from `WorldEventPool`: Hawk (Hawk module) or Bread Lady (bread at the bench); Rainstorm only when added to the pool or forced |
 | Hawk | ServerScriptService.FlockHeist.Hawk | ModuleScript | Match experiment: the hawk world event. Circle, stalk, shadow and screech warning, slow-turning dive that pulls up at gaps it cannot fit, catch (drop, tumble, stun), leave |
@@ -528,6 +530,17 @@ All numbers in `Config.Leaves`, plus `Config.Flight.LeafSpeed` and `Config.Sound
 - **Movement:** FlightClient reads the `Power`, `PowerEndsAt` attributes and the power's Config entry: `SpeedScale` in `speedBonus`, `TurnScale`, `NoBoost`, `FovBoost`, `FallScale`. Bots never eat, so this is players only.
 - **Wire:** `Power`, `PowerEndsAt`, `PowerSeconds` on the bird; `PowersOn` on ReplicatedStorage.FlockHeist. Analytics `power_used` (field: the power's name); lifetime `Stats.PowersUsed`.
 - **Add one:** [[Add a snack power]].
+
+## How decrees work (experiment/match branch)
+
+- **One per match:** `Config.Decrees` (switch `Enabled`). DecreeService.startMatch runs at MatchService's OnMatchStart, after every reset; stopMatch at OnMatchEnd (the final whistle), before anything else. A server's first match never has one.
+- **Choosing:** Main's SendResults calls DecreeService.offer: a real winner (not a bot) gets `Cards` random Ids through the `Decree` remote after `Progress.ResultsSeconds` (the podium), for `ChoiceSeconds` (+ `ChoiceGraceSeconds`). MatchClient shows the cards (ScreenGui FlockHeistDecree, DisplayOrder 7, over the menu); a tap fires the Id back. The server checks it is that player, in time, and one of the offered Ids. No pick: `RandomChance` of a random decree. An admin's force (Decrees tab) wins over both.
+- **Modules:** `Decrees/<Id>.luau` with `start(decree)` and `stop(decree)`. `decree.Set(target, key, value)` and `decree.SetAttribute(instance, name, value)` record the old value; after stop, DecreeService puts every one back in reverse order. Api: Config, Birds, SetHumanLook (HumanService.setLook), SetLocksOff (NestService.setDecreeLocksOff), Notify, NotifyAll.
+- **The six:** Low gravity (`Workspace.Gravity` x FallScale for loose food and walking; `DecreeFallScale` attribute read by FlightClient's glide/dizzy sink and BotService's, dives unchanged). Big heads (HumanService.setLook head scale, swat reach unchanged; every pigeon's Head part and Neck C1 scaled, re-checked every second for respawns; the root hitbox is untouched). Tiny humans (setLook body scale, feet kept on the ground; `Config.Human.SwatRange` and `UpSwingReach` x Scale). Golden park (Shiny, Golden, Rainbow chances x5, Common takes the rest). Raid night (NestService's own decree lock-off: Lock does nothing, raid shields stay, Golden Hour's lock-off is independent). Power hour (power foods' spawn weights x3, timed powers' Duration x2).
+- **Showing:** the `Decree` attribute (Id) on ReplicatedStorage.FlockHeist: HudClient's icon left of the timer. A green toast (kind "Decree") to every player in the park at the start, and once to a player who enters later from the menu (MatchService's OnEntered). Analytics custom event `decree_started` (field: the Id), once per player in the server.
+- **Safety:** a decree module's start and stop run in pcall: a broken decree warns and is undone, and the match loop carries on.
+- **Admin:** Decrees tab: on/off from the next match, "Force next decree" (or None).
+- **Add one:** [[Add a decree]].
 
 ## How cravings work (experiment/match branch)
 

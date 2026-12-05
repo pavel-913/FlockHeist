@@ -869,3 +869,80 @@ local function updateCompass()
 end
 
 RunService.RenderStepped:Connect(updateCompass)
+
+-- Decree cards ---------------------------------------------------------------
+-- DecreeService: after the podium the winner gets Config.Decrees.Cards decree cards for ChoiceSeconds; a tap sends the
+-- pick back. Over the menu (6); the admin panel stays on top. Numbers: UIStyle.Layout.Decree*.
+do
+	local D = Config.Decrees
+	local L = UIStyle.Layout
+	local decreeRemote = remotes:WaitForChild("Decree")
+	local cardGui = Instance.new("ScreenGui")
+	cardGui.Name = "FlockHeistDecree"
+	cardGui.ResetOnSpawn = false
+	cardGui.DisplayOrder = 7
+	cardGui.Enabled = false
+	cardGui.Parent = player:WaitForChild("PlayerGui")
+	UIStyle.attachScale(cardGui)
+
+	local card, gap, pad, icon = L.DecreeCard, L.DecreeCardGap, L.DecreeCardPad, L.DecreeCardIcon
+	local titleHeight = L.DecreeTitle * 2
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.5)
+	holder.Size = UDim2.fromOffset(D.Cards * card.X + (D.Cards - 1) * gap, titleHeight + card.Y + gap + L.DecreeBar)
+	holder.Parent = cardGui
+	UIStyle.label({ Text = D.CardTitle, TextSize = L.DecreeTitle, Color = C.White, Outlined = true, Size = UDim2.new(1, 0, 0, titleHeight), Parent = holder })
+	local bar = Instance.new("Frame")
+	bar.BorderSizePixel = 0
+	bar.BackgroundColor3 = C.Yellow
+	bar.Position = UDim2.new(0, 0, 1, -L.DecreeBar)
+	bar.Parent = holder
+	corner(bar, UDim.new(0.5, 0))
+
+	local cards = {}
+	local token = 0
+	local function close()
+		token += 1
+		cardGui.Enabled = false
+		for _, item in cards do
+			item:Destroy()
+		end
+		table.clear(cards)
+	end
+
+	decreeRemote.OnClientEvent:Connect(function(ids, seconds)
+		close()
+		local mine = token
+		for index, id in ids do
+			local def = D.List[id]
+			if def then
+				local b = UIStyle.button({ Name = id, Color = "Cream", Text = "", Size = UDim2.fromOffset(card.X, card.Y), Position = UDim2.fromOffset((index - 1) * (card.X + gap), titleHeight), Parent = holder })
+				UIStyle.iconView({ Icon = def.Icon, Size = UDim2.fromOffset(icon, icon), Position = UDim2.new(0.5, 0, 0, pad), AnchorPoint = Vector2.new(0.5, 0), Parent = b.Face })
+				local name = UIStyle.label({ Text = def.Name, TextSize = L.DecreeName, Size = UDim2.new(1, -2 * pad, 0, L.DecreeName + pad), Position = UDim2.fromOffset(pad, 2 * pad + icon), Parent = b.Face })
+				local line = UIStyle.label({ Text = def.Text, TextSize = L.DecreeText, Wrapped = true, Size = UDim2.new(1, -2 * pad, 1, -(4 * pad + icon + L.DecreeName)), Position = UDim2.fromOffset(pad, 3 * pad + icon + L.DecreeName), Parent = b.Face })
+				name.Interactable = false
+				line.Interactable = false
+				b.Button.Activated:Connect(function()
+					if mine == token then
+						decreeRemote:FireServer(id)
+						close()
+					end
+				end)
+				table.insert(cards, b.Button)
+			end
+		end
+		cardGui.Enabled = #cards > 0
+		local endsAt = os.clock() + seconds
+		task.spawn(function()
+			while mine == token and os.clock() < endsAt do
+				bar.Size = UDim2.new((endsAt - os.clock()) / seconds, 0, 0, L.DecreeBar)
+				task.wait()
+			end
+			if mine == token then
+				close()
+			end
+		end)
+	end)
+end

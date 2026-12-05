@@ -751,6 +751,15 @@ local timerChip = UIStyle.infoChip({ Name = "TimerChip", Size = UDim2.fromOffset
 chipRow(timerChip, 4)
 local timerLabel = chipText({ Name = "Timer", TextSize = H.TimerText, LayoutOrder = 2, Parent = timerChip })
 timerLabel.Size = UDim2.fromOffset(0, H.TimerHeight)
+-- The match's decree (Config.Decrees, DecreeService's Decree attribute): its icon left of the time, all match.
+local decreeIcon, setDecreeIcon = UIStyle.iconView({ Name = "Decree", Size = UDim2.fromOffset(L.DecreeIcon, L.DecreeIcon), LayoutOrder = 1, Parent = timerChip })
+local function refreshDecree()
+	local def = Config.Decrees.List[sharedFolder:GetAttribute("Decree") or ""]
+	decreeIcon.Visible = def ~= nil
+	setDecreeIcon(def and def.Icon)
+end
+sharedFolder:GetAttributeChangedSignal("Decree"):Connect(refreshDecree)
+refreshDecree()
 -- Order Up: the food's icon, "x3" in yellow and the seconds left.
 local orderRow = UIStyle.infoChip({ Name = "Order", Size = UDim2.fromOffset(0, H.OrderHeight), LayoutOrder = 2, Parent = leftColumn, Visible = false })
 chipRow(orderRow, 4)
@@ -762,7 +771,7 @@ orderTime.Size = UDim2.fromOffset(0, H.OrderHeight)
 
 -- Toasts --------------------------------------------------------------------
 
-local PRIORITY = { Danger = 3, Reward = 2, Craving = 2, Hint = 1, Flock = 0 } -- Craving: a new chick craving, a green outline
+local PRIORITY = { Danger = 3, Reward = 2, Craving = 2, Decree = 2, Hint = 1, Flock = 0 } -- Craving (a new chick craving) and Decree: a green outline
 -- Flock (named pigeons): the lowest. It shows only on a free slot, at most one every Config.PigeonNames.ToastGapSeconds,
 -- and is dropped otherwise: it never waits and never replaces anything.
 local lastFlockAt = -math.huge
@@ -867,7 +876,7 @@ local function display(item)
 	toastFrame.Size = UDim2.fromOffset(0, height)
 	toastText.Size = UDim2.fromOffset(0, height)
 	-- Version D: always the dark pill; the outline says the kind (red danger, yellow reward, the light one for hints).
-	local color = if item.Kind == "Danger" then C.Red elseif item.Kind == "Reward" then C.Yellow elseif item.Kind == "Craving" then C.Green else nil
+	local color = if item.Kind == "Danger" then C.Red elseif item.Kind == "Reward" then C.Yellow elseif item.Kind == "Craving" or item.Kind == "Decree" then C.Green else nil
 	toastOutline.Color = color or C.White
 	toastOutline.Transparency = if color then 0 else H.PillOutlineTransparency
 	toastOutline.Thickness = if color then H.ToastOutline else H.PillOutline

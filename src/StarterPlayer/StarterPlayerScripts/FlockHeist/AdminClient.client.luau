@@ -301,6 +301,41 @@ do
 	end
 end
 
+-- Decrees (Config.Decrees): on/off from the next match, and the next match's decree.
+do
+	local page = newPage("Decrees")
+	header(page, "Decrees (from the next match)")
+	local now = row(page, "Now")
+	local running = row(page, "This match")
+	local forced = row(page, "Forced next")
+	local modes = grid(page, 2)
+	for _, enabled in { true, false } do
+		button(modes, if enabled then "On" else "Off", function()
+			send("DecreesOn", enabled)
+			now.Text = if enabled then "On" else "Off"
+		end)
+	end
+	header(page, "Force next decree")
+	local picks = grid(page, 2)
+	for _, id in Config.Decrees.Order do
+		button(picks, Config.Decrees.List[id].Name, function()
+			send("ForceDecree", id)
+			forced.Text = Config.Decrees.List[id].Name
+		end)
+	end
+	button(picks, "None", function()
+		send("ForceDecree", nil)
+		forced.Text = "-"
+	end, true)
+	onOpen.Decrees = function()
+		refreshState()
+		local d = state.Decrees or {}
+		now.Text = if d.Enabled then "On" else "Off"
+		running.Text = if d.Current then Config.Decrees.List[d.Current].Name else "-"
+		forced.Text = if d.Forced then Config.Decrees.List[d.Forced].Name else "-"
+	end
+end
+
 -- Snack powers: on/off (live), Config.Admin.PowerSliders as -/+ steppers, and a power food in your claws.
 do
 	local page = newPage("Powers")

@@ -221,3 +221,15 @@ Not tuned by playtest yet. All in `Config.Guide` unless marked.
 | PigeonNames.ToastGapSeconds 4 | At most one name toast this often | 3 to 10 | Name toasts feel noisy: raise |
 | Feed.GapSeconds 1.5, QueueMax 5 | Feed send rate and backlog | - | - |
 | Feed.Seconds 6 -> 4 (was Combat.FeedSeconds), LinesPC 4, LinesTouch 2 | Line life and count | 3 to 6 | Lines vanish before they are read: raise |
+
+## Decrees (2026-12-05, from Pavel's spec, not yet playtested)
+
+| Setting | What it does | Range | Change when |
+| --- | --- | --- | --- |
+| Decrees.Cards = 3, ChoiceSeconds = 8 | The winner's cards and time to pick | 2 to 4, 5 to 15 | Winners miss the pick: raise the time |
+| Decrees.RandomChance = 0.5 | No pick: chance of a random decree | 0 to 1 | Decrees feel too rare or too common |
+| LowGravity.FallScale = 0.4 | Gravity and glide sink | 0.3 to 0.7 | Banking gets too easy |
+| BigHeads.HeadScale = 2 | Bird and human head size | 1.5 to 3 | Heads hide the food |
+| TinyHumans.Scale = 0.6 | Human size and swat reach | 0.4 to 0.8 | Humans become harmless |
+| GoldenPark.ChanceScale = 5 | Shiny/Golden/Rainbow chances (Common 0.85 -> 0.25) | 2 to 6 | Scores balloon |
+| PowerHour.SpawnScale = 3, DurationScale = 2 | Power food spawns and power length | 2 to 5, 1.5 to 3 | Powers swamp the match |

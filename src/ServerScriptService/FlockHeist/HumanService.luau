@@ -454,6 +454,16 @@ local function createHuman(post, folder: Instance, groundY: number)
 		BubbleToken = 0,
 		Post = body.Position,
 		HeadTop = head.Position.Y + head.Size.Y / 2 - (body.Position.Y + size.Y / 2), -- top of the head above the body (inReach)
+		-- setLook (decrees) rebuilds the look from these, so scale 1 puts back exactly what was made here.
+		Head = head,
+		HeadWeld = weld,
+		GroundY = groundY,
+		BaseSize = size,
+		BaseHead = head.Size,
+		HeadSink = size.Y / 2 + head.Size.Y / 2 - (head.Position.Y - body.Position.Y), -- how far the head sits into the body
+		BaseBubble = bubble.StudsOffset,
+		BaseHeadOffset = body.CFrame:ToObjectSpace(head.CFrame),
+		BaseHeadTop = head.Position.Y + head.Size.Y / 2 - (body.Position.Y + size.Y / 2),
 		Joined = nil, -- whistle(): the Wanted bird this human chases without guarding its food
 		Defends = post.Defends, -- the Guard only: the bandstand he defends (targetsOf)
 		State = if snacker then "Walk" else "Idle",
@@ -485,6 +495,31 @@ local function createHuman(post, folder: Instance, groundY: number)
 end
 
 -- Public API ---------------------------------------------------------------
+
+-- Decrees: every human's body at `bodyScale` of its made size, feet on the ground, and the head at `bodyScale *
+-- headScale`. (1, 1) puts back exactly the made look. Reach is Config.Human's, which the decree scales itself.
+function HumanService.setLook(bodyScale: number, headScale: number)
+	for _, human in humans do
+		local body, head = human.Body, human.Head
+		local size = human.BaseSize * bodyScale
+		local rise = human.GroundY + size.Y / 2 - body.Position.Y
+		body.Size = size
+		body.CFrame += Vector3.new(0, rise, 0)
+		for _, key in { "Upright", "FlailBase" } do -- saved poses keep the new height
+			if human[key] then
+				human[key] += Vector3.new(0, rise, 0)
+			end
+		end
+		human.HeadWeld.Enabled = false -- moving a welded head would drag the anchored body with it
+		head.Size = human.BaseHead * bodyScale * headScale
+		local made = bodyScale == 1 and headScale == 1 -- the stored offset, so no rounding builds up over matches
+		head.CFrame = body.CFrame * (if made then human.BaseHeadOffset else CFrame.new(0, size.Y / 2 + head.Size.Y / 2 - human.HeadSink * bodyScale, 0))
+		human.HeadWeld.Enabled = true
+		human.HeadTop = human.BaseHeadTop * bodyScale -- reach follows the body only: a big head does not swing higher
+		local headTop = head.Position.Y + head.Size.Y / 2 - (body.Position.Y + size.Y / 2)
+		human.Bubble.StudsOffset = human.BaseBubble * bodyScale + Vector3.new(0, headTop - human.HeadTop, 0) -- above a big head
+	end
+end
 
 -- A squawk pulls every nearby human toward the squawker for a few seconds.
 -- A snack-power burp at `point`: every human inside `radius` (not in shelter) freezes for `seconds`; a swat
